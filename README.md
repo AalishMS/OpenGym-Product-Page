@@ -10,16 +10,17 @@ Built with React 19, TypeScript, and Vite.
 | :---: | :---: | :---: | :---: |
 | <img src="./public/screenshots/home.png" width="200" alt="Routine Screen" /> | <img src="./public/screenshots/workout.png" width="200" alt="Active Workout" /> | <img src="./public/screenshots/workout_keypad.png" width="200" alt="Keypad Input" /> | <img src="./public/screenshots/statistics.png" width="200" alt="Analytics" /> |
 
-| Workout journal | Training blocks | Strength | Records |
+| Workout journal | Training blocks | Lifts | Records |
 | :---: | :---: | :---: | :---: |
-| <img src="./public/screenshots/history.png" width="200" alt="Ruled workout journal with monthly totals" /> | <img src="./public/screenshots/statistics_2.png" width="200" alt="Training block trends" /> | <img src="./public/screenshots/statistics_3.png" width="200" alt="Exercise strength progress" /> | <img src="./public/screenshots/statistics_records.png" width="200" alt="Personal records" /> |
+| <img src="./public/screenshots/history.png" width="200" alt="Workout journal listing each workout with its block, week, duration, and record count" /> | <img src="./public/screenshots/statistics_2.png" width="200" alt="Training blocks compared with one bar each" /> | <img src="./public/screenshots/statistics_3.png" width="200" alt="Estimated one-rep max trend for a lift" /> | <img src="./public/screenshots/statistics_records.png" width="200" alt="Personal records" /> |
 
-The current gallery and app previews reflect **v1.0.25+26**, checked against
-OpenGym commit `faf963d` on November 23, 2026. The previews use the app's sample
-data and show the color-coded Home: each plan marked by a solid square in its own
-color, rows that say whether a plan is next, in progress, or done this week, and
-a week strip of narrow bars. Release highlights also cover the motion pass in
-v1.0.24, which eases screens between states and fixes sync after sign-in.
+The current gallery and app previews reflect **v1.0.29+30**, checked against
+OpenGym commit `1e855a0` on December 8, 2026. The previews use the app's sample
+data and show the current Home: a cleaner Next up card with a rotation bar in
+the plans' colors, and each plan marked by its number in its own color. The page
+copy follows v1.0.28, which made the account optional: OpenGym works without
+signing in, updates install only from GitHub after a checksum and signature
+check, and the Coach runs on the user's own Google AI Studio key.
 
 The History timeline uses two captures of the UI changed at each milestone,
 with individual captions and alt text configured in `src/history.ts`. Historical
@@ -33,8 +34,8 @@ stretching; long web captures trim empty space below the journal.
 - **Walkthrough Story:** Step-by-step presentation of core app flows (planning, logging, tracking progress) synced to scroll position.
 - **Set Logging Demo:** Live interactive component demonstrating the in-app set logging interface (weight, reps, RPE).
 - **Theme Switcher:** Live preview showing the 8 accent color themes available in OpenGym. Picking an accent re-themes the whole page, using the same tone solver as the app.
-- **Offline Architecture:** Explains local Hive storage and optional cloud sync.
-- **FAQ Section:** Answers common questions about data export, APK installation, and sync.
+- **Offline Architecture:** Explains local storage, the optional account and sync, and verified in-app updates.
+- **FAQ Section:** Answers common questions about accounts, data export, APK installation, sync, and the AI Coach.
 
 ## Tech Stack
 

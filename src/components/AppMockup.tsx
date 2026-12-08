@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { config, mockupData } from '../config';
-import { onColor, previewPalette, rpeVar } from './previewTone';
+import { previewPalette, rpeVar } from './previewTone';
 import { MockIcon } from './MockIcon';
 import { useAccent } from '../accentContext';
 import './AppMockup.css';
@@ -43,14 +43,15 @@ function ActiveWorkout() {
   );
 }
 
-/** A plan's colour as a solid square holding its place in the rotation. */
+/** A plan's place in the rotation: its number, in its colour, on the control fill. */
 function PlanMarker({ color, number }: { color: string; number: number }) {
-  return <span className="replica-plan-marker" style={{ background: color, color: onColor(color) }}>{number}</span>;
+  return <span className="replica-plan-marker" style={{ color }}>{number}</span>;
 }
 
 function Home({ theme }: { theme: 'light' | 'dark' }) {
   const next = mockupData.nextWorkout;
   const trained: readonly number[] = next.trained;
+  const planColor = (index: number) => mockupData.plans[index].color[theme === 'dark' ? 1 : 0];
   return (
     <>
       <header className="replica-home-header">
@@ -60,17 +61,19 @@ function Home({ theme }: { theme: 'light' | 'dark' }) {
       <div className="replica-home-body">
         <div className="replica-next-card">
           <div className="replica-next-heading">
-            <p><b>{copy.next}</b> · {next.position}</p>
-            <p>{next.lastDone}</p>
-          </div>
-          <div className="replica-split-rail">
-            {mockupData.plans.map((plan, i) => (
-              <i key={plan.name} className={i === next.planIndex ? 'current' : trained.includes(i) ? 'trained' : ''} />
-            ))}
+            <PlanMarker color={planColor(next.planIndex)} number={next.planIndex + 1} />
+            <div>
+              <b>{copy.next}</b>
+              {/* One segment per plan in its own colour; the plan on offer stands taller. */}
+              <div className="replica-split-rail">
+                {mockupData.plans.map((plan, i) => (
+                  <i key={plan.name} className={i === next.planIndex ? 'current' : ''} style={{ background: planColor(i) }} />
+                ))}
+              </div>
+            </div>
           </div>
           <h2>{next.name}</h2>
           <p className="replica-next-groups">{next.groups}</p>
-          <p className="replica-next-summary">{next.summary.join(' · ')}</p>
           <div className="replica-start-workout"><MockIcon name="play" />{copy.startWorkout}</div>
         </div>
         <div className="replica-activity">
@@ -93,7 +96,7 @@ function Home({ theme }: { theme: 'light' | 'dark' }) {
         <div className="replica-plan-list">
           {mockupData.plans.map((plan, i) => (
             <div className="replica-plan-row" key={plan.name}>
-              <PlanMarker color={plan.color[theme === 'dark' ? 1 : 0]} number={i + 1} />
+              <PlanMarker color={planColor(i)} number={i + 1} />
               <div>
                 <b>{plan.name}</b>
                 <p>

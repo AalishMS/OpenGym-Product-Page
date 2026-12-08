@@ -75,7 +75,7 @@
   color: var(--color-text-dark-secondary);
 }
 
-.offline-sign-in {
+.offline-account {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -87,7 +87,7 @@
   line-height: 1.6;
 }
 
-.offline-sign-in svg {
+.offline-account svg {
   flex: 0 0 15px;
   width: 15px;
   height: 18px;

@@ -1,7 +1,69 @@
 // Summarized from published GitHub releases and their linked commit comparisons.
 // Saved fallback when the public GitHub API is unavailable. Newest first.
-export const releasesCheckedAt = '2026-11-23';
+export const releasesCheckedAt = '2026-12-08';
 export const releases = [
+  {
+    version: 'v1.0.29+30',
+    date: '2026-12-08',
+    title: 'A summary that leads with your best lift.',
+    changes: [
+      'Lead the workout summary with your best lift, then list every lift’s top set.',
+      'Compare training blocks in Stats with one bar each instead of a filled line.',
+      'Show totals in Stats, the Dashboard, and the workout summary in proportional digits, so 153 kg no longer reads as 1 53 kg.',
+      'Let screen readers choose an option in Settings, Stats, and the preset browser, and open a plan from the Dashboard.',
+      'Enlarge the smallest chart labels, bring back the ripple, hover, and focus highlight on segmented controls, and keep the tour card’s buttons on a phone in landscape.',
+      'Write plan names in Stats the way Home does, and give preset workout days a full plan mark.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.29%2B30',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.28+29...v1.0.29+30',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.29%2B30/OpenGym-v1.0.29-30.apk',
+  },
+  {
+    version: 'v1.0.28+29',
+    date: '2026-12-03',
+    title: 'Train without an account.',
+    changes: [
+      'Use OpenGym without an account, and sign out without losing workouts that haven’t synced.',
+      'Run the Coach on your own free Google AI Studio key.',
+      'Install updates only from GitHub, checked and signed with OpenGym’s own key.',
+      'Keep set logging fast however long your history is, and sync a long history in a few requests instead of one per change.',
+      'Stop sync from trusting each phone’s clock, and keep one change that can’t sync from holding up the rest.',
+      'Read each set to screen readers as one row, keep large text from being cut off, and count sets of 13 to 20 reps in strength trends.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.28%2B29',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.27+28...v1.0.28+29',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.28%2B29/OpenGym-v1.0.28-29.apk',
+  },
+  {
+    version: 'v1.0.27+28',
+    date: '2026-11-29',
+    title: 'A quieter History and Settings.',
+    changes: [
+      'Show each History row as just the workout, its block, week, and duration, with records as a quiet count.',
+      'Open a workout from History where it was logged, at its block and week.',
+      'Group Settings into a few cards with less text.',
+      'Always start new weeks from last week’s sets.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.27%2B28',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.26+27...v1.0.27+28',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.27%2B28/OpenGym-v1.0.27-28.apk',
+  },
+  {
+    version: 'v1.0.26+27',
+    date: '2026-11-27',
+    title: 'Your week, your order.',
+    changes: [
+      'Choose the day your week starts on, so a Sunday-to-Friday split counts as one week.',
+      'Open the workout with a tap anywhere on a cleaner Next up card.',
+      'Hold an exercise’s note to reorder it: the workout folds into short rows, and each exercise’s number rolls to its new place.',
+      'Choose whether the plan changes too after swapping an exercise in a workout.',
+      'Start a new week with last week’s exercises, and rename an exercise everywhere at once.',
+      'Keep a rename from merging exercises, a timed exercise from merging with one counted in reps, and a deleted plan deleted.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.26%2B27',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.25+26...v1.0.26+27',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.26%2B27/OpenGym-v1.0.26-27.apk',
+  },
   {
     version: 'v1.0.25+26',
     date: '2026-11-23',

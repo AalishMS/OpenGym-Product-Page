@@ -5,7 +5,7 @@
 // capture when the original screenshots had not caught up with the shipped UI.
 // Stats are measured at that commit: commits = `git rev-list --count`, linesOfCode =
 // lines of Dart under lib/, contributors = distinct people (several aliases are one person).
-// Last checked: 2026-11-23 (OpenGym@faf963d).
+// Last checked: 2026-12-08 (OpenGym@1e855a0).
 export interface HistoryScreen {
   src: string;
   label: string;
@@ -26,7 +26,7 @@ export interface HistoryMilestone {
 }
 
 export const historyStart = '2026-03-29';
-export const historyEnd = '2026-11-23';
+export const historyEnd = '2026-12-08';
 
 export const historyMilestones: HistoryMilestone[] = [
   {
@@ -250,6 +250,36 @@ export const historyMilestones: HistoryMilestone[] = [
       { src: '/history/2026-11g-home-dark.webp', label: 'In dark mode', alt: 'The same Home in dark mode, with brighter plan colors, an empty week strip of day letters, and a teal Start workout button' },
     ],
   },
+  {
+    date: '2026-11-29',
+    version: 'v1.0.27',
+    commit: 'd37d3cd',
+    title: 'A quieter journal',
+    summary:
+      'History rows shrink to the workout, its block, week and duration, with records as a quiet count, and a row opens the workout where it was logged. Settings folds into a few grouped cards, where you can now pick the day your week starts on.',
+    commits: 521,
+    contributors: 2,
+    linesOfCode: 64415,
+    screens: [
+      { src: '/history/2026-11h-history.webp', label: 'Workout rows', alt: 'History for November 2026 with each row showing a workout’s name, block, week, and duration, and a trophy count of personal records in the plan’s color' },
+      { src: '/history/2026-11h-settings.webp', label: 'Grouped settings', alt: 'Settings grouped into Appearance, Workout, and Data cards, with theme, accent color, weight unit, and Week starts on choices' },
+    ],
+  },
+  {
+    date: '2026-12-08',
+    version: 'v1.0.29',
+    commit: '1e855a0',
+    title: 'No account needed',
+    summary:
+      'OpenGym now runs without an account; signing in is optional and only adds sync. Updates install only from GitHub, checked against OpenGym’s own signing key, and the Coach runs on your own Google AI Studio key. A review of every screen leaves Stats comparing blocks with one bar each.',
+    commits: 656,
+    contributors: 2,
+    linesOfCode: 72224,
+    screens: [
+      { src: '/history/2026-12-blocks.webp', label: 'One bar per block', alt: 'The Blocks view comparing Hypertrophy and Strength volume per trained week with one bar each, above the current block’s workouts, sets, volume, and records' },
+      { src: '/history/2026-12-overview.webp', label: 'Headline figures', alt: 'Stats Overview with 28,043 kg lifted last week in proportional digits, the exercise filter on the right edge, weekly bars, and the training rhythm calendar' },
+    ],
+  },
 ];
 
 // Dates of every published release tag, drawn as small ticks on the track.
@@ -257,5 +287,5 @@ export const historyReleaseDates = [
   '2026-08-23', '2026-08-24', '2026-08-25', '2026-08-29', '2026-09-04', '2026-09-05', '2026-09-07',
   '2026-09-09', '2026-09-11', '2026-10-02', '2026-10-07', '2026-10-14', '2026-10-29', '2026-10-30',
   '2026-11-03', '2026-11-05', '2026-11-06', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17',
-  '2026-11-19', '2026-11-23',
+  '2026-11-19', '2026-11-23', '2026-11-27', '2026-11-29', '2026-12-03', '2026-12-08',
 ];

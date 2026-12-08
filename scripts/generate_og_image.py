@@ -12,8 +12,9 @@ font_inter_500 = base64.b64encode((root / 'public/fonts/inter-500.woff2').read_b
 font_inter_600 = base64.b64encode((root / 'public/fonts/inter-600.woff2').read_bytes()).decode('utf-8')
 font_mono_600 = base64.b64encode((root / 'public/fonts/jetbrains-mono-600.woff2').read_bytes()).decode('utf-8')
 
-applogo = base64.b64encode((root.parent / 'gymapp-offline/logo/applogo.png').read_bytes()).decode('utf-8')
-img_workout = base64.b64encode((root / 'test-results/replica-workout.png').read_bytes()).decode('utf-8')
+applogo = base64.b64encode((root / 'public/applogo.png').read_bytes()).decode('utf-8')
+# A capture of the app itself, synced from the OpenGym repository.
+img_workout = base64.b64encode((root / 'public/screenshots/workout.png').read_bytes()).decode('utf-8')
 
 html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -316,13 +317,13 @@ body {{
       </h1>
 
       <p class="subheading">
-        Sign in on first launch, then keep training with local-first data that stays available offline.
+        Plan your week, log every set, and watch your lifts go up. Your training data stays on your phone.
       </p>
 
       <div class="details-row">
         <div class="detail-item">
           <span class="detail-check">✓</span>
-          <span>Offline after sign-in</span>
+          <span>No account needed</span>
         </div>
         <div class="detail-item">
           <span class="detail-check">✓</span>
@@ -330,7 +331,7 @@ body {{
         </div>
         <div class="detail-item">
           <span class="detail-check">✓</span>
-          <span>Local-first data</span>
+          <span>Works offline</span>
         </div>
       </div>
 

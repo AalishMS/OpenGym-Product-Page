@@ -58,17 +58,17 @@
 .replica-split-name > i { font-style: normal; font-size: 20px; color: var(--replica-secondary); }
 .replica-split-name .replica-icon { width: 14px; height: 14px; margin-left: -2px; color: var(--replica-secondary); }
 .replica-home-body { position: absolute; top: 136px; bottom: 153px; left: 17px; right: 17px; overflow: hidden; }
-.replica-next-card { height: 215px; padding: 16px 17px; border: 1px solid var(--replica-raised-edge); border-radius: 16px; background: var(--replica-surface); box-shadow: var(--replica-raised-shadow); }
-.replica-next-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--replica-secondary); font-size: 12.5px; line-height: 20px; white-space: nowrap; }
-.replica-next-heading b { color: var(--replica-text); font-size: 15px; font-weight: 600; }
-.replica-split-rail { display: flex; gap: 4px; margin-top: 7px; }
-.replica-split-rail > i { flex: 1; height: 6px; border-radius: 2px; background: var(--replica-control); }
-.replica-split-rail > .trained { background: var(--replica-fill); }
-.replica-split-rail > .current { background: var(--replica-text); }
-.replica-next-card h2 { margin-top: 7px; font-size: 30px; font-weight: 600; line-height: 36px; letter-spacing: -0.4px; }
-.replica-next-groups { color: var(--replica-secondary); font-size: 13px; line-height: 16px; }
-.replica-next-summary { margin-top: 9px !important; color: var(--replica-secondary); font-size: 13px; line-height: 18px; }
-.replica-start-workout { height: 50px; margin-top: 13px; border-radius: 12px; background: var(--replica-fill); color: var(--replica-onFill); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.replica-next-card { height: 196px; padding: 16px; border: 1px solid var(--replica-raised-edge); border-radius: 16px; background: var(--replica-surface); box-shadow: var(--replica-raised-shadow); }
+/* The marker, the status on its top edge and the rotation bar on its bottom read as one mark. */
+.replica-next-heading { display: flex; gap: 12px; }
+.replica-next-heading > div { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.replica-next-heading b { font-size: 14px; font-weight: 500; line-height: 14px; }
+.replica-split-rail { display: flex; align-items: center; gap: 4px; height: 6px; }
+.replica-split-rail > i { flex: 1; height: 2px; border-radius: 2px; }
+.replica-split-rail > .current { height: 6px; }
+.replica-next-card h2 { margin-top: 12px; font-size: 24px; font-weight: 800; line-height: 27px; letter-spacing: -0.5px; }
+.replica-next-groups { margin-top: 4px !important; color: var(--replica-secondary); font-size: 12px; line-height: 17px; }
+.replica-start-workout { height: 48px; margin-top: 16px; border-radius: 12px; background: var(--replica-fill); color: var(--replica-onFill); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; }
 .replica-start-workout .replica-icon { width: 18px; height: 18px; }
 .replica-activity { margin-top: 20px; }
 .replica-activity-heading { display: flex; justify-content: space-between; align-items: center; height: 20px; font-size: 16px; font-weight: 500; }
@@ -88,8 +88,8 @@
 .replica-plans-heading > span { padding-right: 13px; color: var(--replica-ink); font-size: 16px; font-weight: 500; }
 .replica-plan-list { margin-top: 5px; }
 .replica-plan-row { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 12px; border-bottom: 1px solid var(--replica-hairline); }
-/* The plan's own colour, solid, with black or white figures (PlanMarker). */
-.replica-plan-marker { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+/* The plan's colour is in the number, on the control fill (PlanMarker). */
+.replica-plan-marker { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--replica-control); font-size: 15px; font-weight: 700; }
 .replica-plan-row > div { flex: 1; min-width: 0; }
 .replica-plan-row b { font-size: 16px; font-weight: 600; }
 .replica-plan-row p { margin-top: 2px !important; color: var(--replica-secondary); font-size: 13px; white-space: nowrap; }

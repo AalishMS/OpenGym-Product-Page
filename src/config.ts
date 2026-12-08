@@ -40,8 +40,8 @@ export const config = {
   hero: {
     productLabel: 'Free open-source gym app for Android',
     description:
-      'OpenGym is a free, open-source workout tracker for Android. Plan routines, log weight, reps, and RPE, and track personal records. Sign in once, then train offline.',
-    signInNote: 'An internet connection is required to sign in on first launch.',
+      'OpenGym is a free, open-source workout tracker for Android. Plan routines, log weight, reps, and RPE, and track personal records. No account needed, online or off.',
+    accountNote: 'No account is required. Signing in is optional and adds sync across devices.',
     downloadLabel: 'Download for Android',
     exploreLabel: 'See how it works',
     versionLabel: 'Android APK',
@@ -54,7 +54,7 @@ export const config = {
     ],
     proof: [
       { title: 'Free and open source', text: 'Every line is on GitHub.' },
-      { title: 'Works offline', text: 'Sign in once, then train anywhere.' },
+      { title: 'Works offline', text: 'No account or signal needed.' },
       { title: 'Your data stays yours', text: 'Stored on your phone, exportable as JSON.' },
     ],
     updatedLabel: `Updated ${formatDate(releases[0].date, { month: 'short', day: 'numeric' })}`,
@@ -102,7 +102,7 @@ export const config = {
 
   history: {
     eyebrow: 'How it got here',
-    headline: ['Seven months', 'of iterations.'],
+    headline: ['Eight months', 'of iterations.'],
     description: 'From the first plan grid to today’s training journal. Each milestone shows the screens that changed.',
     // Only one hint shows: the first with a mouse or trackpad, the second on touch screens.
     hint: {
@@ -131,11 +131,12 @@ export const config = {
     eyebrow: 'Offline training',
     headline: ['No signal.', 'Keep lifting.'],
     description:
-      'Your plans, sets, and history stay on your phone. Log your workout wherever you train, even when the gym’s Wi-Fi gives up.',
-    signInNote: 'Connect once to sign in. Then you can train offline.',
+      'Your plans, sets, and history live on your phone, with no account to create first. Log your workout wherever you train, even when the gym’s Wi-Fi gives up.',
+    accountNote: 'No account needed. Sign in only if you want sync.',
     details: [
-      { title: 'Reconnect when you’re ready', description: 'Supported workout data can sync when you’re back online.' },
+      { title: 'Sync when you want it', description: 'Sign in later from Settings and what’s on your phone moves into your account, ready for a second device.' },
       { title: 'Keep a copy of your own', description: 'Export your plans, sessions, and settings as a JSON backup.' },
+      { title: 'Updates you can trust', description: 'The app updates itself only from GitHub Releases, checking each download and the key that signed it.' },
     ],
     demo: {
       caption: 'Try it · Sample workout',
@@ -155,7 +156,7 @@ export const config = {
     linkLabel: 'Installation help',
     eyebrow: 'Install',
     title: 'Install OpenGym on Android.',
-    description: 'Download the APK directly from GitHub Releases.',
+    description: 'Download the APK directly from GitHub Releases. After that, OpenGym updates itself.',
     releaseLabel: 'View release details',
     steps: [
       {
@@ -172,9 +173,9 @@ export const config = {
           'Android may ask you to allow this browser or Files app to install apps. Allow this source for the installation, then turn the permission off again afterward.',
       },
       {
-        title: 'Sign in and start training',
+        title: 'Open it and start training',
         description:
-          'Connect to the internet for your first sign-in. After that, you can plan, log, and review workouts offline.',
+          'Choose Continue without account to keep everything on this phone, or sign in to sync across devices. Either way, you can plan, log, and review workouts offline.',
       },
     ],
   },
@@ -185,16 +186,18 @@ export const config = {
     releasesDescription: 'Explore OpenGym Android app releases, download APKs, and read changes to workout logging, training plans, offline storage, and progress tracking.',
     features: [
       'Free, open-source workout tracker for Android',
-      'Offline workout logging after initial online sign-in',
+      'No account required; optional sign-in adds sync across devices',
+      'Offline workout logging with data stored on the device',
       'Weight (kg or lb), reps, and RPE logging with rest timers',
-      'Custom workout plans, training splits, and blocks',
+      'Custom workout plans, training splits, and blocks, with a choice of week start day',
       'Workout history, personal records, and estimated one-rep max trends',
       'Local data storage with JSON export and import',
-      'Supported account data syncs when online',
+      'In-app updates installed only from GitHub Releases, with checksum and signature checks',
+      'Optional AI Coach that runs on your own Google AI Studio key',
     ],
     title: 'OpenGym — Free Open-Source Gym App & Offline Workout Tracker',
     description:
-      'OpenGym is a free, open-source gym app and offline workout tracker for Android. Plan routines, log weight and reps, track PRs, and keep your data local.',
+      'OpenGym is a free, open-source gym app and offline workout tracker for Android. No account needed. Plan routines, log sets, track PRs, and keep your data local.',
     ogImage: '/og-image.png',
     ogImageAlt: 'OpenGym — Free open-source workout tracker for Android.',
     themeColor: '#0b0b0b',
@@ -252,19 +255,19 @@ export const config = {
       id: 'plan',
       title: 'Plan your week.',
       description:
-        'Build your own split or pick a bundled program, including a five-day full-body preset, then group your weeks into training blocks. Your exercises, target sets, and notes are ready for your next session.',
+        'Build your own split or pick a bundled program, including a five-day full-body preset, then group your weeks into training blocks. Pick the day your week starts on, and your exercises, target sets, and notes are ready for your next session.',
     },
     {
       id: 'log',
       title: 'Stay with your workout.',
       description:
-        'Log weight, reps, and RPE in a few taps. Previous values fill in for you, live PR markers celebrate your best sets, and a shareable summary wraps up each workout.',
+        'Log weight, reps, and RPE in a few taps. Previous values fill in for you, live PR markers celebrate your best sets, and a shareable summary leads with your best lift of the day.',
     },
     {
       id: 'progress',
       title: 'See the work adding up.',
       description:
-        'Follow your weekly weight lifted, how often you train, and every lift over time. Personal records give every small improvement a place.',
+        'Follow your weekly weight lifted, how often you train, and every lift over time. Compare one training block with the next, and let personal records give every small improvement a place.',
     },
   ],
   samplePlans: [
@@ -311,12 +314,16 @@ export const config = {
       a: 'OpenGym is available for Android as an APK from the official GitHub Releases page. This website offers interactive previews of the Android app.',
     },
     {
+      q: 'Do I need an account?',
+      a: 'No. Choose Continue without account on the sign-in screen and OpenGym runs on your phone alone; the choice is remembered. Everything works without an account, including training splits, ready-made programs, and the AI Coach. You can sign in later from Settings, and what is on your phone moves into your account.',
+    },
+    {
       q: 'Does the app work without an internet connection?',
-      a: 'A connection is required to sign in on first launch. After that, your workout data is stored locally first, so you can create plans, log workouts, and review your history without a connection.',
+      a: 'Yes. Your workout data is stored on your phone first, so you can create plans, log workouts, and review your history without a connection. Because an account is optional, you do not need to be online for your first workout either.',
     },
     {
       q: 'How does syncing work?',
-      a: 'When you are online, OpenGym can sync supported account data—including your workout splits, plans, and sessions—in the background. Offline changes stay on your device and can sync after connectivity returns. App settings are not included in cloud sync; use a JSON export when you want a separate, user-controlled backup.',
+      a: 'Syncing is optional and needs an account. When you are signed in and online, OpenGym syncs your workout splits, plans, and sessions in the background. Offline changes stay on your device and sync after connectivity returns, and signing out never loses workouts that have not synced yet. App settings are not included in cloud sync; use a JSON export when you want a separate, user-controlled backup.',
     },
     {
       q: 'Can I create my own workout plans?',
@@ -327,8 +334,12 @@ export const config = {
       a: 'Yes. OpenGym supports full data export and import through JSON files. You can back up all your plans, sessions, and settings, and restore them on another device.',
     },
     {
+      q: 'What is the AI Coach?',
+      a: 'The Coach is an optional assistant that is off until you turn it on in Settings. You can chat about your plans, review the changes it proposes, and apply only the ones you choose. It runs on your own free Google AI Studio (Gemini) key, kept in your phone’s secure storage, so your plans and a training summary go straight from your phone to Google under your key and Google’s terms.',
+    },
+    {
       q: 'How do I install the app?',
-      a: 'OpenGym is distributed as an Android APK through GitHub Releases. Download the latest release, open the file, and follow the Android installation prompts. The app will notify you of updates from within the app.',
+      a: 'OpenGym is distributed as an Android APK through GitHub Releases. Download the latest release, open the file, and follow the Android installation prompts. After that, the app offers new versions itself. It installs updates only from GitHub, after checking the download and that it is signed with OpenGym’s own key.',
     },
     {
       q: 'Is the app free?',
@@ -360,7 +371,7 @@ export function configForReleases(history: readonly Release[]) {
   };
 }
 
-/** Sample content based on OpenGym@faf963d, with a workout in progress. */
+/** Sample content based on OpenGym@1e855a0, with a workout in progress. */
 export const mockupData = {
   labels: {
     home: 'Home', history: 'History', stats: 'Stats', settings: 'Settings',
@@ -375,12 +386,9 @@ export const mockupData = {
   activeWorkout: { status: 'Workout in progress', name: 'Full Body', elapsed: '12:48' },
   nextWorkout: {
     name: 'Full Body',
-    position: 'Workout 3 of 3',
-    lastDone: 'Last done 8 days ago',
     groups: 'Chest, Back, Shoulders, Legs',
-    summary: ['6 exercises', '17 sets', '~55 min'],
     planIndex: 2,
-    /** Plans trained this week: filled rail segments, and Done on their rows. */
+    /** Plans trained this week, marked Done on their rows. */
     trained: [0, 1],
   },
   /** One entry per weekday; trained days fill the bar, as in the app. */
@@ -430,11 +438,11 @@ export const mockupData = {
   /** The keypad edits the weight of the first Squat set. */
   keypad: { set: 1, field: 'Weight (kg)', value: '95', copyTo: 'Copy to set 2' },
   statistics: {
-    tabs: ['Overview', 'Strength', 'Blocks', 'Records'],
+    tabs: ['Overview', 'Lifts', 'Blocks', 'Records'],
     weeklyTitle: 'Weekly training', weightTitle: 'Weight lifted', allExercises: 'All exercises',
     selectedLabel: 'Last week', selectedValue: '11,746 kg',
     selectedRange: '26 Oct – 1 Nov 2026', comparison: '-49% vs previous week',
-    chartLabel: 'Tap a week to inspect', chartMax: '40 t', axisMax: 40000,
+    chartLabel: 'Tap a week to inspect', chartMax: '40,000 kg', axisMax: 40000,
     weeks: [
       { label: '28 Sep', volume: 12700 },
       { label: '5 Oct', volume: 28800 },

@@ -90,7 +90,7 @@ export function crawlAssets() {
     'llms.txt': [
       `# ${config.brand.name}`, '', `> ${config.meta.description}`, '',
       '## Product facts', '', ...config.meta.features.map((feature) => `- ${feature}`), '',
-      config.hero.signInNote, '',
+      config.hero.accountNote, '',
       '## Official sources', '',
       `- [Product and installation](${absolute('/')}): Features, interactive previews, APK installation steps, and FAQ.`,
       `- [Release history](${absolute('/releases/')}): Published versions and changes.`,

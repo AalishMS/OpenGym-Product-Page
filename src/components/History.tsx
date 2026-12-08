@@ -16,7 +16,13 @@ const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
 
 const last = historyMilestones.length - 1;
-const months = Array.from({ length: 8 }, (_, i) => `2026-${String(i + 4).padStart(2, '0')}-01`);
+// The first of every month between the first commit and the latest release.
+const months: string[] = [];
+for (const tick = new Date(Date.UTC(new Date(start).getUTCFullYear(), new Date(start).getUTCMonth() + 1, 1));
+  tick.getTime() <= Date.parse(historyEnd);
+  tick.setUTCMonth(tick.getUTCMonth() + 1)) {
+  months.push(tick.toISOString().slice(0, 10));
+}
 const screenSlots = [0, 1] as const;
 // A horizontal swipe this long (px) on the screens steps one version.
 const SWIPE_DISTANCE = 40;

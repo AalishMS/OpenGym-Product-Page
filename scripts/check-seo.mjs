@@ -11,7 +11,7 @@ assert.equal(urls.length, 2, 'Sitemap must cover both public pages');
 assert.match(robots, /User-agent: OAI-SearchBot[\s\S]*?Allow: \//);
 assert.match(robots, /User-agent: Claude-SearchBot[\s\S]*?Allow: \//);
 assert.match(robots, /User-agent: Claude-User[\s\S]*?Allow: \//);
-assert.match(guide, /first launch|first sign-in|initial online sign-in/);
+assert.match(guide, /No account is required/);
 
 const titles = new Set();
 for (const url of urls) {

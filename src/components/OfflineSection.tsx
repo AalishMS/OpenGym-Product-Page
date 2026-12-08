@@ -26,13 +26,14 @@ export function OfflineSection() {
               <span>{offline.headline[1]}</span>
             </h2>
             <p className="offline-body">{offline.description}</p>
-            <p className="offline-sign-in">
+            <p className="offline-account">
+              {/* An open padlock: nothing to sign in to. */}
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 11V7a3 3 0 0 1 6 0v4" />
+                <path d="M9 11V7a3 3 0 0 1 5.8-1.1" />
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M12 15v2" />
               </svg>
-              {offline.signInNote}
+              {offline.accountNote}
             </p>
             <dl className="offline-details">
               {offline.details.map((detail) => (
