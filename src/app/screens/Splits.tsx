@@ -122,137 +122,139 @@ export function Splits() {
   };
 
   return (
-    <div className="og-page og-page--narrow">
+    <div className="og-page">
       <PageHeader title="Splits and blocks" detail="A split is a training programme with its own plans and history. Blocks are its phases." />
 
-      <section className="og-stack" style={{ gap: 12 }}>
-        <h2 className="og-section-title">
-          Splits
-          <Button
-            size="sm"
-            icon={<Plus size={16} />}
-            disabled={splits.length >= kMaxSplits}
-            title={splits.length >= kMaxSplits ? `You can have up to ${kMaxSplits} splits` : undefined}
-            onClick={() => {
-              setProblem(null);
-              setSplitForm({ split: null, name: '' });
-            }}
-          >
-            New split
-          </Button>
-        </h2>
-        <div className="og-card og-list">
-          {splits.map((entry) => {
-            const active = entry.id === splitId;
-            const plans = plansOf(data, entry.id).length;
-            return (
-              <div className="og-row" key={entry.id}>
-                <span className="og-row__main">
-                  <span className="og-row__title">{entry.name}</span>
-                  <span className="og-row__detail">{countOf(plans, 'plan')}</span>
-                </span>
-                {active ? (
-                  <span className="og-chip og-chip--accent">
-                    <Check size={14} aria-hidden="true" />
-                    Active
+      <div className="og-columns og-columns--even">
+        <section className="og-stack" style={{ gap: 12 }}>
+          <h2 className="og-section-title">
+            Splits
+            <Button
+              size="sm"
+              icon={<Plus size={16} />}
+              disabled={splits.length >= kMaxSplits}
+              title={splits.length >= kMaxSplits ? `You can have up to ${kMaxSplits} splits` : undefined}
+              onClick={() => {
+                setProblem(null);
+                setSplitForm({ split: null, name: '' });
+              }}
+            >
+              New split
+            </Button>
+          </h2>
+          <div className="og-card og-list">
+            {splits.map((entry) => {
+              const active = entry.id === splitId;
+              const plans = plansOf(data, entry.id).length;
+              return (
+                <div className="og-row" key={entry.id}>
+                  <span className="og-row__main">
+                    <span className="og-row__title">{entry.name}</span>
+                    <span className="og-row__detail">{countOf(plans, 'plan')}</span>
                   </span>
-                ) : (
-                  <Button size="sm" onClick={() => void attempt(() => setActiveSplit(entry.id))}>
-                    Make active
-                  </Button>
-                )}
-                <Menu
-                  label={`Actions for ${entry.name}`}
-                  trigger={<Ellipsis size={18} />}
-                  items={[
-                    {
-                      label: 'Rename',
-                      icon: <Pencil size={16} />,
-                      onSelect: () => {
-                        setProblem(null);
-                        setSplitForm({ split: entry, name: entry.name });
+                  {active ? (
+                    <span className="og-chip og-chip--accent">
+                      <Check size={14} aria-hidden="true" />
+                      Active
+                    </span>
+                  ) : (
+                    <Button size="sm" onClick={() => void attempt(() => setActiveSplit(entry.id))}>
+                      Make active
+                    </Button>
+                  )}
+                  <Menu
+                    label={`Actions for ${entry.name}`}
+                    trigger={<Ellipsis size={18} />}
+                    items={[
+                      {
+                        label: 'Rename',
+                        icon: <Pencil size={16} />,
+                        onSelect: () => {
+                          setProblem(null);
+                          setSplitForm({ split: entry, name: entry.name });
+                        },
                       },
-                    },
-                    {
-                      label: 'Delete',
-                      icon: <Trash2 size={16} />,
-                      danger: true,
-                      divided: true,
-                      disabled: splits.length === 1,
-                      onSelect: () => void removeSplit(entry),
-                    },
-                  ]}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <p className="og-secondary">
-          The active split is the one the app and this site show. Switching it here switches it on your phone too.
-        </p>
-      </section>
+                      {
+                        label: 'Delete',
+                        icon: <Trash2 size={16} />,
+                        danger: true,
+                        divided: true,
+                        disabled: splits.length === 1,
+                        onSelect: () => void removeSplit(entry),
+                      },
+                    ]}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <p className="og-secondary">
+            The active split is the one the app and this site show. Switching it here switches it on your phone too.
+          </p>
+        </section>
 
-      <section className="og-stack" style={{ gap: 12 }}>
-        <h2 className="og-section-title">
-          Blocks of {split?.name}
-          <Button
-            size="sm"
-            icon={<Plus size={16} />}
-            onClick={() => {
-              setProblem(null);
-              setBlockForm({ block: null, name: `Block ${blocks.length + 1}`, weeks: kDefaultBlockWeeks });
-            }}
-          >
-            New block
-          </Button>
-        </h2>
-        <div className="og-card og-list">
-          {ordered.map((block, index) => {
-            const length = blockLength(data, block);
-            const reached = minimumBlockLength(data, block);
-            return (
-              <div className="og-row" key={block.id} {...drag.itemProps(block.id)}>
-                <span className="og-grip" aria-hidden="true" {...drag.handleProps(block.id)}>
-                  <GripVertical size={18} />
-                </span>
-                <span className="og-row__main">
-                  <span className="og-row__title">{block.name}</span>
-                  <span className="og-row__detail">
-                    {countOf(length, 'week')}
-                    {reached > 1 || length === 1 ? ` · reached week ${reached}` : ''}
+        <section className="og-stack" style={{ gap: 12 }}>
+          <h2 className="og-section-title">
+            Blocks of {split?.name}
+            <Button
+              size="sm"
+              icon={<Plus size={16} />}
+              onClick={() => {
+                setProblem(null);
+                setBlockForm({ block: null, name: `Block ${blocks.length + 1}`, weeks: kDefaultBlockWeeks });
+              }}
+            >
+              New block
+            </Button>
+          </h2>
+          <div className="og-card og-list">
+            {ordered.map((block, index) => {
+              const length = blockLength(data, block);
+              const reached = minimumBlockLength(data, block);
+              return (
+                <div className="og-row" key={block.id} {...drag.itemProps(block.id)}>
+                  <span className="og-grip" aria-hidden="true" {...drag.handleProps(block.id)}>
+                    <GripVertical size={18} />
                   </span>
-                </span>
-                <Menu
-                  label={`Actions for ${block.name}`}
-                  trigger={<Ellipsis size={18} />}
-                  items={[
-                    {
-                      label: 'Edit',
-                      icon: <Pencil size={16} />,
-                      onSelect: () => {
-                        setProblem(null);
-                        setBlockForm({ block, name: block.name, weeks: length });
+                  <span className="og-row__main">
+                    <span className="og-row__title">{block.name}</span>
+                    <span className="og-row__detail">
+                      {countOf(length, 'week')}
+                      {reached > 1 || length === 1 ? `, reached week ${reached}` : ''}
+                    </span>
+                  </span>
+                  <Menu
+                    label={`Actions for ${block.name}`}
+                    trigger={<Ellipsis size={18} />}
+                    items={[
+                      {
+                        label: 'Edit',
+                        icon: <Pencil size={16} />,
+                        onSelect: () => {
+                          setProblem(null);
+                          setBlockForm({ block, name: block.name, weeks: length });
+                        },
                       },
-                    },
-                    { label: 'Move up', icon: <ArrowUp size={16} />, disabled: index === 0, onSelect: () => void reorder(moveBy(blockIds, index, -1)) },
-                    {
-                      label: 'Move down',
-                      icon: <ArrowDown size={16} />,
-                      disabled: index === blockIds.length - 1,
-                      onSelect: () => void reorder(moveBy(blockIds, index, 1)),
-                    },
-                    { label: 'Delete', icon: <Trash2 size={16} />, danger: true, divided: true, onSelect: () => void removeBlock(block) },
-                  ]}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <p className="og-secondary">
-          Each plan works through a block week by week as you log it. A block can be shortened down to the furthest week
-          anything has reached.
-        </p>
-      </section>
+                      { label: 'Move up', icon: <ArrowUp size={16} />, disabled: index === 0, onSelect: () => void reorder(moveBy(blockIds, index, -1)) },
+                      {
+                        label: 'Move down',
+                        icon: <ArrowDown size={16} />,
+                        disabled: index === blockIds.length - 1,
+                        onSelect: () => void reorder(moveBy(blockIds, index, 1)),
+                      },
+                      { label: 'Delete', icon: <Trash2 size={16} />, danger: true, divided: true, onSelect: () => void removeBlock(block) },
+                    ]}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <p className="og-secondary">
+            Each plan works through a block week by week as you log it. A block can be shortened down to the furthest week
+            anything has reached.
+          </p>
+        </section>
+      </div>
 
       <Dialog
         open={splitForm !== null}

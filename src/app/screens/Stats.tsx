@@ -1,4 +1,4 @@
-import { ArrowLeft, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useRecords, useTraining } from '../data/hooks';
 import { sessionDate, weeksOf } from '../data/selectors';
@@ -29,6 +29,7 @@ const MEASURES = [
   { value: 'workouts', label: 'Workouts' },
 ] as const;
 type Measure = (typeof MEASURES)[number]['value'];
+type SortKey = 'name' | 'group' | 'workouts' | 'change';
 
 /** The split's training in numbers: totals, the weekly trend, each lift, each block and the records. */
 export function Stats() {
@@ -37,6 +38,7 @@ export function Stats() {
   const [period, setPeriod] = useState<Period>('twelveWeeks');
   const [measure, setMeasure] = useState<Measure>('volume');
   const [metric, setMetric] = useState<Metric>('estimatedOneRepMax');
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'change', descending: true });
   const weeks = PERIODS.find((entry) => entry.id === period)!.weeks;
 
   const inPeriod = useMemo(() => sessionsInPeriod(sessions, period, settings.weekStart), [sessions, period, settings.weekStart]);
@@ -89,53 +91,143 @@ export function Stats() {
     );
   }
 
+  const periodLabel = PERIODS.find((entry) => entry.id === period)!.label;
+  const rows = lifts.map((lift) => {
+    const { progress } = lift;
+    const current = progress.currentValue ?? 0;
+    const change = progress.change;
+    const first = change === null ? null : current - change;
+    const percent = change === null || !first ? null : (change / Math.abs(first)) * 100;
+    const better = change !== null && change !== 0 && (progress.lowerIsBetter ? change < 0 : change > 0);
+    return { lift, current, change, percent, better, group: catalog.get(lift.exerciseId)?.category ?? '' };
+  });
+  const direction = sort.descending ? -1 : 1;
+  rows.sort((a, b) => {
+    switch (sort.key) {
+      case 'name':
+        return direction * a.lift.exerciseName.localeCompare(b.lift.exerciseName);
+      case 'group':
+        return direction * (a.group.localeCompare(b.group) || a.lift.exerciseName.localeCompare(b.lift.exerciseName));
+      case 'workouts':
+        return direction * (a.lift.progress.points.length - b.lift.progress.points.length);
+      case 'change':
+        return direction * ((a.percent ?? -Infinity) - (b.percent ?? -Infinity));
+    }
+  });
+  const header = (key: SortKey, label: string, numeric = false) => (
+    <th className={numeric ? 'is-number' : undefined} aria-sort={sort.key === key ? (sort.descending ? 'descending' : 'ascending') : 'none'}>
+      <button
+        type="button"
+        className="og-table__sort"
+        onClick={() => setSort((current) => ({ key, descending: current.key === key ? !current.descending : key !== 'name' && key !== 'group' }))}
+      >
+        {label}
+        {sort.key === key && (sort.descending ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowUp size={12} aria-hidden="true" />)}
+      </button>
+    </th>
+  );
+
   return (
     <div className="og-page">
-      <PageHeader
-        title="Stats"
-        detail={split ? `${split.name} · ${PERIODS.find((entry) => entry.id === period)!.label.toLowerCase()}` : undefined}
-        actions={<Segmented label="Period" value={period} options={periodOptions} onChange={setPeriod} />}
-      />
+      <PageHeader title="Stats" detail={periodLabel} actions={<Segmented label="Period" value={period} options={periodOptions} onChange={setPeriod} />} />
 
       <section className="og-tiles" aria-label="Totals">
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Workouts</span>
           <span className="og-tile__value">{inPeriod.length}</span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Sets</span>
           <span className="og-tile__value">{formatNumber(totals.sets)}</span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Volume</span>
           <span className="og-tile__value">
             {formatNumber(kilogramsToUnit(totals.volume, unit))}
             <small>{unit}</small>
           </span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Time trained</span>
           <span className="og-tile__value">{totals.seconds > 0 ? formatMinutes(totals.seconds) : '–'}</span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Records</span>
           <span className="og-tile__value">{totals.recordCount}</span>
         </div>
       </section>
 
-      <section className="og-card">
-        <div className="og-card__header">
-          <h2>Each week</h2>
-          <Segmented label="Measure" value={measure} options={MEASURES} onChange={setMeasure} />
-        </div>
-        <div className="og-card__body">
-          <ColumnChart columns={columns} format={formatMeasure} label={`${MEASURES.find((entry) => entry.value === measure)!.label} per week`} />
-        </div>
-      </section>
+      <div className="og-stats-top">
+        <section className="og-card">
+          <div className="og-card__header">
+            <h2>Each week</h2>
+            <Segmented label="Measure" value={measure} options={MEASURES} onChange={setMeasure} />
+          </div>
+          <div className="og-card__body">
+            <ColumnChart columns={columns} height={280} format={formatMeasure} label={`${MEASURES.find((entry) => entry.value === measure)!.label} per week`} />
+          </div>
+        </section>
 
-      <section className="og-stack" style={{ gap: 12 }}>
-        <h2 className="og-section-title">
-          Lifts
+        <section className="og-stack" style={{ gap: 14 }}>
+          <h2 className="og-section-title">
+            Blocks
+            <Link to="/splits">Manage blocks</Link>
+          </h2>
+          {blockStats.map((stats) => (
+            <div className="og-card og-block" key={stats.block.id}>
+              <div className="og-block__head">
+                <h3>{stats.block.name}</h3>
+                <span className="og-secondary">
+                  {stats.firstDate && stats.lastDate
+                    ? `${formatDay(stats.firstDate, now)} to ${formatDay(stats.lastDate, now)}`
+                    : `${countOf(stats.weeks.length, 'week')}, not started`}
+                </span>
+              </div>
+              <div className="og-block__weeks" aria-hidden="true">
+                {stats.weeks.map((week) => (
+                  <span
+                    key={week.number}
+                    className={`og-block__week${week.workouts > 0 ? ' is-done' : ''}${week.weekId !== null && week.weekId === stats.latestWeekId ? ' is-latest' : ''}`}
+                    title={`Week ${week.number}: ${countOf(week.workouts, 'workout')}, ${countOf(week.sets, 'set')}`}
+                  >
+                    {week.number}
+                  </span>
+                ))}
+              </div>
+              <div className="og-block__figures og-figures">
+                <span>
+                  <strong>{stats.workouts}</strong> workouts
+                </span>
+                <span>
+                  <strong>{formatNumber(stats.sets)}</strong> sets
+                </span>
+                <span>
+                  <strong>{formatVolume(stats.volume, unit)}</strong>
+                </span>
+                <span>
+                  <strong>{stats.records}</strong> records
+                </span>
+              </div>
+              {stats.gains.length > 0 && (
+                <p className="og-block__gains">
+                  {stats.gains.slice(0, 3).map((gain) => (
+                    <span key={gain.exerciseId}>
+                      {gain.exerciseName} <strong className="og-up">+{gain.percent.toFixed(gain.percent < 10 ? 1 : 0)}%</strong>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <section className="og-stack" style={{ gap: 14 }}>
+        <div className="og-section-title">
+          <span>
+            Lifts
+            <span className="og-section-title__note">{METRICS.find((entry) => entry.id === metric)!.description}</span>
+          </span>
           <Select aria-label="Measure for lifts" value={metric} onChange={(event) => setMetric(event.target.value as Metric)} style={{ width: 'auto' }}>
             {METRICS.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -143,117 +235,87 @@ export function Stats() {
               </option>
             ))}
           </Select>
-        </h2>
-        <p className="og-secondary" style={{ marginTop: -8 }}>
-          {METRICS.find((entry) => entry.id === metric)!.description}
-        </p>
-        <div className="og-card og-list">
-          {lifts.length === 0 && <EmptyState title="No lifts in this period" body="Choose a longer period to see them." />}
-          {lifts.map((lift) => {
-            const { progress } = lift;
-            const change = progress.change;
-            const better = change !== null && change !== 0 && (progress.lowerIsBetter ? change < 0 : change > 0);
-            return (
-              <Link className="og-row" key={lift.exerciseId} to={`/stats/${encodeURIComponent(lift.exerciseId)}`}>
-                <span className="og-row__main">
-                  <span className="og-row__title">{lift.exerciseName}</span>
-                  <span className="og-row__detail">
-                    {countOf(progress.points.length, 'workout')}
-                    {fallbackLabel(progress.fallback) ? ` · ${fallbackLabel(progress.fallback)}` : ''}
-                  </span>
-                </span>
-                <span className="og-hide-narrow">
-                  <Sparkline values={progress.points.map((point) => (progress.lowerIsBetter ? -point.value : point.value))} />
-                </span>
-                <span className="og-row__figures og-row__figures--stacked">
-                  <strong>{formatMetric(progress.currentValue ?? 0, metric, progress.fallback, unit)}</strong>
-                  <span className={better ? 'og-up' : undefined}>
-                    {change === null || change === 0
-                      ? 'No change'
-                      : `${change > 0 ? '+' : '−'}${formatMetric(Math.abs(change), metric, progress.fallback, unit)}`}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
         </div>
+        {rows.length === 0 ? (
+          <div className="og-card">
+            <EmptyState title="No lifts in this period" body="Choose a longer period to see them." />
+          </div>
+        ) : (
+          <div className="og-card og-table-wrap">
+            <table className="og-table">
+              <thead>
+                <tr>
+                  {header('name', 'Lift')}
+                  {header('group', 'Group')}
+                  {header('workouts', 'Workouts', true)}
+                  <th className="og-hide-narrow">Over {periodLabel.toLowerCase()}</th>
+                  <th className="is-number">Now</th>
+                  {header('change', 'Change', true)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ lift, current, change, percent, better, group }) => {
+                  const { progress } = lift;
+                  const to = `/stats/${encodeURIComponent(lift.exerciseId)}`;
+                  return (
+                    <tr key={lift.exerciseId} onClick={() => void navigate(to)}>
+                      <th scope="row">
+                        <Link to={to} onClick={(event) => event.stopPropagation()}>
+                          {lift.exerciseName}
+                        </Link>
+                        {fallbackLabel(progress.fallback) && <span className="og-secondary"> {fallbackLabel(progress.fallback)}</span>}
+                      </th>
+                      <td className="og-secondary">{group}</td>
+                      <td className="is-number og-num">{progress.points.length}</td>
+                      <td className="og-hide-narrow og-table__trend">
+                        <Sparkline width={220} height={30} values={progress.points.map((point) => (progress.lowerIsBetter ? -point.value : point.value))} />
+                      </td>
+                      <td className="is-number og-num og-table__now">{formatMetric(current, metric, progress.fallback, unit)}</td>
+                      <td className={`is-number og-num${better ? ' og-up' : ''}`}>
+                        {change === null || change === 0 ? (
+                          <span className="og-secondary">No change</span>
+                        ) : (
+                          <>
+                            {change > 0 ? '+' : '−'}
+                            {formatMetric(Math.abs(change), metric, progress.fallback, unit)}
+                            {percent !== null && <small> {`${percent > 0 ? '+' : '−'}${Math.abs(percent).toFixed(Math.abs(percent) < 10 ? 1 : 0)}%`}</small>}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      <div className="og-columns">
-        <section className="og-stack" style={{ gap: 12 }}>
-          <h2 className="og-section-title">
-            Blocks
-            <Link to="/splits">Manage blocks</Link>
-          </h2>
-          <div className="og-stack" style={{ gap: 12 }}>
-            {blockStats.map((stats) => (
-              <div className="og-card og-block" key={stats.block.id}>
-                <div className="og-block__head">
-                  <h3>{stats.block.name}</h3>
-                  <span className="og-secondary">
-                    {stats.firstDate && stats.lastDate
-                      ? `${formatDay(stats.firstDate, now)} to ${formatDay(stats.lastDate, now)}`
-                      : `${countOf(stats.weeks.length, 'week')}, not started`}
-                  </span>
-                </div>
-                <div className="og-block__weeks" aria-hidden="true">
-                  {stats.weeks.map((week) => (
-                    <span
-                      key={week.number}
-                      className={`og-block__week${week.workouts > 0 ? ' is-done' : ''}${week.weekId === stats.latestWeekId ? ' is-latest' : ''}`}
-                      title={`Week ${week.number}: ${countOf(week.workouts, 'workout')}, ${countOf(week.sets, 'set')}`}
-                    >
-                      {week.number}
-                    </span>
-                  ))}
-                </div>
-                <div className="og-block__figures og-figures">
-                  <span>
-                    <strong>{stats.workouts}</strong> workouts
-                  </span>
-                  <span>
-                    <strong>{formatNumber(stats.sets)}</strong> sets
-                  </span>
-                  <span>
-                    <strong>{formatVolume(stats.volume, unit)}</strong>
-                  </span>
-                  <span>
-                    <strong>{stats.records}</strong> records
-                  </span>
-                </div>
-                {stats.gains.length > 0 && (
-                  <p className="og-block__gains">
-                    {stats.gains.slice(0, 3).map((gain) => (
-                      <span key={gain.exerciseId}>
-                        {gain.exerciseName} <strong className="og-up">+{gain.percent.toFixed(gain.percent < 10 ? 1 : 0)}%</strong>
-                      </span>
-                    ))}
-                  </p>
-                )}
-              </div>
-            ))}
+      <section className="og-stack" style={{ gap: 14 }}>
+        <h2 className="og-section-title">Records in {periodLabel.toLowerCase()}</h2>
+        {totals.periodRecords.length === 0 ? (
+          <div className="og-card">
+            <EmptyState title="No records in this period" />
           </div>
-        </section>
-
-        <section className="og-stack" style={{ gap: 12 }}>
-          <h2 className="og-section-title">Records</h2>
-          <div className="og-card og-list">
-            {totals.periodRecords.length === 0 && <EmptyState title="No records in this period" />}
-            {totals.periodRecords.slice(0, 12).map((event) => (
-              <Link className="og-row" key={`${event.session.id}-${event.exerciseId}`} to={`/history/${event.session.id}`}>
-                <Trophy size={16} className="og-pr" aria-hidden="true" />
-                <span className="og-row__main">
-                  <span className="og-row__title">{event.exerciseName}</span>
-                  <span className="og-row__detail">
-                    {event.achievements.map((record) => `${recordTitle(record.type, record.reps)} ${describeRecord(record, unit)}`).join(' · ')}
-                  </span>
+        ) : (
+          <div className="og-records">
+            {totals.periodRecords.slice(0, 18).map((event) => (
+              <Link className="og-record" key={`${event.session.id}-${event.exerciseId}`} to={`/history/${event.session.id}`}>
+                <span className="og-record__head">
+                  <strong>{event.exerciseName}</strong>
+                  <span>{formatDay(sessionDate(event.session), now)}</span>
                 </span>
-                <span className="og-row__figures">{formatDay(sessionDate(event.session), now)}</span>
+                {event.achievements.map((record, index) => (
+                  <span className="og-record__line" key={index}>
+                    <span>{recordTitle(record.type, record.reps)}</span>
+                    <span className="og-num">{describeRecord(record, unit)}</span>
+                  </span>
+                ))}
               </Link>
             ))}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -288,7 +350,7 @@ export function LiftDetail({ exerciseId }: { exerciseId: string }) {
           </IconButton>
         }
         title={name}
-        detail={definition ? `${definition.category}${timed ? ' · Timed' : ''}` : undefined}
+        detail={definition ? `${definition.category}${timed ? ', timed' : ''}` : undefined}
         actions={
           <Select aria-label="Measure" value={metric} onChange={(event) => setMetric(event.target.value as Metric)}>
             {METRICS.map((entry) => (
@@ -361,7 +423,7 @@ export function LiftDetail({ exerciseId }: { exerciseId: string }) {
                     <span className="og-row__main">
                       <span className="og-row__title">{formatDay(sessionDate(point.session), now)}</span>
                       <span className="og-row__detail">
-                        {point.session.plan_name} · best set {describeSet({ weight: point.bestSetWeight, reps: point.bestSetReps }, unit, timed)}
+                        {point.session.plan_name}, best set {describeSet({ weight: point.bestSetWeight, reps: point.bestSetReps }, unit, timed)}
                       </span>
                     </span>
                     <span className="og-row__figures">
@@ -381,10 +443,10 @@ export function LiftDetail({ exerciseId }: { exerciseId: string }) {
                       <Trophy size={16} className="og-pr" aria-hidden="true" />
                       <span className="og-row__main">
                         <span className="og-row__title">
-                          {recordTitle(record.type, record.reps)} · {describeRecord(record, unit)}
+                          {recordTitle(record.type, record.reps)}: {describeRecord(record, unit)}
                         </span>
                         <span className="og-row__detail">
-                          {describeSet({ weight: record.setWeight, reps: record.setReps }, unit, timed)} · was {describePrevious(record, unit)}
+                          {describeSet({ weight: record.setWeight, reps: record.setReps }, unit, timed)}, was {describePrevious(record, unit)}
                         </span>
                       </span>
                       <span className="og-row__figures">{formatDay(sessionDate(event.session), now)}</span>

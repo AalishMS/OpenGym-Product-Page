@@ -75,6 +75,16 @@ export function planColor(stored: number | null | undefined, dark: boolean): str
   return stored == null ? 'var(--og-accent)' : planTone(planSlotOf(stored), dark);
 }
 
+/**
+ * A plan's colour as a ground (`--og-plan`) and the ink to set on it
+ * (`--og-on-plan`). With no colour of its own, a plan wears the accent fill.
+ */
+export function planVars(stored: number | null | undefined, dark: boolean): React.CSSProperties {
+  if (stored == null) return { '--og-plan': 'var(--og-fill)', '--og-on-plan': 'var(--og-on-fill)' } as React.CSSProperties;
+  const ground = planTone(planSlotOf(stored), dark);
+  return { '--og-plan': ground, '--og-on-plan': onColor(ground) } as React.CSSProperties;
+}
+
 /** The RPE ramp step for a logged value, as in the app. */
 export const rpeColor = (rpe: number) =>
   `var(--og-rpe${rpe <= 2 ? 0 : rpe <= 4 ? 1 : rpe <= 6 ? 2 : rpe <= 8 ? 3 : rpe === 9 ? 4 : 5})`;

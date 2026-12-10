@@ -86,6 +86,56 @@ export function Exercises() {
   };
   const mergeTargets = merging ? catalog.active.filter((entry) => entry.id !== merging.id && catalog.canMerge(merging.id, entry.id)) : [];
 
+  const renderEntry = (entry: (typeof results)[number]) => {
+          const kind = KIND_LABEL[catalog.kindOf(entry.id, entry.id)];
+          const plans = usage.plans.get(entry.id) ?? 0;
+          const workouts = usage.workouts.get(entry.id) ?? 0;
+          return (
+            <div className="og-row og-library__item" key={entry.id}>
+              <span className="og-row__main">
+                <span className="og-row__title">{entry.name}</span>
+                <span className="og-row__detail">
+                  {entry.category}
+                  {kind ? `, ${kind.toLowerCase()}` : ''}
+                  {entry.aliases.length > 0 ? `, also ${entry.aliases.slice(0, 2).join(', ')}` : ''}
+                </span>
+              </span>
+              {!entry.builtIn && <span className="og-chip">Yours</span>}
+              {entry.builtIn && entry.stored && <span className="og-chip">Renamed</span>}
+              {(plans > 0 || workouts > 0) && (
+                <span className="og-row__figures og-hide-narrow">
+                  <span>{`${countOf(plans, 'plan')}, ${countOf(workouts, 'workout')}`}</span>
+                </span>
+              )}
+              <Menu
+                label={`Actions for ${entry.name}`}
+                trigger={<Ellipsis size={18} />}
+                items={[
+                  {
+                    label: 'Rename',
+                    icon: <Pencil size={16} />,
+                    onSelect: () => {
+                      setRenaming(entry);
+                      setName(entry.name);
+                    },
+                  },
+                  { label: 'Merge into another', icon: <Merge size={16} />, onSelect: () => setMerging(entry) },
+                  {
+                    label: 'View progress',
+                    icon: <ChartLine size={16} />,
+                    disabled: workouts === 0,
+                    divided: true,
+                    onSelect: () => void navigate(`/stats/${encodeURIComponent(entry.id)}`),
+                  },
+                ]}
+              />
+            </div>
+          );
+  };
+  const byGroup = new Map<string, (typeof results)[number][]>();
+  for (const entry of results) byGroup.set(entry.category, [...(byGroup.get(entry.category) ?? []), entry]);
+  const groups = [...byGroup].sort(([a], [b]) => a.localeCompare(b));
+
   return (
     <div className="og-page">
       <PageHeader
@@ -116,53 +166,24 @@ export function Exercises() {
         </label>
       </div>
 
-      <div className="og-card og-list">
-        {results.length === 0 && <EmptyState title="No exercise matches" body="Check the spelling, or add it as an exercise of your own." />}
-        {results.map((entry) => {
-          const kind = KIND_LABEL[catalog.kindOf(entry.id, entry.id)];
-          const plans = usage.plans.get(entry.id) ?? 0;
-          const workouts = usage.workouts.get(entry.id) ?? 0;
-          return (
-            <div className="og-row" key={entry.id}>
-              <span className="og-row__main">
-                <span className="og-row__title">{entry.name}</span>
-                <span className="og-row__detail">
-                  {entry.category}
-                  {kind ? ` · ${kind}` : ''}
-                  {entry.aliases.length > 0 ? ` · also ${entry.aliases.slice(0, 2).join(', ')}` : ''}
+      {results.length === 0 ? (
+        <div className="og-card">
+          <EmptyState title="No exercise matches" body="Check the spelling, or add it as an exercise of your own." />
+        </div>
+      ) : (
+        <div className="og-library">
+          {groups.map(([group, entries]) => (
+            <section className="og-library__group" key={group}>
+              <h2 className="og-section-title">
+                <span>
+                  {group} <span className="og-secondary">{entries.length}</span>
                 </span>
-              </span>
-              {!entry.builtIn && <span className="og-chip">Yours</span>}
-              {entry.builtIn && entry.stored && <span className="og-chip">Renamed</span>}
-              <span className="og-row__figures og-hide-narrow">
-                <span>{plans === 0 && workouts === 0 ? 'Not used' : `${countOf(plans, 'plan')} · ${countOf(workouts, 'workout')}`}</span>
-              </span>
-              <Menu
-                label={`Actions for ${entry.name}`}
-                trigger={<Ellipsis size={18} />}
-                items={[
-                  {
-                    label: 'Rename',
-                    icon: <Pencil size={16} />,
-                    onSelect: () => {
-                      setRenaming(entry);
-                      setName(entry.name);
-                    },
-                  },
-                  { label: 'Merge into another', icon: <Merge size={16} />, onSelect: () => setMerging(entry) },
-                  {
-                    label: 'View progress',
-                    icon: <ChartLine size={16} />,
-                    disabled: workouts === 0,
-                    divided: true,
-                    onSelect: () => void navigate(`/stats/${encodeURIComponent(entry.id)}`),
-                  },
-                ]}
-              />
-            </div>
-          );
-        })}
-      </div>
+              </h2>
+              <div className="og-library__grid">{entries.map(renderEntry)}</div>
+            </section>
+          ))}
+        </div>
+      )}
 
       <Dialog
         open={creating || renaming !== null}

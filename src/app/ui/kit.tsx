@@ -12,6 +12,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { answerConfirm, cx, pendingRequest, shownNotices, subscribeHost } from './feedback';
+import { SplitSwitch } from './SplitSwitch';
 
 /** The web app's controls, following the Android app's rules: fills, not outlines; one accent; sentence case. */
 
@@ -117,6 +118,8 @@ interface NumberFieldProps {
   format?: (value: number) => string;
   className?: string;
   disabled?: boolean;
+  /** Extra attributes for the input, such as a grid's keyboard handling. Its onKeyDown runs after the field's own. */
+  inputProps?: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'onBlur'>;
 }
 
 /**
@@ -136,6 +139,7 @@ export function NumberField({
   format,
   className,
   disabled,
+  inputProps,
 }: NumberFieldProps) {
   const shown = value == null ? '' : format ? format(value) : String(value);
   const [draft, setDraft] = useState<string | null>(null);
@@ -157,6 +161,7 @@ export function NumberField({
   };
   return (
     <input
+      {...inputProps}
       className={cx('og-input og-input--figure', className)}
       inputMode={decimals ? 'decimal' : 'numeric'}
       aria-label={label}
@@ -170,8 +175,9 @@ export function NumberField({
       onFocus={(event) => event.target.select()}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
+        if (event.key === 'Enter' && !inputProps?.onKeyDown) (event.target as HTMLInputElement).blur();
         if (event.key === 'Escape') setDraft(null);
+        inputProps?.onKeyDown?.(event);
       }}
     />
   );
@@ -308,6 +314,7 @@ export function Menu({
   trigger,
   items,
   align = 'end',
+  placement = 'down',
   label,
   className,
 }: {
@@ -315,6 +322,8 @@ export function Menu({
   trigger: ReactNode;
   items: readonly MenuItem[];
   align?: 'start' | 'end';
+  /** Which way the list opens from its button. */
+  placement?: 'down' | 'up' | 'side';
   label: string;
   className?: string;
 }) {
@@ -360,7 +369,7 @@ export function Menu({
         {trigger}
       </button>
       {open && (
-        <div className={cx('og-menu__list', `og-menu__list--${align}`)} role="menu" onKeyDown={move}>
+        <div className={cx('og-menu__list', `og-menu__list--${align}`, `og-menu__list--${placement}`)} role="menu" onKeyDown={move}>
           {items.map((item) => (
             <Fragment key={item.label}>
               {item.divided && <hr className="og-menu__rule" />}
@@ -397,12 +406,31 @@ export function EmptyState({ title, body, action }: { title: string; body?: Reac
 }
 
 /** A page's heading row: title, an optional line under it, and its actions. */
-export function PageHeader({ title, detail, actions, back }: { title: ReactNode; detail?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
+/**
+ * The bar at the top of a screen: its title, the split it reads (left out
+ * where the split does not matter), and its actions.
+ */
+export function PageHeader({
+  title,
+  detail,
+  actions,
+  back,
+  split = true,
+}: {
+  title: ReactNode;
+  detail?: ReactNode;
+  actions?: ReactNode;
+  back?: ReactNode;
+  split?: boolean;
+}) {
   return (
     <header className="og-page-header">
       {back}
       <div className="og-page-header__text">
-        <h1>{title}</h1>
+        <div className="og-page-header__title">
+          <h1>{title}</h1>
+          {split && <SplitSwitch />}
+        </div>
         {detail && <p>{detail}</p>}
       </div>
       {actions && <div className="og-page-header__actions">{actions}</div>}

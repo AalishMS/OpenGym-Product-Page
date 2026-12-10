@@ -3,20 +3,20 @@ import { useMemo } from 'react';
 import { useRecords, useTraining } from '../data/hooks';
 import { openDrafts, sessionDate } from '../data/selectors';
 import { recordTitle, sessionStatistics, weekStreak } from '../data/stats';
-import { countOf, formatDay, formatDaysAgo, formatMinutes, monthName, weekdayLetter, weekdaysFrom } from '../lib/format';
+import { countOf, formatDay, formatDaysAgo, monthName, weekdayLetter, weekdayName, weekdaysFrom } from '../lib/format';
 import { navigate } from '../lib/router';
-import { planColor, useDark } from '../lib/theme';
+import { planVars, useDark } from '../lib/theme';
 import { addDays, sameDay, startOfDay, startOfWeek } from '../lib/time';
 import { Heatmap, type HeatCell } from '../ui/charts';
 import { Button, EmptyState, PageHeader } from '../ui/kit';
 import { Link } from '../ui/Link';
-import { describeRecord, durationOf, exerciseLine, formatVolume, planPosition } from './describe';
+import { describeRecord, exerciseLine, formatVolume, planPosition } from './describe';
 
-const HEATMAP_WEEKS = 20;
+const HEATMAP_WEEKS = 52;
 
 /** The training at a glance: this week, each plan's place, the latest workouts and records. */
 export function Overview() {
-  const { data, split, splitId, plans, sessions, catalog, unit, settings } = useTraining();
+  const { data, splitId, plans, sessions, catalog, unit, settings } = useTraining();
   const records = useRecords();
   const dark = useDark();
   const drafts = openDrafts(data, splitId);
@@ -56,8 +56,8 @@ export function Overview() {
           date,
           value: entry?.sets ?? 0,
           title: entry
-            ? `${formatDay(date, now)} · ${countOf(entry.workouts, 'workout')}, ${countOf(entry.sets, 'set')}`
-            : `${formatDay(date, now)} · Rest`,
+            ? `${formatDay(date, now)}: ${countOf(entry.workouts, 'workout')}, ${countOf(entry.sets, 'set')}`
+            : `${formatDay(date, now)}: rest`,
         });
       }
       weeks.push(cells);
@@ -66,8 +66,13 @@ export function Overview() {
     for (const session of sessions) {
       if (session.plan_id && !lastByPlan.has(session.plan_id)) lastByPlan.set(session.plan_id, sessionDate(session));
     }
+    const days = Array.from({ length: 7 }, (_, offset) => {
+      const date = addDays(weekStart, offset);
+      return { date, sessions: inWeek.filter((session) => sameDay(sessionDate(session), date)).reverse() };
+    });
     return {
       now,
+      days,
       stats,
       workouts: inWeek.length,
       sets: sum(inWeek, 'sets'),
@@ -83,11 +88,6 @@ export function Overview() {
     };
   }, [sessions, catalog, settings.weekStart, records]);
 
-  const recordsBySession = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const event of records) counts.set(event.session.id, (counts.get(event.session.id) ?? 0) + event.achievements.length);
-    return counts;
-  }, [records]);
 
   const change = view.lastVolume > 0 ? Math.round(((view.volume - view.lastVolume) / view.lastVolume) * 100) : null;
 
@@ -95,7 +95,7 @@ export function Overview() {
     <div className="og-page">
       <PageHeader
         title="Overview"
-        detail={split ? `${split.name} · ${countOf(plans.length, 'plan')}, ${countOf(sessions.length, 'workout')} logged` : undefined}
+        detail={`${countOf(plans.length, 'plan')}, ${countOf(sessions.length, 'workout')} logged`}
         actions={
           <Button variant="primary" icon={<Plus size={18} />} onClick={() => void navigate('/plans/new')}>
             New plan
@@ -110,13 +110,13 @@ export function Overview() {
         </div>
       ))}
 
-      <section className="og-tiles" aria-label="This week">
-        <div className="og-card og-tile">
+      <section className="og-tiles" aria-label="This week in figures">
+        <div className="og-tile">
           <span className="og-tile__label">Workouts this week</span>
           <span className="og-tile__value">{view.workouts}</span>
           <span className="og-tile__detail">{view.workouts === 0 ? 'None logged yet' : countOf(view.sets, 'set')}</span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Volume this week</span>
           <span className="og-tile__value">
             {formatVolume(view.volume, unit).replace(` ${unit}`, '')}
@@ -126,7 +126,7 @@ export function Overview() {
             {change === null ? 'No workouts last week' : `${change > 0 ? '+' : ''}${change}% on last week`}
           </span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Week streak</span>
           <span className="og-tile__value">
             {view.streak}
@@ -134,22 +134,56 @@ export function Overview() {
           </span>
           <span className="og-tile__detail">Weeks in a row with a workout</span>
         </div>
-        <div className="og-card og-tile">
+        <div className="og-tile">
           <span className="og-tile__label">Records, last 4 weeks</span>
           <span className="og-tile__value">{view.recentRecords}</span>
           <span className="og-tile__detail">{view.allRecords === 0 ? 'None yet' : `${view.allRecords} in all`}</span>
         </div>
       </section>
 
+      <section className="og-stack" style={{ gap: 14 }} aria-labelledby="og-this-week">
+        <h2 className="og-section-title" id="og-this-week">
+          This week
+          <Link to="/history">History</Link>
+        </h2>
+        <div className="og-week">
+          {view.days.map(({ date, sessions: done }) => {
+            const today = sameDay(date, view.now);
+            const future = !today && date > view.now;
+            return (
+              <div className={`og-week__day${today ? ' is-today' : ''}${future ? ' is-future' : ''}`} key={date.getTime()}>
+                <span className="og-week__date">
+                  <strong>{date.getDate()}</strong>
+                  {today ? 'Today' : weekdayName(date).slice(0, 3)}
+                </span>
+                {done.map((session) => {
+                  const stats = view.stats.get(session.id)!;
+                  const plan = session.plan_id ? data.plans[session.plan_id] : undefined;
+                  return (
+                    <Link className="og-week__session" key={session.id} to={`/history/${session.id}`} style={planVars(plan?.plan_color, dark)}>
+                      <strong>{session.plan_name}</strong>
+                      <span>
+                        {stats.sets} sets, {formatVolume(stats.volume, unit)}
+                      </span>
+                    </Link>
+                  );
+                })}
+                {done.length === 0 && !future && <span className="og-week__rest">{today ? 'Nothing logged yet' : 'Rest'}</span>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="og-columns">
         <div className="og-stack">
-          <section className="og-stack" style={{ gap: 12 }}>
+          <section className="og-stack" style={{ gap: 14 }}>
             <h2 className="og-section-title">
-              Plans
-              <Link to="/plans">Manage plans</Link>
+              Up next
+              <Link to="/plans">All plans</Link>
             </h2>
-            <div className="og-card og-list">
-              {plans.length === 0 && (
+            {plans.length === 0 ? (
+              <div className="og-card">
                 <EmptyState
                   title="No plans yet"
                   body="A plan is one workout: its exercises and the sets you aim for. Build it here and it is on your phone the next time the app syncs."
@@ -159,111 +193,62 @@ export function Overview() {
                     </Button>
                   }
                 />
-              )}
-              {plans.map((plan) => {
-                const position = planPosition(data, plan.id);
-                const last = view.lastByPlan.get(plan.id);
-                return (
-                  <Link className="og-row" key={plan.id} to={`/plans/${plan.id}`}>
-                    <span className="og-row__marker" style={{ background: planColor(plan.plan_color, dark) }} />
-                    <span className="og-row__main">
-                      <span className="og-row__title">{plan.name}</span>
-                      <span className="og-row__detail">{exerciseLine(catalog, plan.data.exercises ?? [], 4)}</span>
-                    </span>
-                    <span className="og-row__figures og-hide-narrow">
-                      <span>{last ? formatDaysAgo(last, view.now) : 'Not done yet'}</span>
-                    </span>
-                    {position && <span className={`og-chip${position.complete ? ' og-chip--accent' : ''}`}>{position.complete ? 'Block complete' : position.text}</span>}
-                  </Link>
-                );
-              })}
-            </div>
+              </div>
+            ) : (
+              <div className="og-up-next">
+                {plans.map((plan) => {
+                  const position = planPosition(data, plan.id);
+                  const last = view.lastByPlan.get(plan.id);
+                  return (
+                    <Link className="og-up-next__plan" key={plan.id} to={`/plans/${plan.id}`} style={planVars(plan.plan_color, dark)}>
+                      <h3>{plan.name}</h3>
+                      <p>{exerciseLine(catalog, plan.data.exercises ?? [], 3) || 'No exercises yet'}</p>
+                      <span className="og-up-next__foot">
+                        <span>{last ? `Done ${formatDaysAgo(last, view.now).toLowerCase()}` : 'Not done yet'}</span>
+                        {position && <span className={`og-chip${position.complete ? ' og-chip--accent' : ''}`}>{position.complete ? 'Block complete' : position.text}</span>}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
-          <section className="og-stack" style={{ gap: 12 }}>
+          <section className="og-stack" style={{ gap: 14 }}>
             <h2 className="og-section-title">
-              Recent workouts
-              <Link to="/history">All history</Link>
+              Training days
+              <span className="og-secondary">The last year</span>
             </h2>
-            <div className="og-card og-list">
-              {sessions.length === 0 && (
-                <EmptyState title="Nothing logged yet" body="Workouts are logged in the app, in the gym. Each one appears here once it is finished and synced." />
-              )}
-              {sessions.slice(0, 6).map((session) => {
-                const stats = view.stats.get(session.id)!;
-                const duration = durationOf(session);
-                const prs = recordsBySession.get(session.id) ?? 0;
-                const plan = session.plan_id ? data.plans[session.plan_id] : undefined;
-                return (
-                  <Link className="og-row" key={session.id} to={`/history/${session.id}`}>
-                    <span className="og-row__marker" style={{ background: planColor(plan?.plan_color, dark) }} />
-                    <span className="og-row__main">
-                      <span className="og-row__title">{session.plan_name}</span>
-                      <span className="og-row__detail">
-                        {formatDay(sessionDate(session), view.now)} · {formatDaysAgo(sessionDate(session), view.now)}
-                        {duration ? ` · ${formatMinutes(duration)}` : ''}
-                      </span>
-                    </span>
-                    {prs > 0 && (
-                      <span className="og-pr">
-                        <Trophy size={14} aria-hidden="true" />
-                        {countOf(prs, 'PR')}
-                      </span>
-                    )}
-                    <span className="og-row__figures">
-                      <span>
-                        <strong>{stats.sets}</strong> sets
-                      </span>
-                      <span className="og-hide-narrow">
-                        <strong>{formatVolume(stats.volume, unit)}</strong>
-                      </span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+            <Heatmap
+              weeks={view.weeks}
+              weekdayLabels={weekdaysFrom(settings.weekStart).map(weekdayLetter)}
+              monthLabels={view.months}
+              label={`Training days over the last ${HEATMAP_WEEKS} weeks`}
+            />
           </section>
         </div>
 
-        <div className="og-stack">
-          <section className="og-card">
-            <div className="og-card__header">
-              <h2>Training days</h2>
-              <span className="og-secondary">Last {HEATMAP_WEEKS} weeks</span>
-            </div>
-            <div className="og-card__body">
-              <Heatmap
-                weeks={view.weeks}
-                weekdayLabels={weekdaysFrom(settings.weekStart).map(weekdayLetter)}
-                monthLabels={view.months}
-                label={`Training days over the last ${HEATMAP_WEEKS} weeks`}
-              />
-            </div>
-          </section>
-
-          <section className="og-stack" style={{ gap: 12 }}>
-            <h2 className="og-section-title">
-              Latest records
-              <Link to="/stats">Stats</Link>
-            </h2>
-            <div className="og-card og-list">
-              {records.length === 0 && (
-                <EmptyState title="No records yet" body="A lift's first workout sets its baseline. Beat it and the record shows here." />
-              )}
-              {records.slice(0, 6).map((event) => (
-                <Link className="og-row" key={`${event.session.id}-${event.exerciseId}`} to={`/stats/${encodeURIComponent(event.exerciseId)}`}>
-                  <span className="og-row__main">
-                    <span className="og-row__title">{event.exerciseName}</span>
-                    <span className="og-row__detail">
-                      {event.achievements.map((record) => `${recordTitle(record.type, record.reps)} ${describeRecord(record, unit)}`).join(' · ')}
-                    </span>
+        <section className="og-stack" style={{ gap: 14 }}>
+          <h2 className="og-section-title">
+            Latest records
+            <Link to="/stats">Stats</Link>
+          </h2>
+          <div className="og-card og-list">
+            {records.length === 0 && <EmptyState title="No records yet" body="A lift's first workout sets its baseline. Beat it and the record shows here." />}
+            {records.slice(0, 8).map((event) => (
+              <Link className="og-row" key={`${event.session.id}-${event.exerciseId}`} to={`/stats/${encodeURIComponent(event.exerciseId)}`}>
+                <Trophy size={16} className="og-row__icon" aria-hidden="true" />
+                <span className="og-row__main">
+                  <span className="og-row__title">{event.exerciseName}</span>
+                  <span className="og-row__detail">
+                    {event.achievements.map((record) => `${recordTitle(record.type, record.reps)} ${describeRecord(record, unit)}`).join(', ')}
                   </span>
-                  <span className="og-row__figures">{formatDay(sessionDate(event.session), view.now)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </div>
+                </span>
+                <span className="og-row__figures">{formatDay(sessionDate(event.session), view.now)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

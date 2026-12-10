@@ -25,7 +25,7 @@ interface Draft {
 }
 
 /** One logged workout: what was done, the records it set, and a way to correct it. */
-export function WorkoutDetail({ sessionId }: { sessionId: string }) {
+export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: string; embedded?: boolean }) {
   const { data, catalog, unit } = useTraining();
   const records = useRecords();
   const dark = useDark();
@@ -148,13 +148,14 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
   return (
     <div className="og-page og-page--narrow" style={{ '--og-plan': color } as React.CSSProperties}>
       <PageHeader
+        split={!embedded}
         back={
-          <IconButton label="Back" className="og-back" onClick={() => void navigate('/history')}>
+          <IconButton label="Back to history" className="og-back" onClick={() => void navigate('/history')}>
             <ArrowLeft size={20} />
           </IconButton>
         }
         title={session.plan_name}
-        detail={`${formatFullDay(date)} · ${formatTime(date)} · ${place.block ? `${place.block.name} · ` : ''}Week ${place.week}`}
+        detail={`${formatFullDay(date)} at ${formatTime(date)}, ${place.block ? `${place.block.name} ` : ''}week ${place.week}`}
         actions={
           editing ? (
             <>

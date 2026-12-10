@@ -291,7 +291,7 @@ export function TrendChart({
             ? {
                 x: x(hovered.date),
                 y: y(hovered.value) - 10,
-                title: hovered.detail ? `${hovered.title} · ${hovered.detail}` : hovered.title,
+                title: hovered.detail ? `${hovered.title}: ${hovered.detail}` : hovered.title,
                 value: format(hovered.value),
               }
             : null

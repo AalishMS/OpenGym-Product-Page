@@ -44,7 +44,7 @@ export function Settings() {
 
   return (
     <div className="og-page og-page--narrow">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" split={false} />
 
       <section className="og-card og-settings">
         <h2>Account</h2>

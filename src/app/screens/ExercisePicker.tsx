@@ -61,8 +61,8 @@ export function ExercisePicker({
           <span className="og-row__title">{entry.name}</span>
           <span className="og-row__detail">
             {entry.category}
-            {kind ? ` · ${kind}` : ''}
-            {alias ? ` · also ${alias}` : ''}
+            {kind ? `, ${kind.toLowerCase()}` : ''}
+            {alias ? `, also ${alias}` : ''}
           </span>
         </span>
         {added ? <Check size={18} aria-label="Added" /> : <Plus size={18} aria-hidden="true" />}

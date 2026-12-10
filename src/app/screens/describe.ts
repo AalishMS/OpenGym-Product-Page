@@ -21,7 +21,7 @@ export function planPosition(data: AccountData, planId: string): { text: string;
   const week = progress ? data.weeks[progress.active_week_id] : undefined;
   const block = week ? data.blocks[week.block_id] : undefined;
   if (!progress || !week || !block) return null;
-  return { text: `${block.name} · Week ${week.number}`, complete: progress.state === 'awaitingBoundary' };
+  return { text: `${block.name}, week ${week.number}`, complete: progress.state === 'awaitingBoundary' };
 }
 
 /** A hold's length: `45 s`, `1:30`. */
@@ -35,7 +35,7 @@ export const formatVolume = (kg: number, unit: WeightUnit) => `${formatNumber(ki
 
 /** One set as it reads in a list: `62.5 kg × 8`, `Bodyweight × 12`, `20 kg assist × 6`, `45 s`. */
 export function describeSet(set: Pick<LoggedSet, 'reps' | 'weight'>, unit: WeightUnit, timed: boolean): string {
-  if (timed) return set.weight > 0 ? `${formatWeightWithUnit(set.weight, unit)} · ${formatHold(set.reps)}` : formatHold(set.reps);
+  if (timed) return set.weight > 0 ? `${formatWeightWithUnit(set.weight, unit)} for ${formatHold(set.reps)}` : formatHold(set.reps);
   return `${formatLoad(set.weight, unit)} × ${set.reps}`;
 }
 
