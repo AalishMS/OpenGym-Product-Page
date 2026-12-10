@@ -4,6 +4,8 @@
 
 This repository contains the OpenGym product and download website, built with React 19, TypeScript, and Vite. Application code lives in `src/`: `main.tsx` boots the app, `App.tsx` assembles page sections, and `config.ts` centralizes copy, links, FAQ content, sample data, and theme palettes. Keep reusable page sections in `src/components/`, pairing each component with its CSS file (for example, `Hero.tsx` and `Hero.css`). Static files belong in `public/`; app captures are stored in `public/screenshots/`. Production output is generated in `dist/` and must not be committed.
 
+The signed-in web app is a separate entry: `app/index.html` boots `src/app/main.tsx`, and everything under `src/app/` belongs to it (`data/` for the account's rows, the rules shared with the Android app and their tests, `screens/`, `ui/` for its controls and charts, `auth/`, `lib/`, and one stylesheet, `app.css`, scoped by `html[data-og-app]` and `.og-` class names). It shares only `src/config.ts` and `src/components/previewTone.ts` (the app's colour solver) with the marketing page. It is not prerendered and must stay out of the sitemap. `README.md` has its data rules and local setup.
+
 ## Build, Test, and Development Commands
 
 - `npm ci` installs the exact dependency versions recorded in `package-lock.json`.
@@ -11,6 +13,8 @@ This repository contains the OpenGym product and download website, built with Re
 - `npm run lint` runs Oxlint with the React and TypeScript rules in `.oxlintrc.json`.
 - `npm run build` type-checks with `tsc -b` and creates the production bundle in `dist/`.
 - `npm run preview` serves the built site for a final local check.
+- `npm test` runs Vitest. The account tests write to a Supabase stack, so they run only when `.env.local` points at `127.0.0.1` (`scripts/local-supabase.sh start`) and are skipped otherwise.
+- `npm run check:seo` checks the built pages: the sitemap, metadata, and that every local link resolves.
 
 Run lint and build before opening a pull request.
 
@@ -20,7 +24,7 @@ Use two-space indentation, single-quoted imports and strings, semicolons, and tr
 
 ## Testing Guidelines
 
-There is currently no automated test runner or coverage target. Treat `npm run lint` and `npm run build` as required checks. For UI changes, inspect desktop and mobile layouts, keyboard navigation, external links, animations with reduced motion enabled, and the production preview. Add screenshots to the pull request when appearance changes.
+Vitest covers the web app's data layer (`src/app/data/*.test.ts`); the marketing page has no automated tests. Treat `npm run lint`, `npm test`, and `npm run build` as required checks. A change to how the web app writes rows needs the account tests run against the local stack, since a wrong row reaches the user's phone. For UI changes, inspect desktop and mobile layouts, keyboard navigation, external links, animations with reduced motion enabled, and the production preview. Add screenshots to the pull request when appearance changes.
 
 ## Commit & Pull Request Guidelines
 

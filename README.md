@@ -37,6 +37,48 @@ stretching; long web captures trim empty space below the journal.
 - **Offline Architecture:** Explains local storage, the optional account and sync, and verified in-app updates.
 - **FAQ Section:** Answers common questions about accounts, data export, APK installation, sync, and the AI Coach.
 
+## Web app
+
+`/app/` is a second way into an OpenGym account, made for a desk: sign in with
+the same email and password as the Android app (or create an account) and see
+the overview, plans, history, statistics, exercises, splits and blocks the
+phone has.
+
+- **What it does:** overview of the week, plan editor (exercises, set targets,
+  colour, order), splits and training blocks, workout history with editing and
+  deleting of logged workouts, statistics and per-lift progress, custom
+  exercises with rename and merge, and a backup export in the app's JSON
+  format. Workouts are still logged in the app; ready-made programs, backup
+  import and the AI Coach are in the app only.
+- **How it stores data:** it has no cache of its own. It reads and writes the
+  account's rows in the app's Supabase project directly, under the same
+  row-level security, with the app's conflict rules (the newest edit wins, a
+  delete is a tombstone), so the phone picks changes up on its next sync.
+  Display settings (unit, week start, theme, accent) stay in the browser.
+- **Where it lives:** `app/index.html` is its own entry (`src/app/main.tsx`),
+  not indexed by search engines and not prerendered. `vercel.json` sends every
+  `/app/*` path to it; the dev and preview servers do the same.
+- **Auth emails:** confirmation and password-reset links return to
+  `<site>/app/`. That URL has to be on the Supabase project's list of allowed
+  redirect URLs (Authentication → URL Configuration), or the links fall back
+  to the project's Site URL.
+
+### Working on it
+
+```bash
+scripts/local-supabase.sh start ../OpenGym   # local Supabase from the app's migrations, writes .env.local
+npm run dev                                   # http://localhost:5173/app/
+npm test                                      # unit tests, plus the account tests against the local stack
+scripts/local-supabase.sh stop                # removes .env.local again
+```
+
+Without `.env.local` the dev server talks to the real project, and the account
+tests (`src/app/data/account.test.ts`) are skipped: they create accounts, so
+they only ever run against `127.0.0.1`. The rules the web app shares with the
+phone (IDs, the starting week of a plan, block lengths, records and estimated
+1RM) are ports of the app's Dart code; when one changes in the app, change it
+in `src/app/data/` too.
+
 ## Tech Stack
 
 - **Framework:** React 19
