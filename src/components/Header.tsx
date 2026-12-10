@@ -90,6 +90,10 @@ export function Header() {
             </svg>
             GitHub
           </a>
+          {/* The web app is its own page (/app/), so this is a full navigation. */}
+          <a href="/app/" className="header-link" onClick={() => setOpen(false)}>
+            Sign in
+          </a>
           <a
             href={config.links.download}
             className="header-cta"

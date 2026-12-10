@@ -326,6 +326,10 @@ export const config = {
       a: 'Syncing is optional and needs an account. When you are signed in and online, OpenGym syncs your workout splits, plans, and sessions in the background. Offline changes stay on your device and sync after connectivity returns, and signing out never loses workouts that have not synced yet. App settings are not included in cloud sync; use a JSON export when you want a separate, user-controlled backup.',
     },
     {
+      q: 'Can I see my training on a computer?',
+      a: 'Yes, with an account. Sign in on this website with the same email and password as the app to see your overview, workout history, and statistics, edit plans, splits, and training blocks, and correct a logged workout from a full-size screen. Changes reach your phone the next time the app syncs. Workouts themselves are still logged in the app.',
+    },
+    {
       q: 'Can I create my own workout plans?',
       a: 'Yes. You can build custom plans from scratch by choosing exercises from the built-in library or typing custom exercise names. You can also start from bundled workout programs that install a complete weekly schedule.',
     },
