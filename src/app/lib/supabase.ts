@@ -1,0 +1,43 @@
+import { createClient } from '@supabase/supabase-js';
+
+/**
+ * The same project the Android app syncs with. This is the app's publishable
+ * key (it ships in every APK); row-level security is the security boundary.
+ * `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `.env.local` point a dev
+ * build at a local stack instead (see scripts/local-supabase.sh).
+ */
+const url: string = import.meta.env.VITE_SUPABASE_URL || 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+const key: string = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4yfbbAxihs_71KQ_GaKMlVEt';
+
+/**
+ * The training schema this client reads and writes. The server refuses a
+ * client below the account's level (PT426), exactly as it does an old app.
+ */
+export const TRAINING_SCHEMA = 4;
+export const SCHEMA_HEADER = 'x-opengym-training-schema';
+
+export const supabase = createClient(url, key, {
+  global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) } },
+  auth: {
+    // Email links carry their tokens in the URL fragment, so a reset link
+    // opened in another browser than the one that asked for it still works.
+    flowType: 'implicit',
+    detectSessionInUrl: true,
+    persistSession: true,
+    autoRefreshToken: true,
+    storageKey: 'opengym-web-auth',
+  },
+});
+
+/** Where auth emails send people back to: the web app's own root. */
+export const authRedirectUrl = () => new URL('/app/', window.location.origin).href;
+
+export interface ApiError {
+  code?: string;
+  message: string;
+  details?: string | null;
+  hint?: string | null;
+}
+
+/** The server's "update required" answer, for an account past this client. */
+export const isUpgradeRequired = (error: { code?: string } | null | undefined) => error?.code === 'PT426';
