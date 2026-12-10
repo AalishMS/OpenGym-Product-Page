@@ -39,10 +39,17 @@ import { getState, openAccount, refresh, type AccountData } from './store';
  * the app's migrations (`scripts/local-supabase.sh`). Skipped unless the
  * client is pointed at one, so it can never touch the production project.
  *
- *   VITE_SUPABASE_URL=http://127.0.0.1:54821 VITE_SUPABASE_ANON_KEY=… npm test
+ * `.env.local` holds its URL and key; `npm test` then includes this file.
  */
 const url: string = import.meta.env.VITE_SUPABASE_URL ?? '';
 const local = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url);
+// A local URL with nothing listening (the stack is stopped) skips too.
+const reachable =
+  local &&
+  (await fetch(`${url}/auth/v1/health`, { signal: AbortSignal.timeout(2000) }).then(
+    (response) => response.status < 500,
+    () => false,
+  ));
 
 const data = () => getState().data;
 const live = <R extends { deleted_at: string | null }>(rows: Record<string, R>) =>
@@ -87,7 +94,7 @@ function expectValidGraph(account: AccountData) {
   }
 }
 
-describe.skipIf(!local)('an account on a real server', () => {
+describe.skipIf(!reachable)('an account on a real server', () => {
   let userId = '';
   const email = `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 
@@ -336,7 +343,7 @@ describe.skipIf(!local)('an account on a real server', () => {
     const plan = await createPlan(id, {
       name: 'Upper',
       color: null,
-      exercises: [{ name: 'Pull Up', exerciseId: 'builtin:pull-up', sets: 1, setTargets: [{ reps: 8, weight: 0, rpe: null }], note: null }],
+      exercises: [{ name: 'Pull-ups', exerciseId: 'builtin:pull-ups', sets: 1, setTargets: [{ reps: 8, weight: 0, rpe: null }], note: null }],
     });
     await setActiveSplit(first);
     expect(activeSplitId(data())).toBe(first);

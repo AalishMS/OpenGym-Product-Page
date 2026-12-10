@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { Catalog } from './catalog';
+import { estimatedOneRepMax, exerciseProgress, recordEvents, sessionStatistics, weekStreak } from './stats';
+import type { LoggedSet, SessionRow } from './types';
+
+/**
+ * The same cases as the Android app's `test/statistics_analytics_test.dart`,
+ * so both read one history the same way.
+ */
+
+const catalog = new Catalog([]);
+const bench = 'builtin:bench-press';
+const set = (weight: number, reps: number): LoggedSet => ({ weight, reps, rpe: null, note: null });
+const local = (year: number, month: number, day: number) => new Date(year, month - 1, day, 18);
+
+function session(id: string, date: Date, sets: LoggedSet[], durationSeconds?: number): SessionRow {
+  const iso = date.toISOString();
+  return {
+    id,
+    user_id: 'user',
+    split_id: 'active',
+    plan_id: 'plan',
+    training_week_id: null,
+    plan_name: 'Push Day',
+    week_number: 1,
+    date: iso,
+    created_at: iso,
+    updated_at: iso,
+    deleted_at: null,
+    server_seq: '1',
+    data: {
+      trainingSchemaVersion: 1,
+      trainingWeekId: null,
+      completionTransition: null,
+      id,
+      date: iso.replace('Z', ''),
+      planName: 'Push Day',
+      planId: 'plan',
+      weekNumber: 1,
+      exercises: [{ name: 'Bench Press', exerciseId: bench, sets, note: null }],
+      updatedAt: null,
+      deletedAt: null,
+      ...(durationSeconds === undefined ? {} : { durationSeconds }),
+    } as SessionRow['data'],
+  };
+}
+
+const types = (events: ReturnType<typeof recordEvents>) => events.flatMap((event) => event.achievements.map((item) => item.type));
+
+describe('session calculations', () => {
+  it('counts volume, performed sets and reps, and estimates a 1RM', () => {
+    const workout = session('one', local(2026, 9, 1), [set(100, 5), set(0, 12), set(200, 0)], 3600);
+    const result = sessionStatistics(catalog, workout);
+    expect(result.volume).toBe(500);
+    expect(result.sets).toBe(2);
+    expect(result.reps).toBe(17);
+    expect(estimatedOneRepMax(set(100, 5))).toBeCloseTo(116.67, 2);
+    expect(estimatedOneRepMax(set(100, 13))).toBeCloseTo(140, 2);
+    expect(estimatedOneRepMax(set(100, 21))).toBe(0);
+    expect(estimatedOneRepMax(set(0, 5))).toBe(0);
+  });
+});
+
+describe('record events', () => {
+  it('the first workout with a lift sets baselines and no records', () => {
+    expect(recordEvents(catalog, [session('first', local(2026, 8, 1), [set(60, 5), set(70, 5), set(80, 8)])])).toEqual([]);
+  });
+
+  it('a heavier second workout is a record against the first', () => {
+    const events = recordEvents(catalog, [
+      session('first', local(2026, 8, 1), [set(80, 5)]),
+      session('second', local(2026, 8, 8), [set(60, 5), set(85, 5), set(85, 5)]),
+    ]);
+    expect(events).toHaveLength(1);
+    expect(events[0].session.id).toBe('second');
+    const heaviest = events[0].achievements.find((item) => item.type === 'heaviestWeight')!;
+    expect(heaviest.value).toBe(85);
+    expect(heaviest.previousValue).toBe(80);
+    expect(heaviest.exerciseIndex).toBe(0);
+    // The first of two equal best sets broke the record.
+    expect(heaviest.setIndex).toBe(1);
+    // Each record is broken at most once per workout.
+    expect([...types(events)].sort()).toEqual(['estimatedOneRepMax', 'heaviestWeight', 'repBest', 'setVolume']);
+  });
+
+  it('a rep best must beat every set of as many reps or more before it', () => {
+    const base = session('base', local(2026, 8, 1), [set(70, 8)]);
+    const repBests = (next: LoggedSet) =>
+      recordEvents(catalog, [base, session('next', local(2026, 8, 8), [next])])
+        .flatMap((event) => event.achievements)
+        .filter((item) => item.type === 'repBest');
+    expect(repBests(set(70, 5))).toEqual([]);
+    const best = repBests(set(75, 5));
+    expect(best).toHaveLength(1);
+    expect(best[0]).toMatchObject({ reps: 5, value: 75, previousValue: 70 });
+    // Nothing earlier was lifted for 10 or more reps, so there is no 10-rep best to beat yet.
+    expect(repBests(set(60, 10))).toEqual([]);
+  });
+
+  it('a heavy set with no reps is never a record', () => {
+    const events = recordEvents(catalog, [
+      session('first', local(2026, 8, 1), [set(80, 5)]),
+      session('second', local(2026, 8, 8), [set(200, 0)]),
+    ]);
+    expect(events).toEqual([]);
+  });
+
+  it('lists the newest workout first', () => {
+    const events = recordEvents(catalog, [
+      session('first', local(2026, 8, 1), [set(80, 8)]),
+      session('second', local(2026, 8, 8), [set(85, 8)]),
+      session('third', local(2026, 8, 15), [set(90, 8)]),
+    ]);
+    expect(events.map((event) => event.session.id)).toEqual(['third', 'second']);
+  });
+});
+
+describe('exercise progress', () => {
+  it('returns one chronological point per matching workout', () => {
+    const progress = exerciseProgress(
+      catalog,
+      [session('new', local(2026, 8, 8), [set(90, 5), set(0, 0)]), session('old', local(2026, 8, 1), [set(80, 5)])],
+      bench,
+      'bestWeight',
+    );
+    expect(progress.points.map((point) => point.session.id)).toEqual(['old', 'new']);
+    expect(progress.currentValue).toBe(90);
+    expect(progress.change).toBe(10);
+  });
+
+  it('handles empty and single-point trends without invented change', () => {
+    const empty = exerciseProgress(catalog, [], bench, 'bestWeight');
+    expect(empty.points).toEqual([]);
+    expect(empty.change).toBeNull();
+    const single = exerciseProgress(catalog, [session('only', local(2026, 8, 1), [set(80, 5)])], bench, 'bestWeight');
+    expect(single.currentValue).toBe(80);
+    expect(single.change).toBeNull();
+  });
+
+  it('omits estimated 1RM points when no set is valid for estimation', () => {
+    const progress = exerciseProgress(catalog, [session('invalid', local(2026, 8, 1), [set(100, 25), set(0, 5)])], bench, 'estimatedOneRepMax');
+    expect(progress.points).toEqual([]);
+  });
+});
+
+describe('week streak', () => {
+  it('counts back through weeks with a workout and stops at the first gap', () => {
+    // Thursday 10 December 2026, weeks starting Monday.
+    const now = new Date(2026, 11, 10, 12);
+    const sessions = [local(2026, 12, 8), local(2026, 12, 1), local(2026, 11, 25), local(2026, 11, 10)].map((date, index) =>
+      session(`s${index}`, date, [set(80, 5)]),
+    );
+    expect(weekStreak(sessions, 1, now)).toBe(3);
+    expect(weekStreak([], 1, now)).toBe(0);
+  });
+});

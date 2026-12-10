@@ -3,11 +3,13 @@ import { createClient } from '@supabase/supabase-js';
 /**
  * The same project the Android app syncs with. This is the app's publishable
  * key (it ships in every APK); row-level security is the security boundary.
- * `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `.env.local` point a dev
- * build at a local stack instead (see scripts/local-supabase.sh).
+ * `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `.env.local` point the dev
+ * server and the tests at a local stack instead (see scripts/local-supabase.sh).
+ * A production build ignores them, so a leftover `.env.local` can never ship.
  */
-const url: string = import.meta.env.VITE_SUPABASE_URL || 'https://uhvemfdgxlhpalmkulnv.supabase.co';
-const key: string = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4yfbbAxihs_71KQ_GaKMlVEt';
+const override = import.meta.env.DEV ? import.meta.env : null;
+const url: string = override?.VITE_SUPABASE_URL || 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+const key: string = override?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4yfbbAxihs_71KQ_GaKMlVEt';
 
 /**
  * The training schema this client reads and writes. The server refuses a

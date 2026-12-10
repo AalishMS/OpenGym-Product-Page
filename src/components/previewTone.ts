@@ -153,3 +153,56 @@ export const rpeVar = (rpe: number) => `var(--replica-rpe${rpeStep(rpe)})`;
 export function previewTone(seed: string, dark: boolean) {
   return previewPalette(seed, dark).ink;
 }
+
+// ─── Shared with the signed-in web app (src/app) ───
+
+const PLAN_SLOTS = 10;
+const PLAN_STEP = (2 * Math.PI) / PLAN_SLOTS;
+const planSeed = (slot: number) => color(0.7, 0.16, (slot % PLAN_SLOTS) * PLAN_STEP);
+const argbOf = (v: RGB) =>
+  ((0xff << 24) | (Math.round(v[0] * 255) << 16) | (Math.round(v[1] * 255) << 8) | Math.round(v[2] * 255)) >>> 0;
+const rgbOfArgb = (argb: number): RGB => [((argb >> 16) & 0xff) / 255, ((argb >> 8) & 0xff) / 255, (argb & 0xff) / 255];
+
+/** What each plan colour slot is called, as in the app's plan_colors.dart. */
+export const planColorNames = ['Rose', 'Red', 'Orange', 'Olive', 'Green', 'Teal', 'Cyan', 'Blue', 'Violet', 'Purple'] as const;
+
+/** The ten plan colours as the ARGB integers a plan stores. */
+export const planColors: readonly number[] = Array.from({ length: PLAN_SLOTS }, (_, slot) => argbOf(planSeed(slot)));
+
+/** The slot a stored colour belongs to, by nearest hue, so older hand-picked values still resolve. */
+export function planSlotOf(stored: number) {
+  const hue = lch(rgbOfArgb(stored))[2];
+  let best = 0;
+  let bestDistance = Infinity;
+  for (let slot = 0; slot < PLAN_SLOTS; slot++) {
+    let distance = Math.abs(hue - slot * PLAN_STEP) % (2 * Math.PI);
+    if (distance > Math.PI) distance = 2 * Math.PI - distance;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = slot;
+    }
+  }
+  return best;
+}
+
+function groundsOf(dark: boolean) {
+  const palette = previewPalette('#41B9B9', dark);
+  return [rgb(palette.background), rgb(palette.surface), rgb(palette.control)];
+}
+
+/** A colour solved to read as text (4.5:1) on the hardest of page, card and control, like every ink in the app. */
+export function inkFor(seedHex: string, dark: boolean) {
+  const seed = rgb(seedHex);
+  const hardest = groundsOf(dark).reduce((a, b) => (contrast(seed, a) <= contrast(seed, b) ? a : b));
+  return hex(solve(seed, hardest, 4.5, dark, true));
+}
+
+/** The colour a plan slot is painted in for the mode. */
+export const planTone = (slot: number, dark: boolean) => inkFor(hex(planSeed(slot)), dark);
+
+/** Ink that reads (4.5:1) on one given ground. */
+export const inkOn = (seedHex: string, groundHex: string, dark: boolean) =>
+  hex(solve(rgb(seedHex), rgb(groundHex), 4.5, dark));
+
+/** Black or white, whichever reads on a coloured ground. */
+export const onColor = (groundHex: string) => (luminance(rgb(groundHex)) > 0.179 ? '#000000' : '#ffffff');
