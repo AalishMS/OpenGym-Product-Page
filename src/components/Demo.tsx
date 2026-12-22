@@ -17,14 +17,10 @@ const bestPrevious = Math.max(...demo.previous.map(oneRepMax));
 interface DemoSet extends LoggedSet { done: boolean }
 const freshSets = (): DemoSet[] => demo.previous.map((set) => ({ ...set, done: false }));
 
-const formatTime = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-
 const SETTLE = 'cubic-bezier(0.3, 0, 0.1, 1)';
 
 export function Demo() {
   const [sets, setSets] = useState(freshSets);
-  const [rest, setRest] = useState(0);
   const reduced = useReducedMotion();
   const bar = useRef<PlateBarHandle>(null);
   const standing = useRef<HTMLDivElement>(null);
@@ -41,12 +37,6 @@ export function Demo() {
   const topE1rm = Math.max(0, ...done.map(oneRepMax));
   // Sets are logged in order, so a set has the same place in `done` as in `sets`.
   const record = recordAt(done, demo.previous);
-
-  useEffect(() => {
-    if (rest <= 0) return;
-    const timer = window.setTimeout(() => setRest((seconds) => seconds - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [rest]);
 
   // The closing section reads these back as a workout summary.
   useEffect(() => {
@@ -93,13 +83,9 @@ export function Demo() {
     bar.current?.rep();
     navigator.vibrate?.(12);
     setSets((all) => all.map((set, i) => (i === active ? { ...set, done: true } : set)));
-    setRest(active < sets.length - 1 ? demo.restSeconds : 0);
   };
 
-  const reset = () => {
-    setSets(freshSets());
-    setRest(0);
-  };
+  const reset = () => setSets(freshSets());
 
   return (
     <section id="demo" className="demo" data-ground="paper" aria-labelledby="demo-title">
@@ -111,7 +97,7 @@ export function Demo() {
       </div>
 
       <div className="demo-bar">
-        <PlateBar ref={bar} rider={standing} kg={current.weight} progress={rest / demo.restSeconds} />
+        <PlateBar ref={bar} rider={standing} kg={current.weight} />
         <div className="demo-set" ref={standing} role="group" aria-label={finished ? demo.finishedLabel : `${demo.exercise}, ${demo.setLabel.toLowerCase()} ${active + 1}`}>
           {finished ? (
             <>
@@ -148,14 +134,6 @@ export function Demo() {
         ) : (
           <button type="button" className="btn btn-solid" onClick={complete}>{demo.completeLabel} {active + 1}</button>
         )}
-        <div className="demo-rest" data-on={rest > 0 || undefined}>
-          {rest > 0 && (
-            <>
-              <span>{demo.restLabel} <b className="figure" role="timer">{formatTime(rest)}</b></span>
-              <button type="button" className="link" onClick={() => setRest(0)}>{demo.skipLabel}</button>
-            </>
-          )}
-        </div>
       </div>
 
       <div className="demo-log wrap">

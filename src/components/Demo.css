@@ -99,26 +99,11 @@
 .demo-actions {
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
   margin-top: clamp(1rem, 2.5vw, 2rem);
 }
 
 .demo-actions .btn {
   min-width: 15rem;
-}
-
-.demo-rest {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  min-height: 44px;
-  font-weight: 600;
-}
-
-.demo-rest b {
-  font-size: 1.125em;
-  font-variation-settings: 'wght' 700, 'wdth' 104;
 }
 
 /* ─── The log ─── */
