@@ -50,10 +50,21 @@ export interface WeekRow {
   server_seq: string;
 }
 
+/**
+ * What is nested inside a plan's or workout's exercises. The server merges
+ * only the top level of `data`, so a save replaces the exercise list whole:
+ * copy an exercise or set with everything it holds (`...exercise`) and change
+ * what was edited. Rebuilding one from the fields listed here erases the rest,
+ * a newer app's fields included. The optional ones are left out when unset.
+ */
 export interface SetTemplate {
   reps: number;
   weight: number;
   rpe: number | null;
+  /** The prescribed rep range; `reps` is the starting value inside it. */
+  repsMin?: number | null;
+  repsMax?: number | null;
+  [key: string]: unknown;
 }
 
 export interface ExerciseTemplate {
@@ -63,6 +74,15 @@ export interface ExerciseTemplate {
   sets: number;
   setTargets: SetTemplate[] | null;
   note: string | null;
+  /** The program's own words for the sets, `3 x 8-12`: true only for the count it names. */
+  prescription?: string | null;
+  effort?: string | null;
+  rest?: string | null;
+  /** Neighbours with the same group are a superset. */
+  supersetGroup?: string | null;
+  progression?: Record<string, unknown> | null;
+  loadMode?: string | null;
+  [key: string]: unknown;
 }
 
 export interface PlanData {
@@ -110,6 +130,7 @@ export interface LoggedSet {
   weight: number;
   rpe: number | null;
   note: string | null;
+  [key: string]: unknown;
 }
 
 export interface LoggedExercise {
@@ -117,6 +138,7 @@ export interface LoggedExercise {
   exerciseId: string | null;
   sets: LoggedSet[];
   note: string | null;
+  [key: string]: unknown;
 }
 
 export interface SessionData {

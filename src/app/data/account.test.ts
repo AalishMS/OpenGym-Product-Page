@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultSplitId, initialRevision, lazyWeekId, legacyBlockId, legacyWeekId, progressId } from '../lib/ids';
-import { supabase } from '../lib/supabase';
+import { SCHEMA_HEADER, supabase } from '../lib/supabase';
 import {
   createBlock,
   createCustomExercise,
@@ -22,6 +22,7 @@ import {
   updateSession,
   UserError,
 } from './mutations';
+import { draftOf, templatesOf } from './planDraft';
 import {
   activeSplitId,
   blocksOf,
@@ -191,6 +192,56 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     expectValidGraph(data());
   });
 
+  it('keeps the settings the app stores inside exercises when a plan is saved here', async () => {
+    const splitId = activeSplitId(data())!;
+    const [push] = plansOf(data(), splitId);
+    const before = push.data;
+    const [bench] = before.exercises;
+    const fromPhone = {
+      ...before,
+      exercises: [
+        {
+          ...bench,
+          sets: 2,
+          setTargets: [
+            { reps: 8, weight: 60, rpe: null, repsMin: 8, repsMax: 12 },
+            { reps: 8, weight: 60, rpe: null, repsMin: 8, repsMax: 12, somethingNewer: true },
+          ],
+          prescription: '2 x 8-12',
+          effort: 'RIR 2',
+          rest: '2-3 min',
+          supersetGroup: 'A',
+          progression: { model: 'double', increment: 2.5, repsMin: 8, repsMax: 12, backoffPercent: 10 },
+          loadMode: 'added',
+          somethingNewer: { kept: true },
+        },
+      ],
+      blockPrograms: { 'some-block': { weeks: { 1: { load: 0.9 } } } },
+    };
+    const { error } = await supabase
+      .from('workout_plans')
+      .update({ data: fromPhone, updated_at: new Date().toISOString() })
+      .eq('id', push.id);
+    expect(error).toBeNull();
+    await refresh();
+
+    // Renamed the way the editor saves it.
+    const draft = draftOf(data().plans[push.id]);
+    await updatePlan(push.id, { name: 'Push B', color: null, exercises: templatesOf(draft) });
+    const saved = data().plans[push.id];
+    expect(saved.name).toBe('Push B');
+    expect(saved.data.exercises).toEqual(fromPhone.exercises);
+    expect(saved.data.blockPrograms).toEqual(fromPhone.blockPrograms);
+
+    const copy = await duplicatePlan(push.id);
+    expect(data().plans[copy].data.exercises).toEqual(fromPhone.exercises);
+    expect(data().plans[copy].data.blockPrograms).toEqual(fromPhone.blockPrograms);
+    await deletePlan(copy);
+
+    await updatePlan(push.id, { name: push.name, color: null, exercises: before.exercises });
+    expectValidGraph(data());
+  });
+
   it('manages blocks within the rules the server enforces', async () => {
     const splitId = activeSplitId(data())!;
     const [first] = blocksOf(data(), splitId);
@@ -243,8 +294,10 @@ describe.skipIf(!reachable)('an account on a real server', () => {
           {
             name: 'Bench Press',
             exerciseId: 'builtin:bench-press',
-            sets: [{ reps: 5, weight: 70, rpe: null, note: null }],
+            sets: [{ reps: 5, weight: 70, rpe: null, note: null, done: true }],
             note: null,
+            unperformed: [{ reps: 5, weight: 70, rpe: null, note: null, done: false }],
+            supersetGroup: 'A',
           },
         ],
         updatedAt: '2026-12-01T18:20:00.000Z',
@@ -280,6 +333,8 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     // What this client does not know about stays as the app stored it.
     expect(saved.data.somethingNewer).toEqual({ kept: true });
     expect(saved.data.planExerciseIds).toEqual(['builtin:bench-press']);
+    expect(saved.data.exercises[0].unperformed).toEqual([{ reps: 5, weight: 70, rpe: null, note: null, done: false }]);
+    expect(saved.data.exercises[0].supersetGroup).toBe('A');
     expect(saved.training_week_id).toBe(weekId);
     expectValidGraph(data());
 
@@ -357,6 +412,21 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     expect(data().blocks[block.id].deleted_at).not.toBeNull();
     await expect(deleteSplit(first)).rejects.toBeInstanceOf(UserError);
     expectValidGraph(data());
+  });
+
+  it('keeps working once a phone raises the account to level 5', async (context) => {
+    const { error } = await supabase.rpc('activate_training_schema');
+    // A server without the app's level 5 migration has nothing to raise to.
+    if (error?.code === 'PT426') return context.skip();
+    expect(error).toBeNull();
+    const fenced = await supabase.from('splits').select('id').setHeader(SCHEMA_HEADER, '4');
+    expect(fenced.error?.code).toBe('PT426');
+
+    await openAccount(userId, email);
+    expect(getState().phase).toBe('ready');
+    const [plan] = plansOf(data(), activeSplitId(data())!);
+    await updatePlan(plan.id, { name: 'Level 5', color: null, exercises: plan.data.exercises });
+    expect(data().plans[plan.id].name).toBe('Level 5');
   });
 
   it('reads the same account from a fresh sign-in', async () => {

@@ -4,9 +4,10 @@ import { planColorNames, planColors, planSlotOf } from '../../components/preview
 import type { Catalog } from '../data/catalog';
 import { useTraining } from '../data/hooks';
 import { createPlan, defaultStartingWeek, deletePlan, messageOf, planError, updatePlan, type PlanDraft } from '../data/mutations';
+import { draftOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
 import { plannedWeeks, sessionDate } from '../data/selectors';
 import { estimatedOneRepMax } from '../data/stats';
-import type { ExerciseTemplate, PlanRow, SessionRow } from '../data/types';
+import type { SessionRow } from '../data/types';
 import { formatDay, formatEntryWeight, formatEstimate, kilogramsFromEntry, type WeightUnit } from '../lib/format';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
@@ -17,59 +18,6 @@ import { moveBy, useDragReorder } from '../ui/reorder';
 import { formatHold } from './describe';
 import { ExercisePicker } from './ExercisePicker';
 import { PlanList } from './Plans';
-
-interface DraftSet {
-  reps: number;
-  weight: number;
-  rpe: number | null;
-}
-interface DraftExercise {
-  key: string;
-  name: string;
-  exerciseId: string | null;
-  note: string;
-  sets: DraftSet[];
-}
-interface Draft {
-  name: string;
-  color: number | null;
-  exercises: DraftExercise[];
-}
-
-let nextKey = 1;
-const newKey = () => `exercise-${nextKey++}`;
-
-function draftOf(plan: PlanRow | undefined): Draft {
-  if (!plan) return { name: '', color: null, exercises: [] };
-  return {
-    name: plan.name,
-    color: plan.plan_color,
-    exercises: (plan.data.exercises ?? []).map((exercise) => {
-      const targets = exercise.setTargets ?? [];
-      const count = Math.max(exercise.sets ?? 0, targets.length);
-      const fallback = targets[targets.length - 1] ?? { reps: 8, weight: 0, rpe: null };
-      return {
-        key: newKey(),
-        name: exercise.name,
-        exerciseId: exercise.exerciseId,
-        note: exercise.note ?? '',
-        sets: Array.from({ length: count }, (_, index) => ({ ...(targets[index] ?? fallback) })),
-      };
-    }),
-  };
-}
-
-const templatesOf = (draft: Draft): ExerciseTemplate[] =>
-  draft.exercises.map((exercise) => ({
-    name: exercise.name,
-    exerciseId: exercise.exerciseId,
-    sets: exercise.sets.length,
-    setTargets: exercise.sets.map((set) => ({ ...set })),
-    note: exercise.note.trim() || null,
-  }));
-
-const signature = (draft: Draft, start: string) =>
-  JSON.stringify([draft.name.trim(), draft.color, draft.exercises.map((exercise) => [exercise.exerciseId, exercise.name, exercise.note.trim(), exercise.sets]), start]);
 
 type Field = 'weight' | 'reps' | 'rpe';
 
@@ -628,7 +576,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
           sessions={sessions}
           catalog={catalog}
           unit={unit}
-          onUseSets={(sets) => focused && patchExercise(focused.key, (entry) => ({ ...entry, sets: sets.map((set, at) => ({ ...set, rpe: entry.sets[at]?.rpe ?? null })) }))}
+          onUseSets={(sets) => focused && patchExercise(focused.key, (entry) => ({ ...entry, sets: withTargets(entry.sets, sets) }))}
         />
       </div>
 

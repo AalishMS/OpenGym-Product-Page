@@ -54,6 +54,10 @@ phone has.
   account's rows in the app's Supabase project directly, under the same
   row-level security, with the app's conflict rules (the newest edit wins, a
   delete is a tombstone), so the phone picks changes up on its next sync.
+  Plans and workouts hold settings this client does not show (supersets,
+  progression, rep ranges, and whatever a newer app adds), and the server
+  replaces their exercise lists whole, so an edit copies each exercise and set
+  with everything in it (`planDraft.ts`).
   Display settings (unit, week start, theme, accent) stay in the browser.
 - **Where it lives:** `app/index.html` is its own entry (`src/app/main.tsx`),
   not indexed by search engines and not prerendered. `vercel.json` sends every
