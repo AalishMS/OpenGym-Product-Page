@@ -177,7 +177,7 @@ export function Personalization() {
             value={screen}
             onChoose={turnTo}
           />
-          <p className="yours-note">{copy.note}</p>
+          <p className="yours-note">{shown === 'log' || shown === 'keypad' ? copy.planNote : copy.note}</p>
         </div>
       </div>
     </section>

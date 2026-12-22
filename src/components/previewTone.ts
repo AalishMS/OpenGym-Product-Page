@@ -128,8 +128,10 @@ export function previewPalette(seedHex: string, dark: boolean) {
     return hex(solve(tone, hardest(tone), 4.5, dark, true));
   };
   const rpe = RPE_STEPS.map(([hue, chroma]) => semantic(hue, chroma));
+  const muted = wash(1 / 3);
   return {
-    muted: hex(wash(1 / 3)),
+    muted: hex(muted),
+    onMuted: hex(solve(ink, muted, 4.5, dark, true)),
     dim: hex(wash(2 / 3)),
     background: hex(background),
     surface: hex(surface),
@@ -154,7 +156,7 @@ export function previewTone(seed: string, dark: boolean) {
   return previewPalette(seed, dark).ink;
 }
 
-// ─── Shared with the signed-in web app (src/app) ───
+// ─── Plan colours, shared with the signed-in web app (src/app) ───
 
 const PLAN_SLOTS = 10;
 const PLAN_STEP = (2 * Math.PI) / PLAN_SLOTS;
@@ -199,6 +201,9 @@ export function inkFor(seedHex: string, dark: boolean) {
 
 /** The colour a plan slot is painted in for the mode. */
 export const planTone = (slot: number, dark: boolean) => inkFor(hex(planSeed(slot)), dark);
+
+/** The seed of a plan slot. A workout solves every accent role from it in place of the app's accent. */
+export const planSeedHex = (slot: number) => hex(planSeed(slot));
 
 /** Ink that reads (4.5:1) on one given ground. */
 export const inkOn = (seedHex: string, groundHex: string, dark: boolean) =>

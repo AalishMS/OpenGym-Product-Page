@@ -31,7 +31,7 @@
 .replica-canvas *, .replica-canvas *::before, .replica-canvas *::after { box-sizing: border-box; }
 .replica-canvas p, .replica-canvas h2, .replica-canvas h3, .replica-canvas h4 { margin: 0; }
 .replica-icon { width: 20px; height: 20px; flex-shrink: 0; }
-.replica-canvas, .replica-next-card, .replica-nav, .replica-plan-marker, .replica-set-line > b,
+.replica-canvas, .replica-next-card, .replica-nav, .replica-set-line > b, .replica-set-done, .replica-activity-days > span,
 .replica-active-workout, .replica-keypad, .replica-key, .replica-block-chip {
   transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
 }
@@ -47,8 +47,7 @@
 .replica-nav .replica-icon { width: 20px; height: 20px; }
 .replica-nav .selected { position: relative; color: var(--replica-ink); font-weight: 700; }
 .replica-nav .selected::before { content: ''; position: absolute; top: 0; left: calc(50% - 14px); width: 28px; height: 3px; border-radius: 2px; background: var(--replica-ink); }
-.replica-active-workout { --active-marker: var(--plan-light); position: absolute; left: 0; right: 0; bottom: 97px; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 17px; border-top: 1px solid var(--replica-hairline); background: var(--replica-background); }
-.mock-app--dark .replica-active-workout { --active-marker: var(--plan-dark); }
+.replica-active-workout { position: absolute; left: 0; right: 0; bottom: 97px; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 17px; border-top: 1px solid var(--replica-hairline); background: var(--replica-background); }
 .replica-active-workout > i { height: 32px; width: 4px; border-radius: 2px; background: var(--active-marker); margin-right: 4px; }
 .replica-active-workout > .replica-icon { width: 18px; height: 18px; color: var(--active-marker); }
 .replica-active-workout > div { flex: 1; }
@@ -64,46 +63,40 @@
 .replica-split-name > i { font-style: normal; font-size: 20px; color: var(--replica-secondary); }
 .replica-split-name .replica-icon { width: 14px; height: 14px; margin-left: -2px; color: var(--replica-secondary); }
 .replica-home-body { position: absolute; top: 136px; bottom: 153px; left: 17px; right: 17px; overflow: hidden; }
-.replica-next-card { height: 196px; padding: 16px; border: 1px solid var(--replica-raised-edge); border-radius: 16px; background: var(--replica-surface); box-shadow: var(--replica-raised-shadow); }
-/* The marker, the status on its top edge and the rotation bar on its bottom read as one mark. */
-.replica-next-heading { display: flex; gap: 12px; }
-.replica-next-heading > div { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-.replica-next-heading b { font-size: 14px; font-weight: 500; line-height: 14px; }
-.replica-split-rail { display: flex; align-items: center; gap: 4px; height: 6px; }
-.replica-split-rail > i { flex: 1; height: 2px; border-radius: 2px; }
-.replica-split-rail > .current { height: 6px; }
-.replica-next-card h2 { margin-top: 12px; font-size: 24px; font-weight: 800; line-height: 27px; letter-spacing: -0.5px; }
-.replica-next-groups { margin-top: 4px !important; color: var(--replica-secondary); font-size: 12px; line-height: 17px; }
-.replica-start-workout { height: 48px; margin-top: 16px; border-radius: 12px; background: var(--replica-fill); color: var(--replica-onFill); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.replica-next-card { height: 179px; padding: 16px; border: 1px solid var(--replica-raised-edge); border-radius: 16px; background: var(--replica-surface); box-shadow: var(--replica-raised-shadow); }
+.replica-next-heading { display: flex; justify-content: space-between; align-items: center; height: 20px; color: var(--replica-secondary); font-size: 14px; font-weight: 500; }
+.replica-next-heading > :last-child { font-size: 12.5px; font-weight: 400; }
+.replica-next-card h2 { margin-top: 3px; font-size: 32px; font-weight: 700; line-height: 35px; letter-spacing: -0.8px; }
+.replica-next-groups { margin-top: 5px !important; color: var(--replica-secondary); font-size: 14px; line-height: 20px; }
+.replica-start-workout { height: 48px; margin-top: 15px; border-radius: 12px; background: var(--replica-fill); color: var(--replica-onFill); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; }
 .replica-start-workout .replica-icon { width: 18px; height: 18px; }
-.replica-activity { margin-top: 20px; }
+.replica-activity { margin-top: 22px; }
 .replica-activity-heading { display: flex; justify-content: space-between; align-items: center; height: 20px; font-size: 16px; font-weight: 500; }
 .replica-activity-heading > span:last-child { display: flex; align-items: center; gap: 8px; color: var(--replica-secondary); font-size: 13px; font-weight: 400; }
 .replica-activity-heading .replica-icon { width: 15px; height: 15px; }
-.replica-activity-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; margin-top: 16px; }
-.replica-activity-days > div { text-align: center; }
-/* Narrow capsules centred in each day's column, so the strip reads as a chart. */
-.replica-day-track { height: 42px; display: flex; align-items: end; justify-content: center; }
-.replica-day-track > i { display: block; width: 16px; height: 5px; border-radius: 8px; background: var(--replica-border); }
-.replica-day-track > i.today { background: var(--replica-secondary); }
-.replica-day-track > i.trained { height: 42px; background: var(--replica-fill); }
-.replica-activity-days span { display: block; margin-top: 9px; color: var(--replica-secondary); font-size: 12px; line-height: 14px; }
-.replica-plans-heading { display: flex; justify-content: space-between; align-items: center; height: 37px; margin-top: 23px; padding-bottom: 12px; border-bottom: 1px solid var(--replica-hairline); }
+/* A trained day fills its circle; today has a dot under its letter. */
+.replica-activity-days { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; height: 38px; margin-top: 26px; }
+.replica-activity-days > span { position: relative; isolation: isolate; display: grid; place-items: center; width: 32px; height: 32px; color: var(--replica-secondary); font-size: 11.5px; font-weight: 500; }
+.replica-activity-days > .trained { color: var(--replica-onMuted); font-weight: 700; }
+.replica-activity-days > .trained::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--replica-muted); }
+.replica-activity-days > .today { color: var(--replica-text); font-weight: 700; }
+.replica-activity-days > .today::after { content: ''; position: absolute; top: 34px; width: 4px; height: 4px; border-radius: 50%; background: var(--replica-ink); }
+.replica-plans-heading { display: flex; justify-content: space-between; align-items: center; height: 42px; margin-top: 19px; padding-bottom: 6px; border-bottom: 1px solid var(--replica-hairline); }
 .replica-plans-heading > b { font-size: 16px; font-weight: 500; }
 .replica-plans-heading small { margin-left: 8px; color: var(--replica-secondary); font-size: 13px; }
 .replica-plans-heading > span { padding-right: 13px; color: var(--replica-ink); font-size: 16px; font-weight: 500; }
-.replica-plan-list { margin-top: 5px; }
-.replica-plan-row { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 12px; border-bottom: 1px solid var(--replica-hairline); }
-/* The plan's colour is in the number, on the control fill (PlanMarker). */
-.replica-plan-marker { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--replica-control); font-size: 15px; font-weight: 700; }
+.replica-plan-row { display: flex; align-items: center; height: 65px; border-bottom: 1px solid var(--replica-hairline); }
+.replica-plan-row:last-child { border-bottom-color: transparent; }
+.replica-plan-marker { width: 20px; margin-right: 12px; font-size: 14px; font-weight: 600; text-align: center; }
 .replica-plan-row > div { flex: 1; min-width: 0; }
-.replica-plan-row b { font-size: 16px; font-weight: 600; }
-.replica-plan-row p { margin-top: 2px !important; color: var(--replica-secondary); font-size: 13px; white-space: nowrap; }
-.replica-plan-row > .replica-icon { margin: 0 15px 0 0; color: var(--replica-secondary); }
-.replica-plan-row > .replica-icon:nth-last-child(2) { width: 16px; height: 16px; margin-right: 14px; }
-.replica-plan-status { color: var(--replica-ink); font-style: normal; font-weight: 700; }
-.replica-plan-status--done { display: inline-flex; align-items: center; gap: 2px; color: var(--replica-success); }
-.replica-plan-status--done .replica-icon { width: 12px; height: 12px; }
+.replica-plan-row b { display: block; font-size: 15.5px; font-weight: 500; line-height: 22px; }
+.replica-plan-row p { color: var(--replica-secondary); font-size: 12.5px; line-height: 20px; white-space: nowrap; }
+.replica-plan-row > .replica-icon { color: var(--replica-secondary); }
+.replica-plan-row > .replica-icon--check { width: 16px; height: 16px; }
+.replica-plan-row > .replica-icon--more { margin: 0 14px 0 22px; }
+.replica-plan-status { font-size: 12.5px; font-style: normal; font-weight: 500; }
+.replica-new-plan { display: flex; align-items: center; gap: 8px; height: 48px; margin-top: 8px; color: var(--replica-ink); font-size: 14px; font-weight: 600; }
+.replica-new-plan .replica-icon { width: 18px; height: 18px; }
 
 /* Workout */
 .replica-workout-header { position: absolute; top: 53px; left: 0; right: 0; height: 69px; }
@@ -113,8 +106,7 @@
 .replica-workout-header > .replica-icon--menu { left: 396px; top: 21px; width: 22px; height: 22px; color: var(--replica-text); }
 .replica-workout-title { left: 68px; top: 10px; white-space: nowrap; }
 .replica-workout-title > b { position: relative; padding-left: 11px; font-size: 19px; font-weight: 600; line-height: 24px; }
-.replica-workout-title > b::before { content: ''; position: absolute; left: 0; top: 1px; width: 3px; height: 19px; border-radius: 2px; background: var(--plan-light); }
-.mock-app--dark .replica-workout-title > b::before { background: var(--plan-dark); }
+.replica-workout-title > b::before { content: ''; position: absolute; left: 0; top: 1px; width: 3px; height: 19px; border-radius: 2px; background: var(--replica-ink); }
 .replica-workout-title p { margin-top: 2px !important; color: var(--replica-secondary); font-size: 13px; }
 .replica-workout-time { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--replica-text); }
 .replica-workout-time::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--replica-ink); }
@@ -122,37 +114,51 @@
 .replica-plan-tabs { position: absolute; top: 122px; left: 0; right: 0; height: 46px; display: flex; gap: 24px; padding: 0 12px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--replica-hairline); color: var(--replica-secondary); font-size: 12.5px; font-weight: 500; }
 .replica-plan-tabs > span { height: 34px; display: flex; align-items: center; border-bottom: 2px solid transparent; }
 .replica-plan-tabs .selected { color: var(--replica-ink); border-bottom-color: var(--replica-ink); }
-.replica-workout-list { position: absolute; top: 168px; bottom: 84px; left: 0; right: 0; padding: 10px 17px 0; overflow: hidden; }
-.replica-exercise { padding: 9px 0 10px; border-bottom: 1px solid var(--replica-hairline); }
+.replica-workout-list { position: absolute; top: 168px; bottom: 84px; left: 0; right: 0; padding: 0 17px; overflow: hidden; }
+/* Two four-set exercises fill the list. */
+.replica-exercise { padding: 4px 0 8px; border-bottom: 1px solid var(--replica-hairline); }
 .replica-exercise-heading { display: flex; align-items: center; justify-content: space-between; height: 48px; }
 .replica-exercise-heading > b { font-size: 18px; font-weight: 600; }
-.replica-exercise-heading > .replica-icon { margin-right: 25px; color: var(--replica-secondary); }
-.replica-set-head, .replica-set-line { display: grid; grid-template-columns: 32px 20px 84px 19px 87px 8px 70px 20px 46px; align-items: center; text-align: center; }
-.replica-set-head > :nth-child(2), .replica-set-line > :nth-child(2) { grid-column: 3; }
-.replica-set-head > :nth-child(3), .replica-set-line > :nth-child(3) { grid-column: 5; }
-.replica-set-head > :nth-child(4), .replica-set-line > :nth-child(4) { grid-column: 7; }
-.replica-set-head > :nth-child(5), .replica-set-line > :nth-child(5) { grid-column: 9; }
-.replica-set-head { height: 18px; margin-bottom: 5px; color: var(--replica-secondary); font-size: 12.5px; }
-.replica-set-line { height: 54.5px; font-size: 15px; color: var(--replica-secondary); }
+.replica-exercise-heading > .replica-icon { margin-right: 23px; color: var(--replica-secondary); }
+.replica-set-head, .replica-set-line { display: grid; grid-template-columns: 48px 6fr 5fr 4fr 4fr; column-gap: 8px; align-items: center; text-align: center; }
+.replica-set-head { height: 18px; margin-bottom: 4px; color: var(--replica-secondary); font-size: 12.5px; }
+.replica-set-line { height: 52px; font-size: 15px; color: var(--replica-secondary); }
 .replica-set-line > .replica-prev { font-size: 14px; }
-.replica-set-line > b { display: grid; place-items: center; height: 45px; border-radius: 12px; color: var(--replica-text); font-size: 20px; font-weight: 700; }
+.replica-set-line > b { display: grid; place-items: center; height: 44px; border-radius: 12px; color: var(--replica-text); font-size: 18.5px; font-weight: 700; }
 .replica-set-line > b.editing { background: var(--replica-muted); color: var(--replica-ink); }
-.replica-set-line > .replica-rpe { font-size: 20px; font-weight: 700; }
-.replica-add-set { display: flex; align-items: center; gap: 8px; height: 48px; margin-top: 4px; padding-left: 10px; color: var(--replica-ink); font-size: 16px; font-weight: 500; }
+.replica-set-line > .replica-rpe { font-size: 18.5px; font-weight: 600; }
+/* A set's number, or the check that takes its place once the set is done. */
+.replica-set-number { display: grid; justify-items: center; line-height: 1.2; }
+.replica-set-number > span { display: grid; place-items: center; }
+.replica-set-number > span > * { grid-area: 1 / 1; }
+.replica-set-number i { font-style: normal; transition: opacity 150ms; }
+.replica-set-number .replica-icon { width: 21px; height: 21px; color: var(--replica-ink); scale: 0; transition: scale 280ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.replica-set-number.is-done i { opacity: 0; }
+.replica-set-number.is-done .replica-icon { scale: 1; }
+.replica-set-number.is-next { color: var(--replica-ink); font-weight: 700; }
+.replica-set-number > em { margin-top: 1px; padding: 2px 4px; border-radius: 6px; background: var(--replica-fill); color: var(--replica-onFill); font: 700 11px/1 'Manrope', sans-serif; animation: replica-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes replica-pop { from { opacity: 0; transform: scale(0.2); } }
+.replica-set-actions { display: flex; align-items: center; justify-content: space-between; height: 48px; margin-top: 2px; font-size: 14px; font-weight: 600; }
+.replica-add-set { display: flex; align-items: center; gap: 8px; padding-left: 10px; color: var(--replica-ink); }
 .replica-add-set .replica-icon { width: 18px; height: 18px; }
+.replica-set-done { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 24px; border-radius: 12px; background: var(--replica-muted); color: var(--replica-onMuted); }
+.replica-set-done.is-current { background: var(--replica-fill); color: var(--replica-onFill); }
+.replica-set-done .replica-icon { width: 16px; height: 16px; }
 .replica-block-strip { position: absolute; top: 876px; left: 0; right: 0; height: 60px; border-top: 1px solid var(--replica-hairline); background: var(--replica-background); }
 .replica-block-strip > * { position: absolute; }
-.replica-block-chip { left: 9px; top: 8px; width: 116px; height: 41px; display: flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; border-radius: 8px; }
+.replica-block-chip { left: 9px; top: 8px; width: 126px; height: 41px; display: flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; border-radius: 8px; }
 .replica-block-chip::after { content: ''; position: absolute; right: -5px; top: 6.5px; width: 1px; height: 28px; background: var(--replica-hairline); }
 .replica-block-chip > b { font-size: 15.5px; font-weight: 600; }
 .replica-block-chip .replica-icon--layers { width: 17px; height: 17px; color: var(--replica-ink); }
 .replica-block-chip .replica-icon--chevronUp { width: 14px; height: 14px; color: var(--replica-secondary); }
-.replica-week-tab { top: 11px; width: 54px; height: 36px; display: flex; align-items: center; justify-content: center; border-bottom: 3px solid transparent; color: var(--replica-secondary); font-size: 15px; white-space: nowrap; }
-.replica-week-tab:nth-child(2) { left: 135px; }
-.replica-week-tab:nth-child(3) { left: 212px; }
-.replica-week-tab:nth-child(4) { left: 289px; }
-.replica-week-tab.selected { color: var(--replica-ink); border-bottom-color: var(--replica-ink); font-weight: 600; }
-.replica-block-strip > .replica-icon--plus { right: 19px; top: 18px; width: 22px; height: 22px; color: var(--replica-text); }
+.replica-week-tab { top: 11px; height: 36px; display: flex; align-items: center; gap: 7px; border-bottom: 2px solid transparent; color: var(--replica-secondary); font-size: 14.5px; white-space: nowrap; }
+.replica-week-tab:nth-child(2) { left: 160px; }
+.replica-week-tab:nth-child(3) { left: 233px; }
+.replica-week-tab:nth-child(4) { left: 306px; }
+.replica-week-tab.selected { color: var(--replica-ink); border-bottom-color: var(--replica-ink); font-weight: 700; }
+/* The week being trained now. */
+.replica-week-tab.selected::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--replica-ink); }
+.replica-block-strip > .replica-icon--plus { right: 15px; top: 18px; width: 22px; height: 22px; color: var(--replica-ink); }
 
 /* Keypad */
 .replica-keypad { position: absolute; z-index: 2; top: 606px; bottom: 0; left: 0; right: 0; padding: 5px 9px 0; border: 1px solid var(--replica-hairline); border-bottom: 0; border-radius: 24px 24px 0 0; background: var(--replica-control); }
@@ -162,13 +168,17 @@
 .replica-keypad-row { display: flex; align-items: center; justify-content: space-between; }
 .replica-keypad-copy { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-right: 22px; color: var(--replica-ink); font-size: 14.5px; font-weight: 500; }
 .replica-keypad-copy .replica-icon { width: 18px; height: 18px; }
-.replica-keypad-row > .replica-icon--check { width: 26px; height: 26px; margin-right: 12px; color: var(--replica-ink); }
+.replica-keypad-close { margin-right: 12px; color: var(--replica-ink); }
+.replica-keypad-close .replica-icon { display: block; width: 26px; height: 26px; }
+.replica-keypad-close.is-pressed { animation: replica-tap 320ms ease; }
+@keyframes replica-tap { 40% { transform: scale(0.72); } }
 .replica-keypad-value { display: inline-block; margin: 0 0 7px 8px !important; border-bottom: 3px solid var(--replica-ink); font-size: 28px; font-weight: 700; line-height: 33px; }
 .replica-key-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 58px; gap: 7px; }
 .replica-key { display: grid; place-items: center; border: 1px solid transparent; border-radius: 10px; background: var(--replica-surface); font-size: 24px; font-weight: 600; }
 .mock-app--dark .replica-key:not(.replica-key--next) { background: var(--replica-control); }
 .replica-key--accent, .replica-key--step, .replica-key--label, .replica-key--next { font-size: 14px; font-weight: 500; }
 .replica-key--accent { color: var(--replica-ink); }
+.replica-key--label { font-size: 15px; }
 .replica-key--next { grid-column: 5; grid-row: 2 / span 2; background: var(--replica-fill); color: var(--replica-onFill); font-size: 15px; }
 .replica-key .replica-icon { width: 24px; height: 24px; }
 
@@ -193,16 +203,18 @@
 .replica-volume-axis i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--replica-hairline); }
 .replica-volume-bars { position: absolute; top: 0; left: 0; right: 0; height: 116px; display: flex; }
 .replica-volume-bars > div { position: relative; flex: 1; display: flex; justify-content: end; align-items: center; flex-direction: column; color: var(--replica-secondary); }
-.replica-volume-bars i { width: 26px; border-radius: 2px 2px 0 0; background: var(--replica-fill); opacity: 0.65; }
+.replica-volume-bars i { width: 26px; border-radius: 2px 2px 0 0; background: var(--replica-chartFill); }
 .replica-volume-bars small { position: absolute; bottom: -23px; font-size: 10px; white-space: nowrap; }
 .replica-volume-bars .selected { color: var(--replica-text); }
 .replica-volume-bars .selected small { font-weight: 700; }
-.replica-volume-bars .selected i { opacity: 1; }
+.replica-volume-bars .selected i { background: var(--replica-fill); }
+/* The week still under way is capped in accent ink. */
+.replica-volume-bars .current i { border-top: 2px solid var(--replica-ink); }
 .replica-workout-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 15px 0 20px; border-bottom: 1px solid var(--replica-hairline); }
 .replica-workout-totals strong { display: block; font-size: 24px; font-weight: 600; }
 .replica-workout-totals span { display: block; margin-top: 2px; font-size: 12px; color: var(--replica-secondary); }
 .replica-calendar { margin-top: 14px; }
-.replica-calendar-months { display: flex; justify-content: space-between; margin: 11px 0 7px 22px; color: var(--replica-secondary); font-size: 10px; }
+.replica-calendar-months { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); gap: 4px; margin: 11px 0 7px 22px; white-space: nowrap; color: var(--replica-secondary); font-size: 10px; }
 .replica-calendar-chart { display: flex; gap: 9px; }
 .replica-calendar-days { display: grid; grid-template-rows: repeat(7, 11px); gap: 4px; color: var(--replica-secondary); font-size: 10px; line-height: 11px; }
 .replica-calendar-cells { flex: 1; display: grid; grid-auto-flow: column; grid-template-columns: repeat(23, 1fr); grid-template-rows: repeat(7, 11px); gap: 4px; }
@@ -216,29 +228,20 @@
   .mock-app *, .mock-app *::before, .mock-app *::after { transition: none; }
 }
 
-.replica-activity-days .is-today > span { position: relative; color: var(--replica-ink); font-weight: 700; }
-.replica-activity-days .is-today > span::after { content: ''; display: block; width: 4px; height: 4px; margin: 4px auto 0; border-radius: 50%; background: var(--replica-ink); }
 .replica-workout-header .replica-workout-pause { left: 276px; }
 .replica-workout-finish { left: 328px; top: 21px; display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--replica-ink); }
 .replica-workout-finish .replica-icon { width: 18px; height: 18px; }
 
-/* The record mark sits under the set's number and pops in when a set earns it. */
-.replica-set-number { display: grid; justify-items: center; line-height: 1.2; }
-.replica-set-number > em { margin-top: 2px; padding: 2px 4px; border-radius: 6px; background: var(--replica-fill); color: var(--replica-onFill); font: 700 11px/1 'Manrope', sans-serif; animation: replica-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
-@keyframes replica-pop { from { opacity: 0; transform: scale(0.2); } }
-
 /* ─── A replica playing its moment ─── */
 .replica-key { transition: background-color 0.12s ease, transform 0.12s ease; }
 .replica-key.is-pressed { background: var(--replica-muted) !important; transform: scale(0.93); }
-.replica-day-track > i.trained { transition: height 640ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(200ms + var(--i, 0) * 90ms); }
-.is-waiting .replica-day-track > i.trained { height: 5px; }
+.replica-activity-days > .trained::before { transition: scale 460ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(250ms + var(--i, 0) * 110ms); }
+.is-waiting .replica-activity-days > .trained::before { scale: 0; }
+.replica-plan-row > .replica-icon--check { transition: scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(700ms + var(--i, 0) * 140ms); }
+.is-waiting .replica-plan-row > .replica-icon--check { scale: 0; }
 .replica-volume-bars i { transform-origin: bottom; transition: transform 720ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(150ms + var(--i, 0) * 80ms); }
 .is-waiting .replica-volume-bars i { transform: scaleY(0); }
 .replica-calendar-cells > .trained { transition: opacity 200ms calc(500ms + var(--i, 0) * 45ms), scale 360ms cubic-bezier(0.2, 1.6, 0.4, 1) calc(500ms + var(--i, 0) * 45ms); }
 .is-waiting .replica-calendar-cells > .trained { opacity: 0; scale: 0.2; }
-.is-waiting * { transition-duration: 0s !important; transition-delay: 0s !important; }
-/* A workout being logged: each set drops into its row. */
-.replica-set-line.is-open > b { color: var(--replica-secondary); font-weight: 500; }
-.replica-set-line.is-logged > b, .replica-set-line.is-logged > .replica-rpe { animation: replica-pop 380ms cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
-.replica-set-line.is-logged > b:nth-of-type(2) { animation-delay: 70ms; }
-.replica-set-line.is-logged > .replica-rpe { animation-delay: 140ms; }
+/* Pseudo-elements need their own turn: a rule on every element leaves them out. */
+.is-waiting *, .is-waiting *::before { transition-duration: 0s !important; transition-delay: 0s !important; }

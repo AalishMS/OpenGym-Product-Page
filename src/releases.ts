@@ -1,7 +1,25 @@
 // Summarized from published GitHub releases and their linked commit comparisons.
 // Saved fallback when the public GitHub API is unavailable. Newest first.
-export const releasesCheckedAt = '2026-12-08';
+export const releasesCheckedAt = '2026-12-22';
 export const releases = [
+  {
+    version: 'v1.0.30+31',
+    date: '2026-12-22',
+    title: 'A program for every week.',
+    changes: [
+      'Program each week of a training block with its own load, set count, and target RPE, then review the block against the one before it and repeat it heavier.',
+      'Pick how each exercise progresses, and get weight and rep suggestions in the workout.',
+      'Tick each set off by tapping its number, and pair exercises as supersets.',
+      'Skip, swap, or move an exercise just for today, or repeat a training week.',
+      'Swipe between plans in a workout that wears each plan’s color, and see which plates to load for the set you’re typing.',
+      'See what you earned in the workout summary, and pick the headline of the share image.',
+      'Choose from 30 more machine and cable exercises, and install presets with their rep ranges, effort, rest, and supersets.',
+      'Update OpenGym on every phone you use: older versions stop syncing with your account until they are updated.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.30%2B31',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.29+30...v1.0.30+31',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.30%2B31/OpenGym-v1.0.30-31.apk',
+  },
   {
     version: 'v1.0.29+30',
     date: '2026-12-08',

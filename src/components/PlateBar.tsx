@@ -62,13 +62,9 @@ function PlateFace({ plate, width, side }: { plate: Plate; width: number; side: 
   );
 }
 
-/**
- * A loaded bar seen from the front. It bows under the plates for `kg`, and
- * `progress` (1 to 0) runs down along the shaft.
- */
-export function PlateBar({ kg, progress = 0, ref, rider, className = '' }: {
+/** A loaded bar seen from the front. It bows under the plates for `kg`. */
+export function PlateBar({ kg, ref, rider, className = '' }: {
   kg: number;
-  progress?: number;
   ref?: Ref<PlateBarHandle>;
   /** An element that goes up and down with the bar: gets its height in mm as --dip. */
   rider?: RefObject<HTMLElement | null>;
@@ -80,7 +76,6 @@ export function PlateBar({ kg, progress = 0, ref, rider, className = '' }: {
   const load = held ?? kg;
   const body = useRef<SVGGElement>(null);
   const shaft = useRef<SVGPathElement>(null);
-  const spent = useRef<SVGPathElement>(null);
   const ends = useRef<(SVGGElement | null)[]>([]);
   const moving = useRef<AnimationPlaybackControls | null>(null);
   const turn = useRef<number[]>([]);
@@ -89,9 +84,7 @@ export function PlateBar({ kg, progress = 0, ref, rider, className = '' }: {
 
   const draw = (bow: number) => {
     // A bow through the middle of the bar, and the sleeves along its tangents.
-    const curve = `M${-SHOULDER} ${bow}Q0 ${-bow} ${SHOULDER} ${bow}`;
-    shaft.current?.setAttribute('d', curve);
-    spent.current?.setAttribute('d', curve);
+    shaft.current?.setAttribute('d', `M${-SHOULDER} ${bow}Q0 ${-bow} ${SHOULDER} ${bow}`);
     const lean = (Math.atan((2 * bow) / SHOULDER) * 180) / Math.PI;
     ends.current[0]?.setAttribute('transform', `translate(${SHOULDER} ${bow}) rotate(${lean})`);
     ends.current[1]?.setAttribute('transform', `translate(${-SHOULDER} ${bow}) scale(-1 1) rotate(${lean})`);
@@ -136,15 +129,6 @@ export function PlateBar({ kg, progress = 0, ref, rider, className = '' }: {
     <svg className={`plate-bar ${className}`} viewBox="-1150 -245 2300 490" aria-hidden="true">
       <g ref={body}>
         <path ref={shaft} className="plate-bar-shaft" d={`M${-SHOULDER} ${rest}Q0 ${-rest} ${SHOULDER} ${rest}`} />
-        <path
-          ref={spent}
-          className="plate-bar-spent"
-          d={`M${-SHOULDER} ${rest}Q0 ${-rest} ${SHOULDER} ${rest}`}
-          pathLength={1}
-          strokeDasharray="1 1"
-          strokeDashoffset={1 - progress}
-          data-on={progress > 0 || undefined}
-        />
         {([1, -1] as const).map((side, i) => (
           <g
             key={side}

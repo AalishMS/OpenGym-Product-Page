@@ -14,13 +14,16 @@ Built with React 19, TypeScript, and Vite.
 | :---: | :---: | :---: | :---: |
 | <img src="./public/screenshots/history.png" width="200" alt="Workout journal listing each workout with its block, week, duration, and record count" /> | <img src="./public/screenshots/statistics_2.png" width="200" alt="Training blocks compared with one bar each" /> | <img src="./public/screenshots/statistics_3.png" width="200" alt="Estimated one-rep max trend for a lift" /> | <img src="./public/screenshots/statistics_records.png" width="200" alt="Personal records" /> |
 
-The current gallery and app previews reflect **v1.0.29+30**, checked against
-OpenGym commit `1e855a0` on December 8, 2026. The previews use the app's sample
-data and show the current Home: a cleaner Next up card with a rotation bar in
-the plans' colors, and each plan marked by its number in its own color. The page
-copy follows v1.0.28, which made the account optional: OpenGym works without
-signing in, updates install only from GitHub after a checksum and signature
-check, and the Coach runs on the user's own Google AI Studio key.
+The current gallery and app previews reflect **v1.0.30+31**, checked against
+OpenGym commit `5f83205` on December 22, 2026. The previews use the app's sample
+data and follow its captures: a quieter Home with a row of day circles, and a
+workout that ticks off sets in place of their numbers. As in the app, a workout
+wears its plan's color, so the Workout and Keypad previews do not follow the
+accent picked on the page. The page copy covers block programs, supersets, and
+progression suggestions from v1.0.30, and still follows v1.0.28 on accounts:
+OpenGym works without signing in, updates install only from GitHub after a
+checksum and signature check, and the Coach runs on the user's own Google AI
+Studio key.
 
 The History timeline uses two captures of the UI changed at each milestone,
 with individual captions and alt text configured in `src/history.ts`. Historical
@@ -103,8 +106,8 @@ scripts/local-supabase.sh stop                # removes .env.local again
 Without `.env.local` the dev server talks to the real project, and the account
 tests (`src/app/data/account.test.ts`) are skipped: they create accounts, so
 they only ever run against `127.0.0.1`. The rules the web app shares with the
-phone (IDs, the starting week of a plan, block lengths, records and estimated
-1RM) are ports of the app's Dart code; when one changes in the app, change it
+phone (IDs, the exercise library, the starting week of a plan, block lengths,
+sets left for next time, records and estimated 1RM) are ports of the app's Dart code; when one changes in the app, change it
 in `src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
 product page shows it. A test keeps the page's 1RM estimate equal to the web app's.
 

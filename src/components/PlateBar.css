@@ -3,21 +3,10 @@
   overflow: visible;
 }
 
-.plate-bar-shaft,
-.plate-bar-spent {
+.plate-bar-shaft {
   fill: none;
   stroke: var(--steel, var(--text));
   stroke-width: 26;
-}
-
-.plate-bar-spent {
-  stroke: var(--mark);
-  opacity: 0;
-  transition: stroke-dashoffset 1s linear, opacity 200ms;
-}
-
-.plate-bar-spent[data-on] {
-  opacity: 1;
 }
 
 .plate-bar-steel {

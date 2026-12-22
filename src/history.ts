@@ -5,7 +5,7 @@
 // capture when the original screenshots had not caught up with the shipped UI.
 // Stats are measured at that commit: commits = `git rev-list --count`, linesOfCode =
 // lines of Dart under lib/, contributors = distinct people (several aliases are one person).
-// Last checked: 2026-12-08 (OpenGym@1e855a0).
+// Last checked: 2026-12-22 (OpenGym@5f83205).
 export interface HistoryScreen {
   src: string;
   label: string;
@@ -26,7 +26,7 @@ export interface HistoryMilestone {
 }
 
 export const historyStart = '2026-03-29';
-export const historyEnd = '2026-12-08';
+export const historyEnd = '2026-12-22';
 
 export const historyMilestones: HistoryMilestone[] = [
   {
@@ -278,6 +278,21 @@ export const historyMilestones: HistoryMilestone[] = [
     screens: [
       { src: '/history/2026-12-blocks.webp', label: 'One bar per block', alt: 'The Blocks view comparing Hypertrophy and Strength volume per trained week with one bar each, above the current block’s workouts, sets, volume, and records' },
       { src: '/history/2026-12-overview.webp', label: 'Headline figures', alt: 'Stats Overview with 28,043 kg lifted last week in proportional digits, the exercise filter on the right edge, weekly bars, and the training rhythm calendar' },
+    ],
+  },
+  {
+    date: '2026-12-22',
+    version: 'v1.0.30',
+    commit: '5f83205',
+    title: 'A program for every week',
+    summary:
+      'Training blocks can now be programmed week by week, reviewed against the last one, and repeated heavier, with weight and rep suggestions for each exercise. The workout takes its plan’s color, swipes from plan to plan, and ticks off each set in place of its number.',
+    commits: 716,
+    contributors: 2,
+    linesOfCode: 82825,
+    screens: [
+      { src: '/history/2026-12b-workout.webp', label: 'Sets ticked off', alt: 'A workout in its plan’s rose color, with two Bench Press sets ticked, the third set’s number highlighted, and a Set 3 done button' },
+      { src: '/history/2026-12b-block-menu.webp', label: 'Block programs', alt: 'The training block menu open over the workout, with Program weeks, Review block, and Repeat block below the Hypertrophy and Strength blocks' },
     ],
   },
 ];

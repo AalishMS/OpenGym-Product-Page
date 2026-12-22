@@ -85,14 +85,11 @@ export const config = {
     ],
     weightStep: 2.5,
     maxReps: 30,
-    restSeconds: 60,
     hint: 'Last week you pressed 70 kg for eight. Add a plate, complete the set, and see what the app makes of it. 72.5 kg × 8 is a new PR.',
     setLabel: 'Set',
     previousLabel: 'Last time',
     repsLabel: 'reps',
     completeLabel: 'Complete set',
-    restLabel: 'Rest',
-    skipLabel: 'Skip rest',
     finishedLabel: 'Workout complete.',
     finishedNote: 'in three sets',
     resetLabel: 'Start over',
@@ -168,6 +165,8 @@ export const config = {
     screenLabel: 'Screen',
     screens: ['plan', 'log', 'keypad', 'progress'],
     note: 'Sample data',
+    /** Beside the workout screens, which do not take the accent. */
+    planNote: 'Sample data. A workout wears its plan’s own color.',
   },
 
   installation: {
@@ -230,8 +229,10 @@ export const config = {
       'Free, open-source workout tracker for Android',
       'No account required; optional sign-in adds sync across devices',
       'Offline workout logging with data stored on the device',
-      'Weight (kg or lb), reps, and RPE logging with rest timers',
-      'Custom workout plans, training splits, and blocks, with a choice of week start day',
+      'Weight (kg or lb), reps, and RPE logging with a workout timer and a plate calculator',
+      'Custom workout plans with supersets, training splits, and blocks, with a choice of week start day',
+      'Weight and rep suggestions from the progression you pick for each exercise',
+      'Block programs with a load, set count, and target RPE for each week, deloads included',
       'Workout history, personal records, and estimated one-rep max trends',
       'Local data storage with JSON export and import',
       'In-app updates installed only from GitHub Releases, with checksum and signature checks',
@@ -273,7 +274,7 @@ export const config = {
         kg: 50,
         title: ['Plan', 'your week.'],
         description:
-          'Build your own split or pick a bundled program, including a five-day full-body preset, then group your weeks into training blocks. Pick the day your week starts on, and your exercises, target sets, and notes are ready for your next session.',
+          'Build your own split or pick a bundled program, then group your weeks into training blocks. Give each week its own load, set count, and target effort, deload included, and your exercises, target sets, and notes are ready for your next session.',
       },
       {
         id: 'log',
@@ -281,7 +282,7 @@ export const config = {
         kg: 97.5,
         title: ['Stay with', 'your workout.'],
         description:
-          'Log weight, reps, and RPE in a few taps. Previous values fill in for you, live PR markers celebrate your best sets, and a shareable summary leads with your best lift of the day.',
+          'Previous values fill in for you, so a set that goes to plan takes one tap to tick off. Pair exercises as supersets, swap one just for today, and watch for the PR marker when a set beats your best.',
       },
       {
         id: 'progress',
@@ -289,7 +290,7 @@ export const config = {
         kg: 200,
         title: ['See the work', 'adding up.'],
         description:
-          'Follow your weekly weight lifted, how often you train, and every lift over time. Compare one training block with the next, and let personal records give every small improvement a place.',
+          'Follow your weekly weight lifted, how often you train, and every lift over time. Review a training block against the one before it, repeat it a little heavier, and let personal records give every small improvement a place.',
       },
     ],
   },
@@ -346,15 +347,19 @@ export const config = {
     },
     {
       q: 'How does syncing work?',
-      a: 'Syncing is optional and needs an account. When you are signed in and online, OpenGym syncs your workout splits, plans, and sessions in the background. Offline changes stay on your device and sync after connectivity returns, and signing out never loses workouts that have not synced yet. App settings are not included in cloud sync; use a JSON export when you want a separate, user-controlled backup.',
+      a: 'Syncing is optional and needs an account. When you are signed in and online, OpenGym syncs your workout splits, plans, and sessions in the background. Offline changes stay on your device and sync after connectivity returns, and signing out never loses workouts that have not synced yet. Keep OpenGym updated on every phone you use: once one of them has synced with v1.0.30 or later, older versions stop syncing with that account until they are updated. App settings are not included in cloud sync; use a JSON export when you want a separate, user-controlled backup.',
     },
     {
       q: 'Can I see my training on a computer?',
-      a: 'Yes, with an account. Sign in on this website with the same email and password as the app to see your overview, workout history, and statistics, edit plans, splits, and training blocks, and correct a logged workout from a full-size screen. Changes reach your phone the next time the app syncs. Workouts themselves are still logged in the app.',
+      a: 'Yes, with an account. Sign in on this website with the same email and password as the app to see your overview, workout history, and statistics, edit plans, splits, and training blocks, and correct a logged workout from a full-size screen. Changes reach your phone the next time the app syncs. Workouts are still logged in the app, and supersets, progression, and block programs are set there too; editing a plan here keeps them.',
     },
     {
       q: 'Can I create my own workout plans?',
-      a: 'Yes. You can build custom plans from scratch by choosing exercises from the built-in library or typing custom exercise names. You can also start from bundled workout programs that install a complete weekly schedule.',
+      a: 'Yes. You can build custom plans from scratch by choosing exercises from the built-in library or typing custom exercise names, and pair exercises as supersets. You can also start from bundled workout programs that install a complete weekly schedule with its rep ranges, effort, and rest.',
+    },
+    {
+      q: 'Can OpenGym suggest weights and plan my progression?',
+      a: 'Yes, if you want it to. Pick a progression for an exercise, such as double progression, linear, total reps, or a top set with back-offs, and the workout suggests your next weight and reps with the reason. You apply the suggestion or keep your own numbers. You can also program a training block week by week with a load, set count, and target RPE, deload included. It all works offline, without an account or the AI Coach.',
     },
     {
       q: 'Can I export my data?',
@@ -397,96 +402,100 @@ export function configForReleases(history: readonly Release[]) {
   };
 }
 
-/** Sample content based on OpenGym@1e855a0, with a workout in progress. */
+/** The app's own sample data, as in its captures at OpenGym@5f83205, with a workout in progress. */
 export const mockupData = {
   labels: {
     home: 'Home', history: 'History', stats: 'Stats', settings: 'Settings',
-    time: '9:41', split: 'My split', next: 'In progress',
-    startWorkout: 'Resume workout', done: 'Done',
-    thisWeek: 'This week', weeklySummary: '4 workouts · 58 sets',
-    yourPlans: 'Your plans', manage: 'Manage',
-    set: 'Set', previous: 'Previous', kg: 'Kg', reps: 'Reps', rpe: 'RPE', empty: '–', record: 'PR',
-    pause: 'Pause', finish: 'Finish', addSet: 'Add set', week: 'Week', block: 'Block 1', nextKey: 'Next',
+    time: '9:41', split: 'My Split', next: 'In progress', workout: 'Workout', of: 'of',
+    startWorkout: 'Resume workout',
+    thisWeek: 'This week', weeklySummary: '3 workouts · 48 sets',
+    yourPlans: 'Your plans', manage: 'Manage', newPlan: 'New plan',
+    set: 'Set', previous: 'Previous', kg: 'Kg', reps: 'Reps', rpe: 'RPE', record: 'PR',
+    pause: 'Pause', finish: 'Finish', addSet: 'Add set', done: 'done', week: 'Week', block: 'Strength', nextKey: 'Next',
     statistics: 'Statistics',
   },
-  activeWorkout: { status: 'Workout in progress', name: 'Full Body', elapsed: '12:48' },
+  activeWorkout: { status: 'Workout in progress', name: 'Upper A', elapsed: '06:20' },
   nextWorkout: {
-    name: 'Full Body',
-    groups: 'Chest, Back, Shoulders, Legs',
-    planIndex: 2,
-    /** Plans trained this week, marked Done on their rows. */
-    trained: [0, 1],
+    name: 'Upper A',
+    groups: 'Chest, Back, Shoulders, Arms',
+    planIndex: 0,
+    /** Plans trained this week, checked on their rows. */
+    trained: [1, 2, 3],
   },
-  /** One entry per weekday; trained days fill the bar, as in the app. */
+  /** One entry per weekday; a trained day fills its circle, as in the app. */
   activity: [
-    { day: 'M', trained: true }, { day: 'T', trained: true },
-    { day: 'W' }, { day: 'T', trained: true, today: true },
-    { day: 'F' }, { day: 'S' }, { day: 'S' },
+    { day: 'M', trained: true }, { day: 'T' },
+    { day: 'W', trained: true }, { day: 'T' },
+    { day: 'F', trained: true }, { day: 'S', today: true }, { day: 'S' },
   ],
+  /** `slot` is the plan's place among the app's ten plan colors (`planTone`). */
   plans: [
-    { name: 'Upper Body', summary: '6 exercises · 17 sets', color: ['#43779a', '#8ebce0'] },
-    { name: 'Push Day', summary: '6 exercises · 17 sets', color: ['#b7421c', '#f47755'] },
-    { name: 'Full Body', summary: '6 exercises · 17 sets', color: ['#00771a', '#57b45a'] },
+    { name: 'Upper A', summary: '5 exercises · 17 sets', slot: 0 },
+    { name: 'Lower A', summary: '5 exercises · 17 sets', slot: 1 },
+    { name: 'Upper B', summary: '5 exercises · 16 sets', slot: 2 },
+    { name: 'Lower B', summary: '5 exercises · 15 sets', slot: 3 },
   ],
   /** Sample session with previous-set context and logged effort values. */
   workout: {
-    planName: 'Full Body',
+    planName: 'Upper A',
+    /** Sets ticked off when the screen stands still. */
+    done: 2,
     exercises: [
-      {
-        name: 'Squat',
-        sets: [
-          { set: 1, weight: 95, reps: 6, previous: '95 × 6', rpe: 8 },
-          { set: 2, weight: 95, reps: 6, previous: '95 × 6', rpe: 9 },
-          { set: 3, weight: 95, reps: 6, previous: '95 × 6', rpe: 10 },
-        ],
-      },
       {
         name: 'Bench Press',
         sets: [
-          { set: 1, weight: 70, reps: 8, previous: '70 × 8', rpe: 8 },
-          { set: 2, weight: 70, reps: 8, previous: '70 × 8', rpe: 9 },
-          { set: 3, weight: 70, reps: 8, previous: '70 × 8', rpe: 10 },
+          { set: 1, weight: 75, reps: 5, previous: '75 × 5', rpe: 7 },
+          { set: 2, weight: 75, reps: 5, previous: '75 × 5', rpe: 7 },
+          { set: 3, weight: 75, reps: 5, previous: '75 × 5', rpe: 7 },
+          { set: 4, weight: 75, reps: 4, previous: '75 × 4', rpe: 9 },
         ],
       },
       {
-        name: 'Deadlift',
+        name: 'Barbell Row',
         sets: [
-          { set: 1, weight: 120, reps: 5, previous: '120 × 5', rpe: 8 },
-          { set: 2, weight: 120, reps: 5, previous: '120 × 5', rpe: 9 },
-          { set: 3, weight: 120, reps: 5, previous: '120 × 5', rpe: 10 },
+          { set: 1, weight: 70, reps: 6, previous: '70 × 6', rpe: 7 },
+          { set: 2, weight: 70, reps: 6, previous: '70 × 6', rpe: 7 },
+          { set: 3, weight: 70, reps: 5, previous: '70 × 5', rpe: 8 },
+          { set: 4, weight: 70, reps: 6, previous: '70 × 6', rpe: 8 },
         ],
       },
     ],
   },
-  workoutWeek: 1,
-  visibleWeeks: [1],
-  workoutTime: { log: '12:48', keypad: '12:48' },
-  /** The keypad edits the weight of the first Squat set; one tap on `key` makes it a record. */
-  keypad: { set: 1, field: 'Weight (kg)', value: '95', heavier: '97.5', key: '+2.5', copyTo: 'Copy to set 2' },
+  workoutWeek: 3,
+  visibleWeeks: [1, 2, 3],
+  workoutTime: { log: '06:20', keypad: '06:20' },
+  /** The keypad edits the weight of the third Bench Press set; one tap on `key` makes it a record. */
+  keypad: { set: 3, field: 'Weight (kg)', value: '75', heavier: '77.5', key: '+2.5', copyTo: 'Copy to set 4', plates: 'Plates' },
   statistics: {
     tabs: ['Overview', 'Lifts', 'Blocks', 'Records'],
     weeklyTitle: 'Weekly training', weightTitle: 'Weight lifted', allExercises: 'All exercises',
-    selectedLabel: 'Last week', selectedVolume: 11746, unit: 'kg',
-    selectedRange: '26 Oct – 1 Nov 2026', comparison: '-49% vs previous week',
-    chartLabel: 'Tap a week to inspect', chartMax: '40,000 kg', axisMax: 40000,
+    selectedLabel: 'Last week', selectedVolume: 20694, unit: 'kg',
+    selectedRange: '14 – 20 Dec 2026', comparison: '−26% vs previous week',
+    chartLabel: 'Swipe for earlier weeks', chartMax: '40,000 kg', axisMax: 40000,
     weeks: [
-      { label: '28 Sep', volume: 12700 },
-      { label: '5 Oct', volume: 28800 },
-      { label: '12 Oct', volume: 30700 },
-      { label: '19 Oct', volume: 23300 },
-      { label: '26 Oct', volume: 11746, selected: true },
-      { label: '2 Nov', volume: 16000 },
+      { label: '16 Nov', volume: 34800 },
+      { label: '23 Nov', volume: 36000 },
+      { label: '30 Nov', volume: 14800 },
+      { label: '7 Dec', volume: 28043 },
+      { label: '14 Dec', volume: 20694, selected: true },
+      { label: '21 Dec', volume: 7400, current: true },
     ],
     workoutStats: [
-      { label: 'Workouts', value: '2' },
-      { label: 'Sets', value: '31' },
-      { label: 'Reps', value: '273' },
+      { label: 'Workouts', value: '3' },
+      { label: 'Sets', value: '50' },
+      { label: 'Reps', value: '371' },
     ],
     calendarTitle: 'Training rhythm',
-    months: ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
+    /** `week` is the column a month's name stands over. */
+    months: [
+      { label: 'Aug', week: 2 }, { label: 'Sep', week: 7 }, { label: 'Oct', week: 11 },
+      { label: 'Nov', week: 15 }, { label: 'Dec', week: 20 },
+    ],
     days: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
-    trainingDays: [126, 130, 131, 133, 137, 138, 140, 144, 145, 147, 151, 152, 154, 156],
-    calendarCaption: '14 training days in 23 weeks', todayLabel: 'Today',
+    /** Days counted from the first Monday shown; the calendar ends today. */
+    trainingDays: [113, 114, 116, 118, 120, 121, 123, 125, 127, 128, 131, 132, 134, 135, 138, 141, 142, 144, 146, 148, 149, 152, 154],
+    today: 155,
+    calendarCaption: '23 training days in 23 weeks', todayLabel: 'Today',
   },
   screenLabels: { plan: 'Home', log: 'Workout', progress: 'Statistics', keypad: 'Keypad' },
 } as const;

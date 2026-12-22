@@ -33,6 +33,7 @@ import {
   progressOf,
   weeksOf,
 } from './selectors';
+import { withAddedSet } from './sessionDraft';
 import { getState, openAccount, refresh, type AccountData } from './store';
 
 /**
@@ -336,6 +337,17 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     expect(saved.data.exercises[0].unperformed).toEqual([{ reps: 5, weight: 70, rpe: null, note: null, done: false }]);
     expect(saved.data.exercises[0].supersetGroup).toBe('A');
     expect(saved.training_week_id).toBe(weekId);
+
+    // A set added later is the one left for next time, which must not stay stored as well.
+    await updateSession(id, {
+      exercises: [withAddedSet(saved.data.exercises[0], 8)],
+      date: new Date(2026, 11, 2, 7, 15, 0),
+      durationSeconds: 3000,
+    });
+    const [added] = data().sessions[id].data.exercises;
+    expect(added.sets.map((set) => [set.reps, set.weight])).toEqual([[6, 72.5], [5, 70]]);
+    expect(added.unperformed).toBeUndefined();
+    expect(added.supersetGroup).toBe('A');
     expectValidGraph(data());
 
     await deleteSession(id);
