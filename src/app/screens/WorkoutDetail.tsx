@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRecords, useTraining } from '../data/hooks';
 import { deleteSession, messageOf, updateSession } from '../data/mutations';
 import { sessionDate, sessionPlace } from '../data/selectors';
+import { withAddedSet } from '../data/sessionDraft';
 import { recordTitle, sessionStatistics, type RecordAchievement } from '../data/stats';
 import type { LoggedExercise, LoggedSet } from '../data/types';
 import { countOf, formatEntryWeight, formatFullDay, formatLoad, formatMinutes, formatTime, kilogramsFromEntry } from '../lib/format';
@@ -305,12 +306,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                   <Button
                     size="sm"
                     icon={<Plus size={16} />}
-                    onClick={() =>
-                      patchExercise(index, (entry) => {
-                        const last = entry.sets[entry.sets.length - 1];
-                        return { ...entry, sets: [...entry.sets, { reps: last?.reps ?? (timed ? 30 : 8), weight: last?.weight ?? 0, rpe: null, note: null }] };
-                      })
-                    }
+                    onClick={() => patchExercise(index, (entry) => withAddedSet(entry, timed ? 30 : 8))}
                   >
                     Add set
                   </Button>
