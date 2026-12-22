@@ -1,0 +1,22 @@
+.rolling {
+  display: inline-flex;
+  line-height: 1;
+  transition: font-variation-settings 320ms var(--settle);
+}
+
+.rolling-digit {
+  display: inline-block;
+  height: 1em;
+  overflow: clip;
+  overflow-clip-margin: 0.04em;
+}
+
+.rolling-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 420ms var(--settle);
+}
+
+.rolling-strip > span {
+  height: 1em;
+}

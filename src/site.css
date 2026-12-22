@@ -1,0 +1,375 @@
+/*
+ * The marketing site. Two ideas carry it:
+ *
+ * 1. Weight is data. Archivo's weight and width axes follow the load a figure
+ *    or headline names, on one curve (stage/plates.ts). Nothing is bold for
+ *    decoration.
+ * 2. Three grounds. The accent someone picked, the app's light page and the
+ *    app's dark page. A section says which one it stands on with data-ground,
+ *    and every color inside follows from that.
+ */
+
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/archivo-display.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  /* The three colors the whole page is made of. The picker rewrites the accent. */
+  --ink: #0d0d0d;
+  --paper: #f2f2f1;
+  --accent: #41b9b9;
+  /* The accent, solved by the app's own rules to read on paper and on ink. */
+  --accent-on-paper: #267474;
+  --accent-on-ink: #41b9b9;
+  --accent-wash: #a6d9d9;
+
+  --font-figure: 'Archivo', 'Manrope', system-ui, sans-serif;
+
+  --size-hero: clamp(3.4rem, 12.1vw, 13rem);
+  --size-title: clamp(2.65rem, 6.7vw, 7rem);
+  --size-head: clamp(1.5rem, 2.3vw, 2.25rem);
+  --size-lede: clamp(1.0625rem, 1.3vw, 1.375rem);
+  --size-body: clamp(1rem, 1.05vw, 1.0625rem);
+  --size-small: 0.875rem;
+
+  --gutter: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  --wide: 1680px;
+  --rhythm: clamp(5rem, 11vw, 11rem);
+  --header: 72px;
+
+  /* Heavy things leave fast and arrive hard; light things just settle. */
+  --settle: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --shove: cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+/* ─── Grounds ─── */
+
+[data-ground] {
+  background: var(--ground);
+  color: var(--text);
+}
+
+[data-ground='accent'] {
+  color-scheme: light;
+  --ground: var(--accent);
+  --text: var(--ink);
+  --text-2: color-mix(in srgb, var(--ink) 80%, var(--accent));
+  --line: color-mix(in srgb, var(--ink) 22%, transparent);
+  --surface: color-mix(in srgb, #fff 26%, var(--accent));
+  --control: color-mix(in srgb, var(--ink) 9%, var(--accent));
+  --mark: var(--ink);
+  --solid: var(--ink);
+  --on-solid: var(--paper);
+}
+
+[data-ground='paper'] {
+  color-scheme: light;
+  --ground: var(--paper);
+  --text: var(--ink);
+  --text-2: #5d5d5a;
+  --line: #d9d9d7;
+  --surface: #fff;
+  --control: #e6e6e4;
+  --mark: var(--accent-on-paper);
+  --solid: var(--ink);
+  --on-solid: var(--paper);
+}
+
+[data-ground='night'],
+.on-night,
+html[data-appearance='dark'] [data-ground='paper'] {
+  color-scheme: dark;
+  --ground: var(--ink);
+  --text: var(--paper);
+  --text-2: #a2a29e;
+  --line: #2b2b2a;
+  --surface: #181817;
+  --control: #232322;
+  --mark: var(--accent-on-ink);
+  --solid: var(--paper);
+  --on-solid: var(--ink);
+}
+
+/* ─── Page ─── */
+
+html:not([data-og-app]) {
+  --thumb: color-mix(in srgb, var(--accent) 60%, var(--ink));
+  background: var(--ink);
+  scrollbar-color: var(--thumb) var(--ink);
+}
+
+/* For browsers without scrollbar-color. */
+html:not([data-og-app]) ::-webkit-scrollbar-track {
+  background: var(--ink);
+}
+
+html:not([data-og-app]) ::-webkit-scrollbar-thumb {
+  background: var(--thumb);
+  border-color: var(--ink);
+}
+
+html:not([data-og-app]) body {
+  font-size: var(--size-body);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 3px solid var(--text, currentColor);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--accent);
+}
+
+[data-ground='night'] ::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+section[id],
+#main {
+  scroll-margin-top: var(--header);
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--wide) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* ─── Type ─── */
+
+.figure {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/*
+ * Section titles take the load as they come up the screen. Their lines never
+ * wrap, so --fit names the width of the longest in ems and keeps it on screen.
+ * --leading gives them more room where a g hangs over a tall letter.
+ */
+.title {
+  font-family: var(--font-figure);
+  font-size: min(var(--size-title), calc((100vw - 2 * var(--gutter)) / var(--fit, 8)));
+  font-variation-settings: 'wght' 800, 'wdth' 112;
+  line-height: var(--leading, 0.93);
+  letter-spacing: -0.02em;
+  text-wrap: nowrap;
+}
+
+.title > span {
+  display: block;
+}
+
+.lede {
+  max-width: 34em;
+  font-size: var(--size-lede);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .title--loads > span {
+      animation: take-the-load linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 44%;
+    }
+  }
+}
+
+@keyframes take-the-load {
+  from {
+    font-variation-settings: 'wght' 130, 'wdth' 90;
+    /* Thin letters can stand closer together. */
+    letter-spacing: -0.034em;
+  }
+}
+
+/* ─── Buttons ─── */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 30px;
+  border-radius: 14px;
+  font: 700 1.0625rem/1 var(--font-body);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition:
+    transform 180ms var(--settle),
+    background-color 180ms,
+    color 180ms;
+}
+
+.btn:active {
+  transform: translateY(2px) scale(0.985);
+  transition-duration: 60ms;
+}
+
+.btn-solid {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+.btn-quiet {
+  background: var(--control);
+  color: var(--text);
+}
+
+.btn-quiet:hover {
+  background: color-mix(in srgb, var(--text) 9%, var(--control));
+}
+
+/* Round steppers: a plate on, a plate off. */
+.step {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on-step, var(--on-solid));
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 160ms var(--settle), opacity 160ms;
+}
+
+.step svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.step:active {
+  transform: scale(0.9);
+  transition-duration: 50ms;
+}
+
+.step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The arrow drops onto its shelf, and the shelf gives. */
+.btn-drop svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+.btn-drop .drop-arrow {
+  transition: transform 260ms var(--settle);
+}
+
+.btn-drop .drop-shelf {
+  transition: d 260ms var(--settle);
+}
+
+@media (hover: hover) {
+  .btn-drop:hover .drop-arrow {
+    animation: drop-arrow 620ms both;
+  }
+
+  .btn-drop:hover .drop-shelf {
+    animation: drop-shelf 620ms both;
+  }
+}
+
+@keyframes drop-arrow {
+  0% { transform: none; }
+  28% { transform: translateY(-7px); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  50% { transform: translateY(3px); }
+  70% { transform: translateY(-1px); }
+  100% { transform: none; }
+}
+
+@keyframes drop-shelf {
+  0%, 46% { transform: none; }
+  52% { transform: translateY(2.5px) scaleX(1.12); }
+  74% { transform: translateY(-1px); }
+  100% { transform: none; }
+}
+
+/* A record, stamped on. */
+.stamp {
+  display: inline-block;
+  padding: 0.32em 0.5em 0.3em;
+  border-radius: 0.28em;
+  background: var(--accent);
+  color: var(--ink);
+  font-family: var(--font-figure);
+  font-variation-settings: 'wght' 900, 'wdth' 118;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  rotate: -7deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp {
+    animation: stamp 300ms cubic-bezier(0.6, 0, 0.9, 0.4) backwards;
+  }
+}
+
+@keyframes stamp {
+  from { opacity: 0; scale: 3.4; rotate: 9deg; }
+  35% { opacity: 1; }
+}
+
+/* A link's underline takes weight under the pointer. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.32em;
+  transition: text-decoration-thickness 180ms var(--settle);
+}
+
+.link:hover {
+  text-decoration-thickness: 4px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}

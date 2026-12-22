@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OpenGym stills</title>
+    <link rel="stylesheet" href="/src/index.css" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <script type="module">
+      import { config } from '/src/config.ts';
+      import { Barbell } from '/src/stage/barbell.ts';
+      import { PLATE_SIZE, platesPerSide } from '/src/stage/plates.ts';
+      import { FINALE, FINALE_SHAFT, HERO } from '/src/stage/shots.ts';
+      import { defaultAccent } from '/src/accentContext.ts';
+      import { OPENING_LOAD } from '/src/visit.ts';
+
+      const INK = '#0d0d0d';
+      const PAPER = '#f2f2f1';
+
+      await Promise.all(['900 60px Archivo', '800 60px Manrope', '600 60px Manrope'].map((font) => document.fonts.load(font)));
+
+      const sheet = (width, height) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        return canvas;
+      };
+
+      /** The bar, drawn large and scaled down so its edges come out clean. */
+      function shoot(width, height, camera, kg, { lifted = false, shadow = true } = {}) {
+        const canvas = document.createElement('canvas');
+        Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, maxWidth: 'none' });
+        document.body.append(canvas);
+        const stage = new Barbell(canvas);
+        stage.setPalette({ accent: defaultAccent.seed, ink: INK, paper: PAPER });
+        stage.load(kg, { instant: true });
+        if (lifted) {
+          stage.setFloor(FINALE_SHAFT - PLATE_SIZE[platesPerSide(kg)[0]].radius);
+          stage.setLift(1);
+        }
+        if (!shadow) stage.setFloor(-0.42, 0);
+        stage.look(camera, { cut: true });
+        stage.setStill(true);
+        stage.step(0);
+        const picture = sheet(width, height);
+        // Drawing and copying have to share a task: the canvas is cleared after it.
+        stage.resize();
+        const paint = picture.getContext('2d');
+        paint.imageSmoothingQuality = 'high';
+        paint.drawImage(canvas, 0, 0, width, height);
+        stage.destroy();
+        canvas.remove();
+        return picture;
+      }
+
+      /** Cuts a picture down to what is on it. */
+      function trim(picture) {
+        const { width, height } = picture;
+        const { data } = picture.getContext('2d').getImageData(0, 0, width, height);
+        let [left, top, right, bottom] = [width, height, 0, 0];
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            if (data[(y * width + x) * 4 + 3] < 8) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+          }
+        }
+        const cut = sheet(right - left + 1, bottom - top + 1);
+        cut.getContext('2d').drawImage(picture, -left, -top);
+        return cut;
+      }
+
+      /** The page's first screen, cut to the shape of a link preview. */
+      function preview() {
+        const picture = sheet(1200, 630);
+        const paint = picture.getContext('2d');
+        paint.fillStyle = defaultAccent.seed;
+        paint.fillRect(0, 0, 1200, 630);
+        paint.fillStyle = INK;
+        paint.textBaseline = 'alphabetic';
+        paint.fontStretch = 'expanded';
+        paint.font = '900 166px Archivo';
+        paint.letterSpacing = '-6px';
+        config.hero.headline.forEach((line, i) => paint.fillText(line, 51, 176 + i * 144));
+        paint.drawImage(shoot(1200, 630, { ...HERO.wide[0], distance: 2.35, left: 0.28, up: -0.44 }, 110), 0, 0);
+        paint.fontStretch = 'normal';
+        paint.letterSpacing = '-1px';
+        paint.font = '800 40px Manrope';
+        paint.fillText(config.brand.wordmark, 56, 500);
+        paint.font = '600 27px Manrope';
+        paint.letterSpacing = '-0.4px';
+        paint.fillText('Free, open source workout', 56, 546);
+        paint.fillText('tracker for Android', 56, 582);
+        return picture;
+      }
+
+      const stills = {
+        'hero.webp': () => shoot(1600, 900, HERO.wide[0], OPENING_LOAD),
+        'finale.webp': () => shoot(1600, 900, FINALE.wide, OPENING_LOAD, { lifted: true }),
+        // The whole bar from the side a phone sees it, for wherever the words leave room.
+        'bar.webp': () => trim(shoot(1200, 900, { ...HERO.tall[0], distance: 2.9, fov: 20, x: 0.22, left: 0, up: 0 }, OPENING_LOAD, { shadow: false })),
+        'og-image.png': preview,
+      };
+      const names = Object.keys(stills);
+      for (const [i, name] of names.entries()) {
+        const picture = stills[name]();
+        picture.style.background = defaultAccent.seed;
+        document.body.append(picture);
+        const type = name.endsWith('.png') ? 'image/png' : 'image/webp';
+        const file = await new Promise((resolve) => picture.toBlob(resolve, type, 0.78));
+        await fetch(`/save/${name}`, { method: 'POST', body: file, headers: i === names.length - 1 ? { 'x-last': '1' } : {} });
+      }
+      document.title = 'Saved';
+    </script>
+  </body>
+</html>

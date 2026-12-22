@@ -1,25 +1,21 @@
-import './FAQ.css';
 import { config } from '../config';
+import './FAQ.css';
 
 export function FAQ() {
   return (
-    <section id="faq" className="faq-section" aria-labelledby="faq-title">
-      <div className="container container--narrow">
-        <h2 id="faq-title" className="faq-headline">Questions &amp; answers</h2>
+    <section id="faq" className="faq" data-ground="paper" aria-labelledby="faq-title">
+      <div className="faq-layout wrap">
+        <h2 id="faq-title" className="title title--loads">
+          {config.faqSection.headline.map((line) => <span key={line}>{line}</span>)}
+        </h2>
         <div className="faq-list">
           {config.faq.map((item, index) => (
-            <details key={item.q} className="faq-item" name="faq" open={index === 0}>
-              <summary className="faq-trigger">
-                <span className="faq-question">{item.q}</span>
-                <span className="faq-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </span>
+            <details key={item.q} name="faq" open={index === 0}>
+              <summary>
+                {item.q}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /><path d="M12 4v16" /></svg>
               </summary>
-              <div className="faq-answer-container">
-                <p className="faq-answer">{item.a}</p>
-              </div>
+              <p>{item.a}</p>
             </details>
           ))}
         </div>

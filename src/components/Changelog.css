@@ -1,0 +1,76 @@
+.changelog-layout {
+  display: grid;
+  gap: 2.5rem 4rem;
+  padding-bottom: var(--rhythm);
+}
+
+.changelog h2 {
+  max-width: 11em;
+  font-family: var(--font-figure);
+  font-size: clamp(1.75rem, 3vw, 3rem);
+  font-variation-settings: 'wght' 720, 'wdth' 110;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+
+.changelog p {
+  max-width: 28em;
+  margin-block: 0.9rem 0.75rem;
+  color: var(--text-2);
+}
+
+.changelog li {
+  border-top: 2px solid var(--line);
+}
+
+.changelog li:last-child {
+  border-bottom: 2px solid var(--line);
+}
+
+.changelog li a {
+  display: grid;
+  gap: 0.35rem 2rem;
+  align-items: center;
+  padding-block: 1.15rem;
+  color: var(--text);
+}
+
+/* The version takes the load when you reach for it. */
+.changelog-version {
+  font-size: clamp(2rem, 4vw, 4rem);
+  font-variation-settings: 'wght' 240, 'wdth' 100;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  transition: font-variation-settings 380ms var(--settle), color 200ms;
+}
+
+.changelog li a:is(:hover, :focus-visible) .changelog-version {
+  color: var(--accent);
+  font-variation-settings: 'wght' 880, 'wdth' 118;
+}
+
+.changelog-what {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.changelog-what b {
+  font-size: var(--size-lede);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.changelog-what span {
+  color: var(--text-2);
+}
+
+@media (min-width: 860px) {
+  .changelog-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+
+  .changelog li a {
+    /* Wide enough for the version at its heaviest, so nothing beside it moves. */
+    grid-template-columns: calc(clamp(2rem, 4vw, 4rem) * 4.7) 1fr;
+  }
+}

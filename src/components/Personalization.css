@@ -1,382 +1,178 @@
-.personalization-section {
-  padding: var(--space-section) 0;
-  border-top: 1px solid var(--color-border);
+.yours {
   position: relative;
-  overflow: hidden;
-  /* clip, not hidden, so the section is not a scroll container and the mobile controls can stick. */
   overflow: clip;
 }
 
-/* The chosen accent bleeds softly into the section background. */
-.personalization-section::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(45% 60% at 80% 50%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%);
-  transition: background var(--duration-slower) var(--ease-out);
-}
-
-.personalization-content {
-  position: relative;
+.yours-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 0 clamp(32px, 6vw, 96px);
+  gap: 2.5rem;
+  padding-block: calc(var(--rhythm) * 0.8);
 }
 
-.personalization-header {
-  grid-column: 1;
-  grid-row: 1;
-  margin-bottom: 40px;
+.yours .title {
+  --size-title: clamp(4rem, 10.5vw, 12rem);
+  --fit: 4.6;
 }
 
-.personalization-stage {
-  display: contents;
+.yours .lede {
+  max-width: 27em;
+  margin-top: 1.5rem;
 }
 
-.personalization-controls {
-  grid-column: 1;
-  grid-row: 2;
-}
+/* ─── Plates ─── */
 
-.personalization-headline {
-  font: 800 var(--text-display)/1.02 var(--font-display);
-  letter-spacing: -0.045em;
-  margin-bottom: 22px;
-}
-
-.personalization-subtitle {
-  color: var(--color-text-secondary);
-  max-width: 420px;
-  margin-bottom: 0;
-}
-
-.controls-group {
+.yours-rack {
   display: grid;
-  gap: 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 2rem) clamp(0.6rem, 1.6vw, 1.6rem);
 }
 
-.controls-top-row {
-  display: contents;
+.disc {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  border-radius: 18px;
+  color: var(--text);
+  touch-action: manipulation;
 }
 
-.control-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.control-label {
-  font-size: var(--text-small);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  margin-bottom: 12px;
-}
-
-.theme-toggle {
-  display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  gap: 2px;
-  padding: 4px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  position: relative;
-}
-
-.theme-btn {
-  position: relative;
-  min-height: 36px;
-  padding: 0 20px;
-  border-radius: var(--radius-pill);
-  font: 600 0.8125rem/1 var(--font-body);
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: color 0.25s ease;
-  z-index: 1;
-}
-
-.theme-btn:hover {
-  color: var(--color-text-primary);
-}
-
-.theme-btn.active {
-  color: var(--color-bg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-btn.active {
-    background: var(--color-text-primary);
-  }
-}
-
-.theme-btn-active-pill {
-  position: absolute;
-  inset: 0;
-  background: var(--color-text-primary);
-  border-radius: var(--radius-pill);
-  z-index: -1;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-}
-
-.theme-btn-label {
-  position: relative;
-  z-index: 1;
-}
-
-.theme-toggle[aria-label='Preview screen'] .theme-btn {
-  padding-inline: 14px;
-}
-
-.accent-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  max-width: 100%;
-}
-
-.accent-swatch {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--swatch-color);
-  color: #111;
-  border: 0;
-  cursor: pointer;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  box-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.35),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.25);
-  transition: box-shadow var(--duration-normal) var(--ease-out);
-}
-
-.accent-swatch.selected {
-  outline: 2px solid var(--swatch-color);
-  outline-offset: 4px;
-  box-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.35),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.25),
-    0 10px 24px -6px color-mix(in srgb, var(--swatch-color) 65%, transparent);
-}
-
-.accent-swatch:focus-visible {
-  outline: 3px solid var(--color-text-primary);
-  outline-offset: 4px;
-}
-
-.accent-check-icon {
+.disc-face {
   display: block;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1;
-  color: #000;
-}
-
-.selection-caption-wrapper {
-  min-height: 26px;
-  display: flex;
-  align-items: center;
-}
-
-.selection-caption {
-  font-size: var(--text-small);
-  color: var(--color-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
-
-.selection-dot {
-  width: 8px;
-  height: 8px;
+  width: 100%;
+  max-width: 168px;
   border-radius: 50%;
-  flex-shrink: 0;
-  transition: background-color 0.35s ease;
+  box-shadow: 0 0.9rem 1.5rem -0.7rem rgb(0 0 0 / 0.5);
 }
 
-.personalization-preview {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 40px 24px 22px;
-  border: 1px solid color-mix(in srgb, var(--selected-accent) 30%, var(--color-border));
-  background:
-    radial-gradient(70% 55% at 50% 0%, color-mix(in srgb, var(--selected-accent) 26%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--color-surface-elevated), var(--color-surface));
-  border-radius: 32px;
-  transition:
-    background 0.6s var(--ease-out),
-    border-color 0.6s var(--ease-out),
-    box-shadow 0.6s var(--ease-out);
-  box-shadow:
-    var(--shadow-card),
-    0 40px 90px -40px color-mix(in srgb, var(--selected-accent) 40%, transparent);
-}
-
-.personalization-phone-stage {
-  display: flex;
-  justify-content: center;
-  width: min(330px, 100%);
-}
-
-.personalization-phone-layer {
+.disc-face svg {
+  display: block;
   width: 100%;
 }
 
-.personalization-phone-layer .phone-frame {
-  width: 100%;
+.disc-rim { fill: color-mix(in srgb, var(--disc) 66%, var(--ink)); }
+.disc-dish { fill: var(--disc); }
+.disc-groove { fill: none; stroke: color-mix(in srgb, var(--disc) 72%, var(--ink)); stroke-width: 3; }
+.disc-hub { fill: color-mix(in srgb, var(--disc) 80%, var(--ink)); }
+.disc-hole { fill: var(--ink); }
+
+.disc-print {
+  fill: var(--ink);
+  font-family: var(--font-figure);
+  font-size: 19px;
+  font-variation-settings: 'wght' 860, 'wdth' 118;
+  text-anchor: middle;
 }
 
-.personalization-screen-viewport {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 9 / 20;
-  overflow: hidden;
+/* The end of the bar comes through the plate that is on it. */
+.disc-sleeve {
+  fill: var(--paper);
+  scale: 0;
+  transition: scale 420ms cubic-bezier(0.3, 1.7, 0.5, 1);
 }
 
-.personalization-screen-container {
-  width: 100%;
-  height: 100%;
+[aria-pressed='true'] .disc-sleeve {
+  scale: 1.5;
 }
 
-.personalization-preview > p {
-  font-size: var(--text-caption);
-  color: var(--color-text-tertiary);
-  margin-top: 18px;
+.disc-name {
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-@media (max-width: 800px) {
-  .personalization-section {
-    padding: var(--space-section) 0;
-  }
-  .personalization-section::before {
-    background: radial-gradient(60% 40% at 50% 45%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%);
-  }
-  .personalization-content {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-  }
-  .personalization-header {
-    grid-column: 1;
-    grid-row: 1;
-    margin-bottom: 0;
-  }
+[aria-pressed='true'] > .disc-name {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
 
-  /*
-   * The preview and its controls are one unit. The controls pin to the bottom of the
-   * screen while the phone is in view, so every tap shows its result straight away.
-   */
-  .personalization-stage {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
+/* ─── Light or dark, and which screen ─── */
+
+.choice {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--ink);
+}
+
+.choice button {
+  min-height: 48px;
+  padding: 0 clamp(0.8rem, 3.4vw, 1.35rem);
+  border-radius: 11px;
+  color: var(--paper);
+  font: 700 clamp(0.875rem, 3.6vw, 1rem) / 1 var(--font-body);
+  white-space: nowrap;
+  transition: background-color 180ms, color 180ms;
+}
+
+.choice button:focus-visible {
+  outline-color: var(--accent);
+  outline-offset: -5px;
+}
+
+.choice button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.yours-stage {
+  display: grid;
+  gap: 2rem;
+  justify-items: center;
+}
+
+.yours-note {
+  margin-top: -1.25rem;
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+.yours-phone {
+  perspective: 1500px;
+}
+
+.yours-phone .device {
+  --screen-w: min(66vw, 300px);
+}
+
+@media (min-width: 1000px) {
+  .yours-layout {
+    grid-template: 'text stage' auto 'rack stage' auto 'looks stage' auto / minmax(0, 1fr) minmax(0, 0.82fr);
+    gap: clamp(1.25rem, 3.6svh, 2.75rem) 4rem;
     align-items: center;
-    gap: 14px;
-  }
-  .personalization-preview {
-    width: 100%;
-    max-width: 360px;
-    padding: 20px 14px 12px;
-    border-radius: 28px;
-  }
-  .personalization-phone-stage {
-    width: min(260px, 100%);
-  }
-  .personalization-preview > p {
-    margin-top: 10px;
+    align-content: center;
+    min-height: 100svh;
+    padding-block: calc(var(--header) + 0.5rem) 1.5rem;
   }
 
-  .personalization-controls {
-    position: sticky;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    z-index: 2;
-    width: 100%;
-    max-width: 420px;
-    padding: 10px;
-    border-radius: 22px;
-    border: 1px solid var(--color-border-strong);
-    background: color-mix(in srgb, var(--color-bg) 84%, transparent);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.85);
-  }
-  .controls-group,
-  .controls-top-row {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .control-item {
-    align-items: stretch;
-  }
-  /* The controls name themselves (Light, Home, the swatches); the toggles keep aria-labels. */
-  .control-label {
-    display: none;
+  /* Title, plates and phone share one screen, so a choice shows everywhere at once. */
+  .yours .title {
+    --size-title: min(8.6vw, 15.5svh);
   }
 
-  /* Every option gets an equal share of one row, so nothing wraps onto a stray second line. */
-  .theme-toggle {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    width: 100%;
-  }
-  .theme-btn,
-  .theme-toggle[aria-label='Preview screen'] .theme-btn {
-    min-height: 40px;
-    padding: 0 4px;
-    white-space: nowrap;
+  .yours-text { grid-area: text; }
+  .yours-rack { grid-area: rack; justify-self: start; }
+  .yours-looks { grid-area: looks; }
+  .yours-stage { grid-area: stage; }
+
+  .disc-face {
+    width: clamp(84px, min(9.4vw, 14.5svh), 190px);
+    max-width: none;
   }
 
-  .accent-picker {
-    display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    justify-items: center;
-    gap: 5px;
-    padding: 2px 0 4px;
-  }
-  /* All eight share one row: about 33px each on a 360px phone, up to 40px. */
-  .accent-swatch {
-    width: 100%;
-    max-width: 40px;
-    min-width: 0;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 1;
-  }
-  .accent-swatch.selected,
-  .accent-swatch:focus-visible {
-    outline-offset: 2px;
+  .yours-phone .device {
+    --screen-w: min(24vw, 31svh, 400px);
   }
 
-  /* The summary line repeats what the controls show; keep it for screen readers only. */
-  .selection-caption-wrapper {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    min-height: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+  .choice button {
+    padding-inline: clamp(0.8rem, 1.5vw, 1.35rem);
   }
 }
 
-@media (max-width: 380px) {
-  .theme-btn,
-  .theme-toggle[aria-label='Preview screen'] .theme-btn {
-    font-size: 0.75rem;
-  }
+/* The new look spreads over the old one; see flood.ts. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }

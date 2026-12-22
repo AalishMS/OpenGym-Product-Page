@@ -1,5 +1,6 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import './index.css';
+import './site.css';
 import { SiteRoot } from './SiteRoot';
 
 const container = document.getElementById('root')!;

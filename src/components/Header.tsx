@@ -1,53 +1,94 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReleaseData } from '../releaseContext';
+import { useAccent } from '../accentContext';
 import './Header.css';
 
 const NAV = [
   { href: '/#features', label: 'Features' },
-  { href: '/#history', label: 'History' },
   { href: '/#personalization', label: 'Make it yours' },
+  { href: '/#history', label: 'History' },
   { href: '/releases/', label: 'Releases' },
 ];
 
-export function Header() {
-  const { config } = useReleaseData();
-  const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
+type Ground = 'accent' | 'paper' | 'night';
+interface Under {
+  ground: Ground;
+  /** True while a scene fills the screen, where a bar would cut the picture. */
+  away: boolean;
+  /** True at the very top of the page, before any of it has moved under the header. */
+  clear: boolean;
+}
 
+/** Which ground the header is over. A scene can change its answers as it plays, with data-under and data-scene. */
+function useUnder(): Under {
+  const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true });
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        toggle.current?.focus();
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const line = 36;
+      for (const section of document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')) {
+        const { top, bottom } = section.getBoundingClientRect();
+        if (top > line || bottom <= line || section.dataset.nested !== undefined) continue;
+        const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
+        const away = section.dataset.scene === 'full';
+        const clear = window.scrollY < 1;
+        setUnder((current) => (
+          current.ground === ground && current.away === away && current.clear === clear ? current : { ground, away, clear }
+        ));
+        return;
       }
     };
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [open]);
+    const queue = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', queue);
+      window.removeEventListener('resize', queue);
+    };
+  }, []);
+  return under;
+}
 
-  // The open menu covers the page, so the page behind it should not scroll.
+export function Header() {
+  const { config } = useReleaseData();
+  const { accent, appearance } = useAccent();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const under = useUnder();
+
+  // The phone's own browser bar takes the color of the ground at the top of the page.
+  useEffect(() => {
+    const dark = under.ground === 'night' || (under.ground === 'paper' && appearance === 'dark');
+    const color = under.ground === 'accent' ? accent.seed : dark ? '#0d0d0d' : '#f2f2f1';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  }, [under.ground, accent, appearance]);
+
   useEffect(() => {
     if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    // The open menu covers the page, so the page behind it should not scroll.
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
     return () => {
       root.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
   useEffect(() => {
     const close = () => setOpen(false);
-    const desktop = window.matchMedia('(min-width: 860px)');
+    const desktop = window.matchMedia('(min-width: 1000px)');
     window.addEventListener('hashchange', close);
     desktop.addEventListener('change', close);
     return () => {
@@ -56,72 +97,50 @@ export function Header() {
     };
   }, []);
 
+  const close = () => setOpen(false);
+
   return (
     <header
-      className={`header ${scrolled || open ? 'is-scrolled' : ''} ${open ? 'is-open' : ''}`}
+      className={`header ${open ? 'is-open' : ''}`}
+      data-ground={open ? 'accent' : under.ground}
+      data-away={(under.away && !open) || undefined}
+      data-clear={(under.clear && !open) || undefined}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
       }}
     >
-      <div className="container header-container">
-        <a href="/" className="header-logo" onClick={() => setOpen(false)} aria-label="OpenGym home">
-          <span className="header-logo-mark" aria-hidden="true">&gt;</span>
-          OpenGym
+      <div className="header-bar wrap">
+        <a href="/" className="header-logo" onClick={close} aria-label="OpenGym home">
+          <span aria-hidden="true">&gt;</span> OpenGym
         </a>
 
-        <nav id="site-navigation" className="site-navigation" aria-label="Main navigation">
+        <nav id="site-navigation" className="header-nav" aria-label="Main navigation">
           {NAV.map((item) => (
-            <a key={item.href} href={item.href} className="header-link" onClick={() => setOpen(false)}>
-              {item.label}
-            </a>
+            <a key={item.href} href={item.href} className="header-link" onClick={close}>{item.label}</a>
           ))}
-          <a
-            href={config.links.repository}
-            className="header-link header-github"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-              <path
-                fill="currentColor"
-                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
-              />
-            </svg>
+          <a href={config.links.repository} className="header-link" target="_blank" rel="noopener noreferrer" onClick={close}>
             GitHub
           </a>
           {/* The web app is its own page (/app/), so this is a full navigation. */}
-          <a href="/app/" className="header-link" onClick={() => setOpen(false)}>
-            Sign in
-          </a>
-          <a
-            href={config.links.download}
-            className="header-cta"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
-          >
-            Download
-            <span className="header-cta-version">{config.hero.versionShort}</span>
+          <a href="/app/" className="header-link" onClick={close}>Sign in</a>
+          <a className="header-download" href={config.links.download} target="_blank" rel="noopener noreferrer" onClick={close}>
+            Download <span>{config.hero.versionShort}</span>
           </a>
         </nav>
 
         <button
           ref={toggle}
           type="button"
-          className="header-menu-toggle"
+          className="header-toggle"
           onClick={() => setOpen((previous) => !previous)}
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           aria-controls="site-navigation"
         >
-          <span className="header-menu-lines" aria-hidden="true">
-            <i />
-            <i />
-          </span>
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
         </button>
       </div>
-      <div className="header-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
     </header>
   );
 }

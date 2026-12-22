@@ -31,39 +31,52 @@ export const config = {
   releasePage: {
     checkedAt: formatDate(releasesCheckedAt, { month: 'long', day: 'numeric', year: 'numeric' }),
     apiUrl: 'https://api.github.com/repos/AalishMS/OpenGym/releases',
-    liveSource: 'Release details synced from GitHub · Historical highlights summarized from releases and commits.',
-    fallbackSource: 'Showing saved release details · Last checked',
-    githubLabel: 'View all releases on GitHub ↗',
+    headline: ['A little better.', 'Every release.'],
+    description: 'New features, thoughtful refinements, and the fixes that keep your training moving. The heavier the number, the more that release changed.',
+    backLabel: 'Back to OpenGym',
+    downloadLabel: 'Download APK',
+    searchLabel: 'Search releases',
+    searchPlaceholder: 'Version, feature or fix',
+    latestLabel: 'Latest',
+    releaseLabel: 'View release',
+    changelogLabel: 'Full changelog',
+    emptyTitle: 'No matching releases',
+    emptyHint: 'Try a version number or a feature such as timer.',
+    clearLabel: 'Clear search',
+    liveSource: 'Release details synced from GitHub. Historical highlights are summarized from releases and commits.',
+    fallbackSource: 'Showing saved release details, last checked',
+    githubLabel: 'View all releases on GitHub',
     notesFallback: 'See the full changelog on GitHub for the changes in this release.',
   },
 
   hero: {
-    productLabel: 'Free open-source gym app for Android',
-    description:
-      'OpenGym is a free, open-source workout tracker for Android. Plan routines, log weight, reps, and RPE, and track personal records. No account needed, online or off.',
+    headline: ['Make every', 'set count.'],
+    description: 'OpenGym is a free, open-source workout tracker for Android.',
+    /** Left out on short phones, where the bar needs the room. */
+    descriptionMore: 'Plan routines, log weight, reps, and RPE, and track personal records. No account needed, online or off.',
     accountNote: 'No account is required. Signing in is optional and adds sync across devices.',
     downloadLabel: 'Download for Android',
     exploreLabel: 'See how it works',
     versionLabel: 'Android APK',
     versionShort: releases[0].version.split('+')[0],
-    caption: 'Your session, at a glance · Sample data',
-    /** Small cards that float beside the phone once the page has loaded. */
-    chips: [
-      { label: 'Set 2 logged', value: '100 kg × 6' },
-      { label: 'New record', value: '122.5 kg' },
+    /** The bar you load yourself. The headline is as heavy as what is on it. */
+    load: {
+      label: 'Load the bar',
+      heavier: 'Add 2.5 kilograms',
+      lighter: 'Take off 2.5 kilograms',
+      empty: 'Just the bar',
+      eachSide: 'on each side',
+    },
+    facts: [
+      { title: 'Free and open source.', text: 'Every line is on GitHub.' },
+      { title: 'Works offline.', text: 'No account or signal needed.' },
+      { title: 'Your data stays yours.', text: 'Stored on your phone, exportable as JSON.' },
     ],
-    proof: [
-      { title: 'Free and open source', text: 'Every line is on GitHub.' },
-      { title: 'Works offline', text: 'No account or signal needed.' },
-      { title: 'Your data stays yours', text: 'Stored on your phone, exportable as JSON.' },
-    ],
-    updatedLabel: `Updated ${formatDate(releases[0].date, { month: 'short', day: 'numeric' })}`,
   },
 
   loggingDemo: {
-    title: 'Try it yourself',
-    subtitle: 'Interactive preview with sample data',
-    exercise: 'Bench Press',
+    headline: ['Try it', 'yourself.'],
+    exercise: 'Bench press',
     // Last session's sets; the demo starts from these, like the app's "Previous" column.
     previous: [
       { weight: 70, reps: 8 },
@@ -71,92 +84,96 @@ export const config = {
       { weight: 70, reps: 7 },
     ],
     weightStep: 2.5,
+    maxReps: 30,
     restSeconds: 60,
-    columns: ['Set', 'Previous', 'kg', 'Reps'],
-    bestLabel: 'Best e1RM',
-    hint: 'Beat your best estimated 1RM to set a new PR. Try 72.5 kg × 8.',
+    hint: 'Last week you pressed 70 kg for eight. Add a plate, complete the set, and see what the app makes of it. 72.5 kg × 8 is a new PR.',
+    setLabel: 'Set',
+    previousLabel: 'Last time',
+    repsLabel: 'reps',
     completeLabel: 'Complete set',
     restLabel: 'Rest',
     skipLabel: 'Skip rest',
-    finishedLabel: 'Workout complete',
+    finishedLabel: 'Workout complete.',
+    finishedNote: 'in three sets',
     resetLabel: 'Start over',
     prLabel: 'New PR',
     volumeLabel: 'Volume',
-    e1rmLabel: 'Top e1RM',
+    e1rmLabel: 'Top estimated 1RM',
+    note: 'Sample data. Nothing you log here leaves this page.',
   },
 
   progressShowcase: {
-    eyebrow: 'Progress you can see',
     headline: ['Twelve weeks.', 'One line going up.'],
     description:
       'Every set you log feeds your estimated 1RM. Pick an exercise and watch the work add up, week after week.',
     exercise: 'Squat',
-    metric: 'Estimated 1RM',
+    metric: 'estimated 1RM',
     unit: 'kg',
-    caption: 'Sample data · 12 weeks',
-    latestLabel: 'Latest',
-    changeLabel: 'Change',
-    prLabel: 'PRs',
+    weekLabel: 'Week',
+    changeLabel: 'in twelve weeks',
+    recordsLabel: 'personal records',
+    recordLabel: 'New PR',
+    note: 'Sample data',
     points: [100, 102.5, 105, 105, 107.5, 110, 110, 112.5, 115, 117.5, 117.5, 122.5],
   },
-
   history: {
-    eyebrow: 'How it got here',
     headline: ['Eight months', 'of iterations.'],
-    description: 'From the first plan grid to today’s training journal. Each milestone shows the screens that changed.',
+    description: 'From the first plan grid to today’s training journal, on the screens people used at the time.',
     // Only one hint shows: the first with a mouse or trackpad, the second on touch screens.
     hint: {
-      pointer: 'Drag along the timeline or use the arrow keys to explore.',
-      touch: 'Swipe the screens or tap the arrows to explore.',
+      pointer: 'Drag the bar or use the arrow keys to go back.',
+      touch: 'Drag the bar or swipe the screens to go back.',
     },
-    positionLabel: 'of',
+    replay: 'Play from day zero',
     trackLabel: 'OpenGym version history',
-    dayLabel: 'day',
+    dayLabel: 'Day',
     noScreens: 'No screenshots survived from day zero.',
-    firstCommitLabel: 'First commit',
     previous: 'Previous version',
     next: 'Next version',
     stats: { commits: 'commits', contributors: 'contributors', linesOfCode: 'lines of code' },
   },
-
   changelog: {
-    eyebrow: 'Changelog',
     title: `${releases.length} releases since ${formatDate(firstRelease.date, { month: 'long', year: 'numeric' })}.`,
     description: `A new version about every ${Math.round(releaseSpanDays / (releases.length - 1))} days. Here's what changed lately.`,
     count: 3,
+    changesLabel: 'changes',
     allLabel: 'All releases',
   },
 
   offline: {
-    eyebrow: 'Offline training',
-    headline: ['No signal.', 'Keep lifting.'],
+    /** The first line answers to the switch; the second never changes. */
+    signal: { off: 'No', on: 'Full', noun: 'signal.' },
+    promise: 'Keep lifting.',
     description:
       'Your plans, sets, and history live on your phone, with no account to create first. Log your workout wherever you train, even when the gym’s Wi-Fi gives up.',
     accountNote: 'No account needed. Sign in only if you want sync.',
+    switchLabel: 'Offline mode',
+    offlineStatus: 'No connection.',
+    onlineStatus: 'Connected.',
+    savedLabel: 'saved on your phone.',
+    visitorNote: 'That was your own connection. This page kept going, and so would your workout.',
     details: [
       { title: 'Sync when you want it', description: 'Sign in later from Settings and what’s on your phone moves into your account, ready for a second device.' },
       { title: 'Keep a copy of your own', description: 'Export your plans, sessions, and settings as a JSON backup.' },
       { title: 'Updates you can trust', description: 'The app updates itself only from GitHub Releases, checking each download and the key that signed it.' },
     ],
-    demo: {
-      caption: 'Try it · Sample workout',
-      switchLabel: 'Offline mode',
-      offlineStatus: 'No connection',
-      onlineStatus: 'Connected',
-      date: 'Sep 3',
-      exerciseLabel: 'Exercise',
-      setsLabel: 'sets logged',
-      columns: ['Set', 'kg', 'Reps', 'RPE'],
-      savedLabel: 'Saved on your phone',
-      savedNote: 'Your log stays, with or without a connection.',
-    },
+  },
+
+  personalization: {
+    headline: ['Make it', 'yours.'],
+    description: 'Quiet neutrals, and one color you pick. Choose a plate: the app follows it, and so does this whole page.',
+    accentLabel: 'Accent color',
+    appearanceLabel: 'Appearance',
+    appearances: { light: 'Light', dark: 'Dark' },
+    screenLabel: 'Screen',
+    screens: ['plan', 'log', 'keypad', 'progress'],
+    note: 'Sample data',
   },
 
   installation: {
     linkLabel: 'Installation help',
-    eyebrow: 'Install',
-    title: 'Install OpenGym on Android.',
-    description: 'Download the APK directly from GitHub Releases. After that, OpenGym updates itself.',
+    headline: ['Install it once.', 'It updates itself.'],
+    description: 'OpenGym for Android is an APK, straight from GitHub Releases. After the first install, the app offers new versions itself.',
     releaseLabel: 'View release details',
     steps: [
       {
@@ -180,6 +197,31 @@ export const config = {
     ],
   },
 
+  /** The questions themselves are in `faq`. */
+  faqSection: {
+    headline: ['Questions', '& answers'],
+  },
+
+  finale: {
+    headline: ['Your next session', 'starts here.'],
+    note: 'Free, open source, and yours to keep.',
+    /** What the visitor did on this page, told the way the app sums up a workout. */
+    summary: {
+      title: 'Your workout on this page',
+      bestLabel: 'Best lift',
+      barLabel: 'On your bar',
+      setsLabel: 'Sets logged',
+      noSets: 'Log one',
+      timeLabel: 'Time',
+      distanceLabel: 'Scrolled',
+      recordLabel: 'New PR',
+    },
+  },
+
+  footer: {
+    tagline: 'Open source. Built with Flutter.',
+  },
+
   meta: {
     siteUrl: 'https://open-gym-product-page.vercel.app/',
     releasesTitle: 'OpenGym Releases — Android APK Downloads & Changelog',
@@ -200,7 +242,7 @@ export const config = {
       'OpenGym is a free, open-source gym app and offline workout tracker for Android. No account needed. Plan routines, log sets, track PRs, and keep your data local.',
     ogImage: '/og-image.png',
     ogImageAlt: 'OpenGym — Free open-source workout tracker for Android.',
-    themeColor: '#0b0b0b',
+    themeColor: '#41b9b9',
   },
 
   /**
@@ -219,57 +261,38 @@ export const config = {
     { name: 'Green', seed: '#59BD79' },
   ] as const,
 
-  /** Sample workout data used across the page for visual consistency. */
-  sampleWorkout: {
-    planName: 'Leg Day',
-    exercises: [
+  story: {
+    headline: ['A place for all', 'the work you put in.'],
+    description:
+      'Three screens carry the whole routine: the plan for the week, the set you are logging right now, and the record of everything that came before.',
+    /** `kg` sets how heavy each title is: the work adds up, and so does the type. */
+    chapters: [
       {
-        name: 'Squat',
-        sets: [
-          { set: 1, weight: 100, reps: 6, rpe: 8 },
-          { set: 2, weight: 100, reps: 6, rpe: 9 },
-          { set: 3, weight: 100, reps: 5, rpe: 10 },
-        ],
+        id: 'plan',
+        screen: 'plan',
+        kg: 50,
+        title: ['Plan', 'your week.'],
+        description:
+          'Build your own split or pick a bundled program, including a five-day full-body preset, then group your weeks into training blocks. Pick the day your week starts on, and your exercises, target sets, and notes are ready for your next session.',
       },
       {
-        name: 'Romanian Deadlift',
-        sets: [
-          { set: 1, weight: 80, reps: 8, rpe: 7 },
-          { set: 2, weight: 80, reps: 8, rpe: 8 },
-          { set: 3, weight: 80, reps: 6, rpe: 9 },
-        ],
+        id: 'log',
+        screen: 'keypad',
+        kg: 97.5,
+        title: ['Stay with', 'your workout.'],
+        description:
+          'Log weight, reps, and RPE in a few taps. Previous values fill in for you, live PR markers celebrate your best sets, and a shareable summary leads with your best lift of the day.',
       },
       {
-        name: 'Leg Press',
-        sets: [
-          { set: 1, weight: 180, reps: 12, rpe: 7 },
-          { set: 2, weight: 180, reps: 12, rpe: 8 },
-          { set: 3, weight: 180, reps: 10, rpe: 9 },
-        ],
+        id: 'progress',
+        screen: 'progress',
+        kg: 200,
+        title: ['See the work', 'adding up.'],
+        description:
+          'Follow your weekly weight lifted, how often you train, and every lift over time. Compare one training block with the next, and let personal records give every small improvement a place.',
       },
     ],
   },
-
-  story: [
-    {
-      id: 'plan',
-      title: 'Plan your week.',
-      description:
-        'Build your own split or pick a bundled program, including a five-day full-body preset, then group your weeks into training blocks. Pick the day your week starts on, and your exercises, target sets, and notes are ready for your next session.',
-    },
-    {
-      id: 'log',
-      title: 'Stay with your workout.',
-      description:
-        'Log weight, reps, and RPE in a few taps. Previous values fill in for you, live PR markers celebrate your best sets, and a shareable summary leads with your best lift of the day.',
-    },
-    {
-      id: 'progress',
-      title: 'See the work adding up.',
-      description:
-        'Follow your weekly weight lifted, how often you train, and every lift over time. Compare one training block with the next, and let personal records give every small improvement a place.',
-    },
-  ],
   samplePlans: [
     { name: 'Push Day', exercises: 6, color: '#FF5722' },
     { name: 'Pull Day', exercises: 7, color: '#00A8FF' },
@@ -363,7 +386,6 @@ export function configForReleases(history: readonly Release[]) {
     hero: {
       ...config.hero,
       versionShort: latest.version.split('+')[0],
-      updatedLabel: `Updated ${formatDate(latest.date, { month: 'short', day: 'numeric' })}`,
     },
     changelog: {
       ...config.changelog,
@@ -383,7 +405,7 @@ export const mockupData = {
     startWorkout: 'Resume workout', done: 'Done',
     thisWeek: 'This week', weeklySummary: '4 workouts · 58 sets',
     yourPlans: 'Your plans', manage: 'Manage',
-    set: 'Set', previous: 'Previous', kg: 'Kg', reps: 'Reps', rpe: 'RPE', empty: '–',
+    set: 'Set', previous: 'Previous', kg: 'Kg', reps: 'Reps', rpe: 'RPE', empty: '–', record: 'PR',
     pause: 'Pause', finish: 'Finish', addSet: 'Add set', week: 'Week', block: 'Block 1', nextKey: 'Next',
     statistics: 'Statistics',
   },
@@ -439,12 +461,12 @@ export const mockupData = {
   workoutWeek: 1,
   visibleWeeks: [1],
   workoutTime: { log: '12:48', keypad: '12:48' },
-  /** The keypad edits the weight of the first Squat set. */
-  keypad: { set: 1, field: 'Weight (kg)', value: '95', copyTo: 'Copy to set 2' },
+  /** The keypad edits the weight of the first Squat set; one tap on `key` makes it a record. */
+  keypad: { set: 1, field: 'Weight (kg)', value: '95', heavier: '97.5', key: '+2.5', copyTo: 'Copy to set 2' },
   statistics: {
     tabs: ['Overview', 'Lifts', 'Blocks', 'Records'],
     weeklyTitle: 'Weekly training', weightTitle: 'Weight lifted', allExercises: 'All exercises',
-    selectedLabel: 'Last week', selectedValue: '11,746 kg',
+    selectedLabel: 'Last week', selectedVolume: 11746, unit: 'kg',
     selectedRange: '26 Oct – 1 Nov 2026', comparison: '-49% vs previous week',
     chartLabel: 'Tap a week to inspect', chartMax: '40,000 kg', axisMax: 40000,
     weeks: [

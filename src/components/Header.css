@@ -1,232 +1,214 @@
 .header {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--header-height);
+  inset: 0 0 auto;
   z-index: 100;
-  transition:
-    background-color var(--duration-normal) var(--ease-out),
-    border-color var(--duration-normal) var(--ease-out),
-    backdrop-filter var(--duration-normal) var(--ease-out);
-  border-bottom: 1px solid transparent;
+  height: var(--header);
+  background: none;
+  transition: color 240ms, transform 380ms var(--settle);
 }
 
-.header.is-scrolled {
-  background-color: rgba(11, 11, 11, 0.72);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-bottom-color: var(--color-border);
+/* Its color, on a layer of its own so that it can be there from one frame to the next. */
+.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /*
+   * A hair short of opaque. Chromium trims whatever an opaque bar covers from
+   * the layer below, and for a WebGL canvas it trims the wrong end: the hero's
+   * picture slides up by the height of the header.
+   */
+  background: color-mix(in srgb, var(--ground) 99.7%, transparent);
+  transition: background-color 240ms;
 }
 
-.header-container {
-  height: 100%;
+/* At the very top nothing passes under it but the bar dropping in, which it would cut in half. */
+.header[data-clear]::before {
+  opacity: 0;
+}
+
+.header[data-away]:not(:has(:focus-visible), :hover) {
+  transform: translateY(-100%);
+}
+
+.header-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-lg);
+  gap: 1.5rem;
+  height: 100%;
 }
 
 .header-logo {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
-  color: var(--color-text-primary);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.3em;
   min-height: 44px;
-  flex-shrink: 0;
+  font: 800 1.3125rem/1 var(--font-body);
+  letter-spacing: -0.03em;
 }
 
-.header-logo-mark {
-  color: var(--color-accent);
-  font-weight: 800;
-  transition: color var(--duration-slow) var(--ease-out);
+.header-logo span {
+  transition: transform 240ms var(--settle);
 }
 
-.site-navigation {
+.header-logo:hover span {
+  transform: translateX(3px);
+}
+
+.header-nav {
   display: flex;
   align-items: center;
-  gap: clamp(4px, 1vw, 10px);
+  gap: clamp(0rem, 0.6vw, 0.75rem);
 }
 
 .header-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  font-size: 0.875rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--color-text-secondary);
-  transition:
-    color var(--duration-fast),
-    background-color var(--duration-fast);
+  letter-spacing: -0.01em;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 0;
+  text-underline-offset: 0.42em;
+  transition: text-decoration-thickness 180ms var(--settle), text-decoration-color 120ms;
 }
 
 .header-link:hover {
-  color: var(--color-text-primary);
-  background-color: rgba(255, 255, 255, 0.05);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 3px;
 }
 
-.header-github svg {
-  flex-shrink: 0;
-}
-
-.header-cta {
+.header-download {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  margin-left: 8px;
-  padding: 0 6px 0 16px;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-text-primary);
-  color: var(--color-bg);
-  font-size: 0.875rem;
+  gap: 0.6em;
+  min-height: 44px;
+  margin-left: 0.75rem;
+  padding: 0 1.125rem;
+  border-radius: 11px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 0.9375rem;
   font-weight: 700;
-  transition:
-    background-color var(--duration-fast),
-    transform var(--duration-fast) var(--ease-out);
+  letter-spacing: -0.01em;
+  transition: transform 180ms var(--settle), background-color 240ms, color 240ms;
 }
 
-.header-cta:hover {
-  background-color: #fff;
+.header-download:active {
+  transform: scale(0.96);
 }
 
-.header-cta:active {
-  transform: scale(0.98);
+.header-download span {
+  font-weight: 500;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
 }
 
-.header-cta-version {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, 0.1);
-  font: 600 0.75rem/1 var(--font-mono);
-  color: var(--color-bg);
-}
-
-.header-menu-toggle {
+.header-toggle {
   display: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-pill);
-  color: var(--color-text-primary);
-  place-items: center;
-}
-
-.header-menu-lines {
   position: relative;
-  display: block;
-  width: 20px;
-  height: 12px;
+  width: 48px;
+  height: 48px;
+  margin-right: -10px;
 }
 
-.header-menu-lines i {
+.header-toggle i {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
+  left: 11px;
+  right: 11px;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
   border-radius: 2px;
   background: currentColor;
-  transition: transform var(--duration-normal) var(--ease-out), top var(--duration-normal) var(--ease-out);
+  transform: translateY(-4.5px);
+  transition: transform 260ms var(--settle);
 }
 
-.header-menu-lines i:first-child {
-  top: 0;
+.header-toggle i:last-child {
+  transform: translateY(4.5px);
 }
 
-.header-menu-lines i:last-child {
-  top: 10px;
-}
-
-.is-open .header-menu-lines i:first-child {
-  top: 5px;
+.is-open .header-toggle i:first-child {
   transform: rotate(45deg);
 }
 
-.is-open .header-menu-lines i:last-child {
-  top: 5px;
+.is-open .header-toggle i:last-child {
   transform: rotate(-45deg);
 }
 
-.header-backdrop {
-  display: none;
-}
-
-@media (max-width: 859px) {
-  .header-menu-toggle {
-    display: grid;
+@media (max-width: 999px) {
+  .header {
+    --header: 64px;
   }
 
-  /*
-   * A backdrop-filter makes the header the containing block for fixed children,
-   * which would trap the backdrop inside the bar. The open menu is solid anyway.
-   */
-  .header.is-open {
-    background-color: var(--color-bg);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  /* Dims the page under the open menu; tapping it closes the menu. */
-  .is-open .header-backdrop {
+  .header-toggle {
     display: block;
-    position: fixed;
-    inset: var(--header-height) 0 0;
-    z-index: -1;
-    background: rgba(0, 0, 0, 0.6);
-    animation: header-backdrop-in var(--duration-normal) var(--ease-out);
   }
 
-  .site-navigation {
-    display: none;
+  .header-nav {
     position: absolute;
-    top: var(--header-height);
+    top: 100%;
     left: 0;
     right: 0;
-    background: var(--color-bg);
-    /* Link text lines up with the logo: container gutter minus the link's own padding. */
-    padding: 12px max(8px, calc(clamp(1.25rem, 4vw, 3rem) - 12px)) 20px;
-    border-bottom: 1px solid var(--color-border);
-    max-height: calc(100dvh - var(--header-height));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .is-open .site-navigation {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 0;
+    height: calc(100dvh - 100%);
+    padding: 1rem var(--gutter) calc(1.5rem + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--ground);
+    clip-path: inset(0 0 100% 0);
+    visibility: hidden;
+    transition: clip-path 420ms var(--shove), visibility 0s 420ms;
   }
 
+  .is-open .header-nav {
+    clip-path: inset(0);
+    visibility: visible;
+    transition: clip-path 420ms var(--shove);
+  }
+
+  /* The menu is read at the weight of a loaded bar, item by item. */
   .header-link {
-    min-height: 48px;
-    font-size: 1.0625rem;
-    padding: 0 12px;
-    border-radius: var(--radius-md);
+    min-height: 0;
+    padding: 0.16em 0;
+    font-family: var(--font-figure);
+    font-size: clamp(2.25rem, 11vw, 3.75rem);
+    font-variation-settings: 'wght' 120, 'wdth' 90;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    transition: font-variation-settings 520ms var(--settle);
   }
 
-  /* Inset by the links' padding so the button lines up with the page gutters. */
-  .header-cta {
-    margin: 12px 12px 0;
-    min-height: 52px;
+  .is-open .header-link {
+    font-variation-settings: 'wght' 780, 'wdth' 110;
+  }
+
+  .is-open .header-link:nth-child(2) { transition-delay: 45ms; }
+  .is-open .header-link:nth-child(3) { transition-delay: 90ms; }
+  .is-open .header-link:nth-child(4) { transition-delay: 135ms; }
+  .is-open .header-link:nth-child(5) { transition-delay: 180ms; }
+  .is-open .header-link:nth-child(6) { transition-delay: 225ms; }
+
+  .header-download {
     justify-content: center;
-    padding: 0 16px;
-    border-radius: var(--radius-md);
-    font-size: 1rem;
+    min-height: 60px;
+    margin: auto 0 0;
+    border-radius: 14px;
+    font-size: 1.0625rem;
   }
 }
 
-@keyframes header-backdrop-in {
-  from {
-    opacity: 0;
+/* The footer holds the same links, for the few who cannot open this one. */
+@media (scripting: none) {
+  .header-toggle {
+    display: none;
   }
 }

@@ -1,0 +1,276 @@
+.finale {
+  position: relative;
+  height: 230svh;
+}
+
+.finale-scene {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 600px;
+  overflow: clip;
+  /* What hangs from the bar is placed by the height the bar is drawn in. */
+  container-type: size;
+}
+
+.finale .title {
+  /* The last of these keeps it clear of the plates on a short screen, where the header takes a larger share. */
+  --size-title: min(8.6vw, 14svh, 19svh - 2.75rem);
+  --fit: 9.7;
+  padding-top: calc(var(--header) + clamp(0.5rem, 3svh, 2.5rem));
+}
+
+.finale-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Hangs from the bar, and comes up with it. */
+.finale-hung {
+  position: absolute;
+  inset: 67.5cqh 0 auto;
+  display: grid;
+  gap: 1.5rem 4rem;
+  translate: 0 calc(var(--hang, 0) * 100cqh);
+}
+
+.finale-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: 0.75rem 1.75rem;
+}
+
+.finale-action p {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+
+.finale-summary h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.finale-summary dl {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: 1rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.finale-summary dt {
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+.finale-summary dd {
+  position: relative;
+  font-size: clamp(1.375rem, 2.2vw, 2.375rem);
+  font-variation-settings: 'wght' 560, 'wdth' 102;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.finale-summary .link {
+  position: relative;
+  min-height: 0;
+  font-family: var(--font-body);
+  font-size: 0.72em;
+  letter-spacing: -0.01em;
+}
+
+/* Set as small as the figures beside it, but as easy to tap as any other link. */
+.finale-summary .link::after {
+  content: '';
+  position: absolute;
+  inset: 50% -0.5em auto;
+  height: 48px;
+  translate: 0 -50%;
+}
+
+/* On its own color a stamp is cut from ink. */
+.finale-summary .stamp {
+  margin-left: 0.5em;
+  background: var(--ink);
+  color: var(--accent);
+  font-size: 0.55em;
+  vertical-align: 0.3em;
+}
+
+.finale[data-still] {
+  height: auto;
+}
+
+.finale[data-still] .finale-hung {
+  translate: none;
+}
+
+@media (scripting: none) {
+  .finale-stage noscript { display: contents; }
+  .finale { height: auto; }
+  .finale-summary { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finale { height: auto; }
+}
+
+@media (min-width: 860px) {
+  .finale-hung {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+}
+
+/* Seen from further round, the bar locks out higher up. */
+@media (max-aspect-ratio: 1 / 1), (max-width: 859px) and (min-height: 500px) {
+  .finale-scene {
+    min-height: 540px;
+  }
+
+  .finale-hung {
+    top: 58.5cqh;
+  }
+
+  .finale .bar-still {
+    inset: auto 0 43.5cqh;
+    width: 100%;
+    height: 24.5cqh;
+    padding-inline: var(--gutter);
+    object-fit: contain;
+    object-position: 50% 100%;
+    translate: none;
+  }
+}
+
+@media (max-width: 859px) {
+  .finale-summary dl {
+    margin-top: 0.4rem;
+  }
+
+  .finale-action p {
+    font-size: var(--size-small);
+  }
+}
+
+/* All of it has to fit under the bar on a phone, with the browser's own bars on the screen as well. */
+@media (max-width: 559px) and (max-aspect-ratio: 1 / 1) {
+  .finale-hung {
+    gap: 1rem;
+  }
+
+  .finale-action {
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .finale-action .btn {
+    flex-basis: 100%;
+  }
+
+  .finale-action .link {
+    order: 3;
+  }
+
+  .finale-action p {
+    flex-basis: auto;
+  }
+
+  .finale-more {
+    display: none;
+  }
+
+  .finale-summary dl {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .finale-summary dd {
+    font-size: 1.25rem;
+  }
+
+  /* Beside the label, where the figures leave room for it. */
+  .finale-summary .stamp {
+    position: absolute;
+    bottom: calc(100% + 0.1rem);
+    left: 4rem;
+    margin: 0;
+  }
+
+  .finale-summary div:has(.stamp) {
+    min-width: 8.25rem;
+  }
+
+  @media (max-width: 389px) {
+    .finale-summary dl:has(.stamp) > :last-child {
+      display: none;
+    }
+  }
+
+  @media (max-width: 359px) {
+    .finale-summary dl > :last-child {
+      display: none;
+    }
+  }
+}
+
+/* On a phone on its side the title takes one line, so the bar and what hangs from it fit below. */
+@media (max-height: 499px) and (min-aspect-ratio: 1/1) {
+  .finale-scene {
+    min-height: 0;
+  }
+
+  .finale .title {
+    --size-title: 15svh;
+    --fit: 16.4;
+    padding-top: calc(var(--header) + 0.25rem);
+  }
+
+  .finale .title > span {
+    display: inline-block;
+  }
+
+  .finale .title > span + span {
+    margin-left: 0.25em;
+  }
+
+  .finale-hung {
+    top: 68cqh;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .finale-action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .finale-action .btn {
+    flex: none;
+  }
+
+  .finale-action p {
+    display: none;
+  }
+
+  .finale-summary dl {
+    grid-template-columns: repeat(4, auto);
+    gap: 0.75rem;
+    justify-content: space-between;
+    margin-top: 0.35rem;
+  }
+
+  .finale-summary dt {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 719px) {
+    .finale-summary dl > :last-child {
+      display: none;
+    }
+  }
+}

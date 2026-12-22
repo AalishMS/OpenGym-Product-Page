@@ -5,8 +5,19 @@
     <link rel="icon" type="image/png" href="/applogo.png" />
     <link rel="apple-touch-icon" href="/applogo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preload" href="/fonts/manrope-variable.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/archivo-display.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!--seo-head-->
+    <script>
+      // Repeat the saved accent and appearance before the first paint (see AccentProvider.tsx).
+      try {
+        var look = JSON.parse(localStorage.getItem('opengym-site-look'));
+        if (look) {
+          for (var name in look.tones) document.documentElement.style.setProperty(name, look.tones[name]);
+          document.documentElement.dataset.appearance = look.appearance;
+        }
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="root"><!--app-html--></div>
