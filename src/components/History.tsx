@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
-import { useInView } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { animate, inView as whenInView, useInView, useMotionValue, useMotionValueEvent, type AnimationPlaybackControls } from 'framer-motion';
 import { config } from '../config';
-import { historyEnd, historyMilestones, historyReleaseDates, historyStart } from '../history';
+import { historyEnd, historyMilestones, historyStart } from '../history';
+import { useReleaseData } from '../releaseContext';
+import { useMedia } from '../useMedia';
+import { useReducedMotion } from '../useReducedMotion';
 import { AnimatedNumber } from './AnimatedNumber';
+import { RollingFigure } from './RollingFigure';
 import './History.css';
 
 const copy = config.history;
@@ -16,6 +19,7 @@ const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
 
 const last = historyMilestones.length - 1;
+const mostCode = Math.max(...historyMilestones.map((item) => item.linesOfCode));
 // The first of every month between the first commit and the latest release.
 const months: string[] = [];
 for (const tick = new Date(Date.UTC(new Date(start).getUTCFullYear(), new Date(start).getUTCMonth() + 1, 1));
@@ -23,92 +27,156 @@ for (const tick = new Date(Date.UTC(new Date(start).getUTCFullYear(), new Date(s
   tick.setUTCMonth(tick.getUTCMonth() + 1)) {
   months.push(tick.toISOString().slice(0, 10));
 }
-const screenSlots = [0, 1] as const;
-// A horizontal swipe this long (px) on the screens steps one version.
+
+const clamp = (value: number, from = 0, to = 1) => Math.min(to, Math.max(from, value));
+
+/** How many older versions still show behind the one in front. */
+const DEEP = 6;
+/** A horizontal swipe this long (px) on the screens steps one version. */
 const SWIPE_DISTANCE = 40;
-// A touch must travel this far (px) sideways on the track before it scrubs.
+/** A touch must travel this far (px) sideways on the bar before it scrubs. */
 const SCRUB_SLOP = 8;
 
-// Click-to-step and its resize cursor are for mice and trackpads only. On a touch
-// screen every tap to read or scroll would otherwise change the version.
-const isFinePointer = (event: MouseEvent<HTMLElement>) => {
-  const { pointerType } = event.nativeEvent as globalThis.PointerEvent;
-  if (pointerType && pointerType !== 'mouse') return false;
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-};
-
-// A press on the timeline track, and a swipe across the screenshots.
-interface Scrub {
-  x: number;
-  touch: boolean;
-  moved: boolean;
+/**
+ * Stands a version in the stack. `ahead` counts versions from the one in
+ * front: older ones recede behind it, and the next one is still on its way
+ * down from the viewer's side.
+ */
+function stand(card: HTMLElement, ahead: number) {
+  const hidden = ahead >= 1 || ahead <= -DEEP;
+  card.style.visibility = hidden ? 'hidden' : '';
+  if (hidden) return;
+  if (ahead > 0) {
+    const away = ahead ** 1.4;
+    card.style.transform = `translate3d(0, ${away * 64}%, ${away * 460}px) rotateX(${away * -40}deg)`;
+    card.style.opacity = String(1 - clamp((ahead - 0.4) / 0.5));
+    card.style.setProperty('--shade', '0');
+  } else {
+    const back = -ahead;
+    card.style.transform = `translate3d(0, ${back * -4.6}%, ${back * -190}px)`;
+    card.style.opacity = String(clamp(DEEP - back));
+    card.style.setProperty('--shade', String(clamp(back * 0.19, 0, 0.86)));
+  }
 }
 
-interface Swipe {
-  x: number;
-  y: number;
+function Chevron({ back = false }: { back?: boolean }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={back ? 'm14.5 5-7 7 7 7' : 'm9.5 5 7 7-7 7'} /></svg>;
 }
 
 export function History() {
-  const [active, setActive] = useState(last);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<Scrub | null>(null);
-  const swipe = useRef<Swipe | null>(null);
+  const { releases } = useReleaseData();
+  const reduced = useReducedMotion();
+  // On the server, and with reduced motion, the section simply shows the latest version.
+  const plays = useMedia('(prefers-reduced-motion: no-preference)');
+  const [started, setStarted] = useState(false);
+  const [chosen, setChosen] = useState(last);
+  const [playing, setPlaying] = useState(false);
+  // Until it is first seen, the stack waits at day zero.
+  const active = plays && !started ? 0 : chosen;
+  const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const cards = useRef<(HTMLElement | null)[]>([]);
+  const drag = useRef<{ x: number; touch: boolean; moved: boolean } | null>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const motion = useRef<AnimationPlaybackControls | null>(null);
+  /** The version in front, with every step in between while the stack moves. */
+  const front = useMotionValue(last);
+  const playingNow = useRef(false);
+
+  const near = useInView(section, { once: true, margin: '120% 0px' });
+  const onScreen = useInView(section);
+  const inView = useInView(section, { amount: 0.4 });
   const milestone = historyMilestones[active];
 
-  const sectionRef = useRef<HTMLElement>(null);
-  const inView = useInView(sectionRef, { amount: 0.4 });
-  const [half, setHalf] = useState<'left' | 'right' | null>(null);
+  const arrange = useCallback((now: number) => {
+    cards.current.forEach((card, i) => card && stand(card, i - now));
+    const from = Math.min(last - 1, Math.max(0, Math.floor(now)));
+    const [a, b] = [position(historyMilestones[from].date), position(historyMilestones[from + 1].date)];
+    track.current?.style.setProperty('--at', `${a + (b - a) * (now - from)}%`);
+  }, []);
 
-  const select = (index: number) => setActive(Math.min(last, Math.max(0, index)));
+  useMotionValueEvent(front, 'change', (now) => {
+    arrange(now);
+    if (playingNow.current) setChosen(Math.round(now));
+  });
 
-  // Left/Right step through versions while the section is on screen, no focus needed.
+  const play = useCallback(() => {
+    motion.current?.stop();
+    playingNow.current = true;
+    setStarted(true);
+    setPlaying(true);
+    front.jump(0);
+    setChosen(0);
+    motion.current = animate(front, last, {
+      duration: 5.4,
+      delay: 0.7,
+      ease: [0.45, 0.05, 0.35, 1],
+      onComplete: () => {
+        playingNow.current = false;
+        setPlaying(false);
+      },
+    });
+  }, [front]);
+
+  const select = (index: number) => {
+    const to = clamp(index, 0, last);
+    motion.current?.stop();
+    playingNow.current = false;
+    setStarted(true);
+    setPlaying(false);
+    setChosen(to);
+    if (reduced) front.jump(to);
+    else motion.current = animate(front, to, { type: 'spring', stiffness: 190, damping: 27, mass: 0.9 });
+  };
+
+  // Seen for the first time, it plays forward, unless someone has already picked a version.
+  useEffect(() => {
+    if (started) return;
+    front.jump(plays ? 0 : last);
+    arrange(front.get());
+    if (plays) return whenInView(stage.current!, () => play(), { amount: 0.6 });
+  }, [plays, started, front, arrange, play]);
+  useEffect(() => () => motion.current?.stop(), []);
+
+  // Scrolled past while it plays, it waits where it is.
+  useEffect(() => {
+    if (!playingNow.current) return;
+    if (onScreen) motion.current?.play();
+    else motion.current?.pause();
+  }, [onScreen]);
+
+  // Versions go by too fast to load on the way, so have them ready before then.
+  useEffect(() => {
+    if (!near) return;
+    stage.current!.querySelectorAll('img').forEach((image) => {
+      image.loading = 'eager';
+      image.decode().catch(() => {});
+    });
+  }, [near]);
+
+  // Left and right step through versions while the section is on screen, no focus needed.
   useEffect(() => {
     if (!inView) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      const target = event.target as HTMLElement;
-      if (target.closest('input, textarea, select, [contenteditable="true"], [role="slider"]')) return;
+      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], [role="slider"]')) return;
       event.preventDefault();
-      setActive((current) => Math.min(last, Math.max(0, current + (event.key === 'ArrowLeft' ? -1 : 1))));
+      select(active + (event.key === 'ArrowLeft' ? -1 : 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [inView]);
-
-  // Clicking the left or right half of the section steps back or forward.
-  const halfAt = (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest('a, button, [role="slider"]')) return null;
-    const rect = event.currentTarget.getBoundingClientRect();
-    return event.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
-  };
-
-  const onSectionClick = (event: MouseEvent<HTMLElement>) => {
-    if (!isFinePointer(event)) return;
-    const side = halfAt(event);
-    if (!side || window.getSelection()?.toString()) return;
-    select(active + (side === 'left' ? -1 : 1));
-  };
-
-  const onSectionMove = (event: MouseEvent<HTMLElement>) => {
-    const side = isFinePointer(event) ? halfAt(event) : null;
-    const canMove = side === 'left' ? active > 0 : side === 'right' ? active < last : false;
-    const next = canMove ? side : null;
-    if (next !== half) setHalf(next);
-  };
+  });
 
   // Snap the pointer to the nearest milestone so dragging scrubs through versions.
   const selectAt = (clientX: number) => {
-    const rect = trackRef.current?.getBoundingClientRect();
+    const rect = track.current?.getBoundingClientRect();
     if (!rect) return;
     const percent = ((clientX - rect.left) / rect.width) * 100;
-    let nearest = 0;
-    historyMilestones.forEach((item, i) => {
-      if (Math.abs(position(item.date) - percent) < Math.abs(position(historyMilestones[nearest].date) - percent))
-        nearest = i;
-    });
-    setActive(nearest);
+    const distance = (i: number) => Math.abs(position(historyMilestones[i].date) - percent);
+    const nearest = historyMilestones.reduce((best, _, i) => (distance(i) < distance(best) ? i : best), 0);
+    if (nearest !== active || playing) select(nearest);
   };
 
   // A mouse scrubs from the first press. A touch waits: a tap selects on release and a
@@ -121,7 +189,6 @@ export function History() {
     event.currentTarget.focus();
     selectAt(event.clientX);
   };
-
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const gesture = drag.current;
     if (!gesture) return;
@@ -131,7 +198,6 @@ export function History() {
     }
     selectAt(event.clientX);
   };
-
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const gesture = drag.current;
     drag.current = null;
@@ -141,7 +207,6 @@ export function History() {
   const onStagePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     swipe.current = event.pointerType === 'mouse' ? null : { x: event.clientX, y: event.clientY };
   };
-
   const onStagePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const gesture = swipe.current;
     swipe.current = null;
@@ -155,168 +220,125 @@ export function History() {
 
   const onTrackKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const moves: Record<string, number> = {
-      ArrowLeft: active - 1,
-      ArrowDown: active - 1,
-      ArrowRight: active + 1,
-      ArrowUp: active + 1,
-      Home: 0,
-      End: last,
+      ArrowLeft: active - 1, ArrowDown: active - 1, ArrowRight: active + 1, ArrowUp: active + 1, Home: 0, End: last,
     };
     if (!(event.key in moves)) return;
     event.preventDefault();
     select(moves[event.key]);
   };
 
+  const day = dayNumber(milestone.date);
+  // The counter is as heavy as the code that stood behind that day.
+  const code = milestone.linesOfCode / mostCode;
+  const axes = `'wght' ${(110 + 790 * code).toFixed(0)}, 'wdth' ${(90 + 28 * code).toFixed(1)}`;
+  const now = position(milestone.date);
+
   return (
-    <section
-      ref={sectionRef}
-      id="history"
-      className="history-section"
-      aria-labelledby="history-title"
-      data-half={half ?? undefined}
-      onClick={onSectionClick}
-      onMouseMove={onSectionMove}
-      onMouseLeave={() => setHalf(null)}
-    >
-      <div className="container">
-        <div className="section-head">
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <h2 id="history-title" className="section-title">
-            <span>{copy.headline[0]}</span>
-            <span>{copy.headline[1]}</span>
-          </h2>
-          <p className="section-lede">
-            {copy.description}{' '}
-            <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
-            <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
+    <section id="history" ref={section} className="history" data-ground="night" aria-labelledby="history-title">
+      <div className="history-head wrap">
+        <h2 id="history-title" className="title title--loads">
+          {copy.headline.map((line) => <span key={line}>{line}</span>)}
+        </h2>
+        <p className="lede">
+          {copy.description}{' '}
+          <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
+          <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
+        </p>
+      </div>
+
+      <div className="history-room wrap">
+        <div className="history-now" aria-live={playing ? 'off' : 'polite'}>
+          <p className="history-day">
+            <span aria-hidden="true">{copy.dayLabel}</span>
+            <RollingFigure value={String(day)} axes={axes} />
+            <span className="sr-only">{copy.dayLabel} {day}</span>
           </p>
-        </div>
-
-        <div
-          className="history-stage"
-          onPointerDown={onStagePointerDown}
-          onPointerUp={onStagePointerUp}
-          onPointerCancel={() => (swipe.current = null)}
-        >
-          {screenSlots.map((slot) => (
-            <figure key={slot} className={`history-phone ${slot === 1 ? 'history-phone--raised' : ''}`}>
-              <div className="history-screen">
-                {historyMilestones.map((item, i) =>
-                  item.screens ? (
-                    <img
-                      key={item.commit}
-                      src={item.screens[slot].src}
-                      alt={i === active ? `${item.screens[slot].alt} (${item.version})` : ''}
-                      aria-hidden={i !== active}
-                      className={i === active ? 'is-active' : ''}
-                      data-side={i < active ? 'before' : i > active ? 'after' : undefined}
-                      width={540}
-                      height={1200}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : null,
-                )}
-                <div
-                  className={`history-empty ${milestone.screens ? '' : 'is-active'}`}
-                  aria-hidden={!!milestone.screens}
-                >
-                  <span className="history-empty-prompt">{slot === 0 ? '$ git init' : '$ flutter run'}</span>
-                  {slot === 0 && <p>{copy.noScreens}</p>}
-                </div>
-              </div>
-              <figcaption>{milestone.screens?.[slot].label ?? copy.firstCommitLabel}</figcaption>
-            </figure>
-          ))}
-        </div>
-
-        <div className="history-details" aria-live="polite">
-          <div className="history-when">
-            <p className="history-date">{formatDate(milestone.date, { month: 'short', day: 'numeric' })}</p>
-            <p className="history-meta">
-              {milestone.version} · {copy.dayLabel} {dayNumber(milestone.date)}
-            </p>
-          </div>
-          <div className="history-story">
-            <h3>{milestone.title}</h3>
-            <p>{milestone.summary}</p>
-          </div>
+          <p className="history-date">{formatDate(milestone.date, { month: 'long', day: 'numeric' })}, {milestone.version}</p>
+          <h3>{milestone.title}</h3>
+          <p className="history-summary">{milestone.summary}</p>
           <dl className="history-stats">
-            <div>
-              <dt>{copy.stats.commits}</dt>
-              <dd><AnimatedNumber value={milestone.commits} /></dd>
-            </div>
-            <div>
-              <dt>{copy.stats.contributors}</dt>
-              <dd><AnimatedNumber value={milestone.contributors} /></dd>
-            </div>
-            <div>
-              <dt>{copy.stats.linesOfCode}</dt>
-              <dd><AnimatedNumber value={milestone.linesOfCode / 1000} decimals={1} />k</dd>
-            </div>
+            <div><dt>{copy.stats.commits}</dt><dd className="figure"><AnimatedNumber value={milestone.commits} /></dd></div>
+            <div><dt>{copy.stats.contributors}</dt><dd className="figure"><AnimatedNumber value={milestone.contributors} /></dd></div>
+            <div><dt>{copy.stats.linesOfCode}</dt><dd className="figure"><AnimatedNumber value={milestone.linesOfCode} /></dd></div>
           </dl>
         </div>
 
-        <div className="history-timeline">
-          <button
-            type="button"
-            className="history-step"
-            onClick={() => select(active - 1)}
-            disabled={active === 0}
-            aria-label={copy.previous}
-          >
-            ←
-          </button>
-          <div
-            ref={trackRef}
-            className="history-track"
-            role="slider"
-            tabIndex={0}
-            aria-label={copy.trackLabel}
-            aria-valuemin={0}
-            aria-valuemax={last}
-            aria-valuenow={active}
-            aria-valuetext={`${formatDate(milestone.date, { month: 'long', day: 'numeric' })}, ${milestone.version}: ${milestone.title}`}
-            onKeyDown={onTrackKeyDown}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={() => (drag.current = null)}
-          >
-            <div className="history-rail" aria-hidden="true">
-              <div className="history-rail-fill" style={{ width: `${position(milestone.date)}%` }} />
-              {historyReleaseDates.map((date) => (
-                <span key={date} className="history-tick" style={{ left: `${position(date)}%` }} />
-              ))}
-              {historyMilestones.map((item, i) => (
-                <span
-                  key={item.commit}
-                  className={`history-dot ${i === active ? 'is-active' : ''} ${i < active ? 'is-past' : ''}`}
-                  style={{ left: `${position(item.date)}%` }}
+        <div
+          ref={stage}
+          className="history-stage"
+          onPointerDown={onStagePointerDown}
+          onPointerUp={onStagePointerUp}
+          onPointerCancel={() => { swipe.current = null; }}
+        >
+          {historyMilestones.map((item, i) => (
+            <div
+              key={item.commit}
+              ref={(element) => { cards.current[i] = element; }}
+              className="history-card"
+              aria-hidden={i !== active}
+              style={{ zIndex: i }}
+              onClick={() => i < active && select(i)}
+            >
+              {item.screens ? item.screens.map((screen) => (
+                <img
+                  key={screen.src}
+                  src={screen.src}
+                  alt={i === active ? `${screen.alt} (${item.version})` : ''}
+                  width={540}
+                  height={1200}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
                 />
-              ))}
+              )) : (
+                <>
+                  <p className="history-blank"><b>$ git init</b>{copy.noScreens}</p>
+                  <p className="history-blank"><b>$ flutter run</b></p>
+                </>
+              )}
             </div>
-            <div className="history-months" aria-hidden="true">
-              {months.map((date) => (
-                <span key={date} style={{ left: `${position(date)}%` }}>
-                  {formatDate(date, { month: 'short' })}
-                </span>
-              ))}
-            </div>
-          </div>
-          <p className="history-position" aria-hidden="true">
-            <b>{active + 1}</b> {copy.positionLabel} {historyMilestones.length}
-          </p>
-          <button
-            type="button"
-            className="history-step"
-            onClick={() => select(active + 1)}
-            disabled={active === last}
-            aria-label={copy.next}
-          >
-            →
-          </button>
+          ))}
         </div>
+      </div>
+
+      <div className="history-timeline wrap">
+        <button type="button" className="step" onClick={() => select(active - 1)} disabled={active === 0} aria-label={copy.previous}><Chevron back /></button>
+        <div
+          ref={track}
+          className="history-track"
+          role="slider"
+          tabIndex={0}
+          aria-label={copy.trackLabel}
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={active}
+          aria-valuetext={`${formatDate(milestone.date, { month: 'long', day: 'numeric' })}, ${milestone.version}: ${milestone.title}`}
+          onKeyDown={onTrackKeyDown}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => { drag.current = null; }}
+        >
+          {/* A plate on the bar for every release, as tall as the list of things it changed. */}
+          <div className="history-rail" aria-hidden="true">
+            {releases.filter(({ date }) => position(date) <= 100).map(({ version, date, changes }) => (
+              <i
+                key={version}
+                className="history-release"
+                data-past={position(date) <= now || undefined}
+                style={{ left: `${position(date)}%`, '--changes': changes.length } as CSSProperties}
+              />
+            ))}
+            <i className="history-thumb"><span>{formatDate(milestone.date, { month: 'short', day: 'numeric' })}</span></i>
+          </div>
+          <div className="history-months" aria-hidden="true">
+            {months.map((date) => (
+              <span key={date} style={{ left: `${position(date)}%` }}>{formatDate(date, { month: 'short' })}</span>
+            ))}
+          </div>
+        </div>
+        <button type="button" className="step" onClick={() => select(active + 1)} disabled={active === last} aria-label={copy.next}><Chevron /></button>
+        <button type="button" className="link history-replay" onClick={play} disabled={playing || reduced}>{copy.replay}</button>
       </div>
     </section>
   );

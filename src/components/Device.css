@@ -1,0 +1,186 @@
+.device {
+  /* The width of the screen; everything else follows from it. */
+  --screen-w: 300px;
+  /* One of the replica's own pixels: it is drawn 432 wide. */
+  --u: calc(var(--screen-w) / 432);
+  --bezel: calc(11 * var(--u));
+  /*
+   * Browsers sort layers in depth, and treat any closer than a pixel as one
+   * plane. So the slices keep more than that between them, and everything
+   * that lies on the glass shares one plane, in the order it is written.
+   */
+  --slice: max(1.7px, 2 * var(--u));
+  width: calc(var(--screen-w) + 2 * var(--bezel));
+  transform-style: preserve-3d;
+}
+
+.device-body {
+  --lift: 0;
+  position: relative;
+  aspect-ratio: 454 / 982;
+  transform-style: preserve-3d;
+}
+
+.device-face,
+.device-back,
+.device-slice {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(56 * var(--u));
+}
+
+.device-face {
+  background: #050505;
+  transform-style: preserve-3d;
+}
+
+/* On a dark page a black phone would be lost, so its rim catches more light. */
+html[data-appearance='dark'] .device-face {
+  box-shadow: inset 0 0 0 max(1px, calc(2.5 * var(--u))) #5d5d5a;
+}
+
+/* Black metal: the edges of the band catch the light, its middle does not. */
+.device-slice {
+  background: #1c1c1b;
+}
+
+.device-slice:nth-of-type(1),
+.device-slice:nth-of-type(8) {
+  background: #4b4b49;
+}
+
+.device-slice:nth-of-type(2),
+.device-slice:nth-of-type(7) {
+  background: #323231;
+}
+
+.device-back {
+  display: grid;
+  place-items: center;
+  /* The studio's light, sweeping across as the phone turns. */
+  background:
+    linear-gradient(102deg, transparent 32%, rgb(255 255 255 / 0.17) 50%, transparent 66%) calc(50% + var(--sheen, 0) * 90%) 0 / 260% 100%,
+    #161615;
+  transform: translateZ(calc(-9 * var(--slice))) rotateY(180deg);
+  backface-visibility: hidden;
+}
+
+.device-back::before {
+  content: '';
+  position: absolute;
+  top: calc(64 * var(--u));
+  left: calc(30 * var(--u));
+  right: calc(30 * var(--u));
+  height: calc(98 * var(--u));
+  border-radius: calc(49 * var(--u));
+  --lens: radial-gradient(circle at 42% 38%, #6f7f86 0 5%, #0c1012 7% 34%, #1d2326 35% 52%, #050505 53% 60%, #4a4a47 61% 66%, transparent 67%);
+  background:
+    var(--lens) calc(16 * var(--u)) 50% / calc(74 * var(--u)) calc(74 * var(--u)) no-repeat,
+    var(--lens) calc(106 * var(--u)) 50% / calc(74 * var(--u)) calc(74 * var(--u)) no-repeat,
+    radial-gradient(circle, #f6efe0 0 30%, #a59d8c 34% 42%, transparent 46%) calc(322 * var(--u)) 50% / calc(34 * var(--u)) calc(34 * var(--u)) no-repeat,
+    linear-gradient(#2c2c2a, #1c1c1b);
+  box-shadow: inset 0 calc(1.5 * var(--u)) 0 rgb(255 255 255 / 0.16), 0 calc(3 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+.device-back > span {
+  margin-top: calc(60 * var(--u));
+  color: var(--accent);
+  font: 800 calc(190 * var(--u)) / 1 var(--font-body);
+  letter-spacing: -0.04em;
+}
+
+.device-screen {
+  position: absolute;
+  inset: var(--bezel);
+  transform-style: preserve-3d;
+}
+
+.device-camera {
+  position: absolute;
+  top: calc(var(--bezel) + 17 * var(--u));
+  left: 50%;
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+  margin-left: calc(-9.5 * var(--u));
+  border-radius: 50%;
+  background: #050505;
+}
+
+/* ─── The app replica, able to come apart ─── */
+
+.device .mock-app {
+  border-radius: calc(45 * var(--u));
+}
+
+.device--deep .mock-app,
+.device--deep .replica-canvas {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+.device--deep .replica-canvas {
+  border-radius: 45px;
+}
+
+.device--deep :where(.replica-home-body, .replica-plan-list, .replica-workout-list, .replica-stats-viewport, .replica-stats-body, .replica-weekly-training, .replica-volume-chart, .replica-volume-bars, .replica-volume-bars > div, .replica-keypad, .replica-key-grid) {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+/* Nothing is clipped any more, so what would run under the keypad has to go. */
+.device--deep .replica-canvas--keypad .replica-exercise:nth-child(3),
+.device--deep .replica-canvas--keypad .replica-block-strip {
+  display: none;
+}
+
+.device--deep :where(.replica-nav, .replica-keypad) {
+  border-bottom-left-radius: 45px;
+  border-bottom-right-radius: 45px;
+}
+
+/*
+ * Each part's height above the glass when the screen is fully apart. The lists
+ * sit in :where() so that each part's own line below outranks them.
+ */
+.device--deep :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-active-workout, .replica-nav, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-workout-totals, .replica-calendar, .replica-volume-bars i, .replica-home-header, .replica-workout-header, .replica-stats-heading) {
+  --z: 24;
+  transform: translateZ(calc(var(--lift) * var(--z) * var(--u)));
+}
+
+.device--deep .replica-next-card { --z: 92; }
+.device--deep .replica-activity { --z: 46; }
+.device--deep .replica-plan-row { --z: 58; }
+.device--deep .replica-plan-row:nth-child(2) { --z: 78; }
+.device--deep .replica-plan-row:nth-child(3) { --z: 98; }
+.device--deep .replica-active-workout { --z: 14; }
+.device--deep .replica-nav { --z: 14; }
+.device--deep .replica-exercise:first-child { --z: 96; }
+.device--deep .replica-keypad { --z: 54; }
+.device--deep .replica-key--accent { --z: 16; }
+.device--deep .replica-weekly-training { --z: 76; }
+.device--deep .replica-workout-totals { --z: 40; }
+.device--deep .replica-calendar { --z: 62; }
+
+/* A part that rises turns into a card of its own, and casts a shadow. */
+.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity) {
+  position: relative;
+}
+
+.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 16px;
+  background: var(--replica-surface);
+  box-shadow: 0 26px 44px -10px rgb(0 0 0 / 0.26), 0 2px 6px rgb(0 0 0 / 0.08);
+  opacity: var(--lift);
+}
+
+.device--deep .replica-activity::before { inset: -14px -10px -16px; }
+.device--deep .replica-exercise:first-child::before { inset: 0 -8px -2px; }
+.device--deep .replica-weekly-training::before { inset: -12px -12px -14px; }
+.device--deep .replica-calendar::before { inset: -10px -12px; }
+.device--deep .replica-next-card { position: relative; }
+.device--deep .replica-keypad::before { border-radius: 24px 24px 45px 45px; background: inherit; }
+.device--deep .replica-plan-row { border-bottom-color: color-mix(in srgb, var(--replica-hairline) calc((1 - var(--lift)) * 100%), transparent); }

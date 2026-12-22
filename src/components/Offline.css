@@ -1,0 +1,219 @@
+.offline {
+  position: relative;
+  /* Laps the chart above, so the ground runs on without a seam. */
+  margin-top: -1px;
+  overflow: clip;
+}
+
+/* The waves thin out where they pass behind the text. */
+.offline .signal {
+  mask-image: linear-gradient(transparent 14%, rgb(0 0 0 / 0.28) 32%, #000 44%, #000 60%, rgb(0 0 0 / 0.2) 70%, transparent 88%);
+}
+
+.offline-layout {
+  position: relative;
+  display: grid;
+  gap: clamp(3rem, 12vw, 5rem);
+  padding-block: clamp(4rem, 9vw, 8rem) clamp(4rem, 8vw, 7rem);
+}
+
+.offline-text .title {
+  --size-title: clamp(2.9rem, 7.2vw, 7.75rem);
+  --fit: 7.6;
+  --leading: 1;
+}
+
+/* The first line is as strong as the signal. The second does not depend on it. */
+.offline-signal {
+  display: flex;
+  gap: 0.24em;
+  transition: font-variation-settings 1100ms var(--settle);
+}
+
+[data-signal='off'] .offline-signal {
+  font-variation-settings: 'wght' 120, 'wdth' 92;
+}
+
+.offline-promise {
+  font-variation-settings: 'wght' 860, 'wdth' 116;
+}
+
+.offline-swap {
+  display: inline-grid;
+  grid-template-columns: 0fr 1fr;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
+  transition: grid-template-columns 620ms var(--shove);
+}
+
+[data-signal='off'] .offline-swap {
+  grid-template-columns: 1fr 0fr;
+}
+
+.offline-swap b {
+  min-width: 0;
+  font-weight: inherit;
+  transition: translate 620ms var(--shove), opacity 240ms;
+}
+
+[data-signal='on'] .offline-swap b:first-child,
+[data-signal='off'] .offline-swap b:last-child {
+  opacity: 0;
+}
+
+[data-signal='on'] .offline-swap b:first-child { translate: 0 -100%; }
+[data-signal='off'] .offline-swap b:last-child { translate: 0 100%; }
+
+.offline-text .lede {
+  max-width: 31em;
+  margin-top: 1.75rem;
+}
+
+.offline-account {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+
+.offline-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-height: 72px;
+  margin-top: 2rem;
+  padding-right: 0.75rem;
+  font: 700 1.125rem/1 var(--font-body);
+  color: var(--text);
+}
+
+.offline-track {
+  position: relative;
+  width: 128px;
+  height: 68px;
+  border-radius: 34px;
+  background: #333331;
+  transition: background-color 260ms;
+}
+
+[aria-checked='true'] > .offline-track {
+  background: var(--paper);
+}
+
+.offline-track i {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  transition: translate 340ms cubic-bezier(0.3, 1.5, 0.5, 1), background-color 260ms, color 260ms, width 160ms;
+}
+
+[aria-checked='true'] > .offline-track i {
+  translate: 60px 0;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.offline-switch:active .offline-track i {
+  width: 62px;
+  border-radius: 28px;
+}
+
+[aria-checked='true']:active > .offline-track i {
+  translate: 54px 0;
+}
+
+.offline-track svg {
+  width: 26px;
+  height: 26px;
+}
+
+.offline-status {
+  margin-top: 0.9rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.offline-status b {
+  color: var(--text);
+}
+
+.offline-status span {
+  display: block;
+  max-width: 30em;
+}
+
+.offline-status span:not(:empty) {
+  margin-top: 0.35rem;
+}
+
+.offline-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.offline-phone {
+  position: relative;
+}
+
+.offline-phone .device {
+  --screen-w: min(64vw, 300px);
+}
+
+/* With the signal gone, the screen is what lights the room. */
+.offline-phone::before {
+  content: '';
+  position: absolute;
+  inset: -38%;
+  background: radial-gradient(closest-side, rgb(242 242 241 / 0.2), rgb(242 242 241 / 0.07) 55%, transparent);
+  opacity: 0.35;
+  transition: opacity 1200ms;
+}
+
+[data-signal='off'] .offline-phone::before {
+  opacity: 1;
+}
+
+.offline-details {
+  position: relative;
+  display: grid;
+  gap: 2rem 3rem;
+  padding-bottom: var(--rhythm);
+}
+
+.offline-details dt {
+  font-size: var(--size-lede);
+  font-weight: 700;
+}
+
+.offline-details dd {
+  max-width: 34em;
+  margin-top: 0.35rem;
+  color: var(--text-2);
+}
+
+@media (min-width: 860px) {
+  .offline .signal {
+    mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.3) 34%, #000 58%), linear-gradient(#000 66%, rgb(0 0 0 / 0.2) 82%, transparent);
+    mask-composite: intersect;
+  }
+
+  .offline-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    min-height: 100svh;
+  }
+
+  .offline-phone .device {
+    --screen-w: min(24vw, 37svh, 380px);
+  }
+
+  .offline-details {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

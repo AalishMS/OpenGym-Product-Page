@@ -3,16 +3,44 @@ import { MotionConfig } from 'framer-motion';
 import { Releases } from './components/Releases';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import ProductStory from './components/ProductStory';
-import LoggingDemo from './components/LoggingDemo';
-import { ProgressShowcase } from './components/ProgressShowcase';
-import { OfflineSection } from './components/OfflineSection';
+import { Story } from './components/Story';
+import { Demo } from './components/Demo';
+import { Progress } from './components/Progress';
+import { Offline } from './components/Offline';
 import { Personalization } from './components/Personalization';
 import { History } from './components/History';
+import { Changelog } from './components/Changelog';
 import { FAQ } from './components/FAQ';
 import { Installation } from './components/Installation';
+import { Finale } from './components/Finale';
 import { Footer } from './components/Footer';
+import { flood } from './flood';
 import { isReleasesPath } from './seo';
+
+/**
+ * Links within the page. A place nearby is scrolled to. One further off spreads
+ * out from the link instead, so that the scenes in between do not race past.
+ * Back and forward stay the browser's own, and immediate.
+ */
+function jump(event: MouseEvent) {
+  if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = (event.target as Element).closest('a');
+  if (!link?.hash || link.pathname !== window.location.pathname || link.origin !== window.location.origin) return;
+  const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  if (!target) return;
+  if (Math.abs(target.getBoundingClientRect().top) < window.innerHeight * 2.5) {
+    const root = document.documentElement;
+    root.style.scrollBehavior = 'smooth';
+    window.setTimeout(() => (root.style.scrollBehavior = ''), 100);
+    return;
+  }
+  event.preventDefault();
+  flood(link, () => {
+    // Setting the hash keeps history and the starting point for the Tab key right.
+    window.location.hash = link.hash;
+    target.scrollIntoView();
+  });
+}
 
 function App({ path }: { path: string }) {
   const isReleases = isReleasesPath(path);
@@ -28,11 +56,19 @@ function App({ path }: { path: string }) {
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
   useEffect(() => {
-    if (!isReleases && window.location.hash) {
-      const id = window.location.hash.slice(1);
-      document.getElementById(id)?.scrollIntoView();
-    }
-  }, [isReleases]);
+    if (!window.location.hash) return;
+    // The browser went there before the page knew how tall it is; go again once it does.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    document.addEventListener('click', jump);
+    return () => document.removeEventListener('click', jump);
+  }, []);
   return (
     <MotionConfig reducedMotion="user">
       <a className="skip-link" href="#main">
@@ -45,14 +81,16 @@ function App({ path }: { path: string }) {
         ) : (
           <>
             <Hero />
-            <ProductStory />
+            <Story />
+            <Demo />
+            <Progress />
+            <Offline />
             <History />
-            <LoggingDemo />
-            <ProgressShowcase />
-            <OfflineSection />
+            <Changelog />
             <Personalization />
             <Installation />
             <FAQ />
+            <Finale />
           </>
         )}
       </main>

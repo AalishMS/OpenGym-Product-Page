@@ -1,0 +1,150 @@
+.story {
+  position: relative;
+  overflow: clip;
+}
+
+/* The live hero ends on this section's paper, so the title comes up while the cap still fills the screen. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .hero:not([data-still]) + .story {
+    --overlap: 22svh;
+    z-index: 2;
+    margin-top: calc(-1 * var(--overlap));
+    /* Two pixels early, so rounding never leaves a gap between the two. */
+    background: linear-gradient(transparent calc(var(--overlap) - 2px), var(--ground) 0);
+  }
+}
+
+.story-intro {
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 3rem);
+  padding-block: clamp(3rem, 12svh, 9rem) var(--rhythm);
+}
+
+.story-intro .title {
+  --fit: 10.5;
+}
+
+.story-intro .lede {
+  justify-self: end;
+}
+
+.story-chapter {
+  display: grid;
+  gap: clamp(2rem, 7vw, 3.5rem);
+  padding-bottom: var(--rhythm);
+}
+
+.story-chapter .title {
+  --size-title: clamp(2.65rem, 5.3vw, 5.75rem);
+}
+
+.story-chapter .lede {
+  max-width: 30em;
+  margin-top: 1.25rem;
+}
+
+.story-stage {
+  display: none;
+}
+
+.story-inline {
+  display: grid;
+  justify-items: center;
+  perspective: 1300px;
+}
+
+.story-inline .device {
+  --screen-w: min(72vw, 330px);
+}
+
+/* ─── One phone, pinned, for all three chapters ─── */
+
+@media (min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .story-intro {
+    padding-bottom: 0;
+  }
+
+  .story-track {
+    position: relative;
+  }
+
+  .story-stage {
+    position: sticky;
+    top: 0;
+    display: grid;
+    place-items: center;
+    height: 100svh;
+    margin-bottom: -100svh;
+    padding-top: var(--header);
+    perspective: 1700px;
+    perspective-origin: 50% 52%;
+    pointer-events: none;
+  }
+
+  .story-phone {
+    grid-area: 1 / 1;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .story-phone .device {
+    --screen-w: min(23.5vw, 35.5svh);
+  }
+
+  .story-shadow {
+    grid-area: 1 / 1;
+    align-self: end;
+    width: min(30vw, 46svh);
+    height: 5svh;
+    margin-bottom: 2.2svh;
+    background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.12) 55%, transparent);
+  }
+
+  /* And a glow behind it, on the shadow because that stays out of the phone's 3D space. */
+  html[data-appearance='dark'] .story-shadow::before {
+    content: '';
+    position: absolute;
+    bottom: -8svh;
+    left: 50%;
+    width: 56vw;
+    height: 108svh;
+    margin-left: -28vw;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.1), transparent);
+  }
+
+  html[data-appearance='dark'] .story-shadow {
+    background: radial-gradient(50% 50% at 50% 50%, #000, rgb(0 0 0 / 0.5) 55%, transparent);
+  }
+
+  .story-chapter {
+    align-items: center;
+    height: 140svh;
+    padding-bottom: 0;
+  }
+
+  .story-text {
+    width: 46%;
+  }
+
+  .story-chapter:nth-of-type(even) .story-text {
+    margin-left: auto;
+  }
+
+  .story-inline {
+    display: none;
+  }
+}
+
+/* Wide, but standing still: text and phone side by side. */
+@media (min-width: 1000px) {
+  @media (max-height: 599px), (prefers-reduced-motion: reduce), (scripting: none) {
+    .story-chapter {
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
+
+    .story-chapter:nth-of-type(even) .story-inline {
+      order: -1;
+    }
+  }
+}

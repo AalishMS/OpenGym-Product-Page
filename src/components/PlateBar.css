@@ -1,0 +1,53 @@
+.plate-bar {
+  width: 100%;
+  overflow: visible;
+}
+
+.plate-bar-shaft,
+.plate-bar-spent {
+  fill: none;
+  stroke: var(--steel, var(--text));
+  stroke-width: 26;
+}
+
+.plate-bar-spent {
+  stroke: var(--mark);
+  opacity: 0;
+  transition: stroke-dashoffset 1s linear, opacity 200ms;
+}
+
+.plate-bar-spent[data-on] {
+  opacity: 1;
+}
+
+.plate-bar-steel {
+  fill: var(--steel, var(--text));
+  stroke: var(--ground);
+  stroke-width: 3;
+}
+
+.plate {
+  stroke: var(--ground);
+  stroke-width: 4;
+}
+
+.plate--ink { fill: var(--text); }
+.plate--accent { fill: var(--accent); }
+
+/* White plates need an edge on a light page. */
+.plate--paper {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 4;
+}
+
+.plate-mark {
+  font-family: var(--font-figure);
+  font-variation-settings: 'wght' 800, 'wdth' 100;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.plate-mark--paper { fill: var(--ground); }
+.plate-mark--ink { fill: var(--ink); }
+.plate--paper + .plate-mark--ink { fill: var(--text); }

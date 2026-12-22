@@ -1,0 +1,294 @@
+.demo {
+  position: relative;
+  /* A metre of bar. The bar is 2.3 of them, and runs the width of the screen. */
+  --metre: calc(min(100vw, 1760px) / 2.3);
+  padding-block: calc(var(--rhythm) * 0.7) var(--rhythm);
+  overflow: clip;
+}
+
+.demo-head {
+  display: grid;
+  gap: 1.25rem 3rem;
+}
+
+.demo-head .title {
+  --fit: 5.2;
+}
+
+/* ─── The bar, and the set that stands on it ─── */
+
+.demo-bar {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  margin-top: clamp(1rem, 3vw, 2.5rem);
+}
+
+.demo-bar > * {
+  grid-area: 1 / 1;
+}
+
+.demo-bar .plate-bar {
+  width: calc(var(--metre) * 2.3);
+}
+
+.demo-set {
+  position: relative;
+  display: grid;
+  /* Rides the bar through a rep. */
+  translate: 0 calc(var(--dip, 0) * var(--metre) / 1000);
+  /* The shaft passes between the two rows. */
+  grid-template-rows: 1fr 1fr;
+  gap: calc(var(--metre) * 0.05);
+  justify-items: center;
+}
+
+.demo-weight,
+.demo-reps {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 2rem);
+}
+
+.demo-weight { align-self: end; }
+.demo-reps { align-self: start; }
+
+.demo-set p {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.12em;
+  line-height: 1;
+}
+
+.demo-weight p {
+  min-width: 3.4em;
+  font-size: clamp(5rem, 9.6vw, 10.5rem);
+}
+
+.demo-reps p {
+  min-width: 3.4em;
+  font-size: clamp(3.25rem, 5vw, 5.5rem);
+}
+
+.demo-reps .rolling {
+  font-variation-settings: 'wght' 560, 'wdth' 104;
+}
+
+.demo-set p > span:last-child {
+  font: 700 clamp(1.125rem, 1.6vw, 1.75rem) / 1 var(--font-body);
+}
+
+.demo-set .demo-finished {
+  align-self: end;
+  /* Stands between the plates; on a phone, above them. */
+  font-size: min(calc(var(--metre) * 0.122), calc((100vw - 2 * var(--gutter)) / 9.4));
+  font-variation-settings: 'wght' 820, 'wdth' 112;
+  letter-spacing: -0.03em;
+}
+
+.demo-set .demo-sum {
+  align-self: start;
+  gap: 0.35em;
+  margin-top: 0.15em;
+  font-size: clamp(1.5rem, 2.6vw, 2.75rem);
+  font-variation-settings: 'wght' 560, 'wdth' 104;
+}
+
+.demo-actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: clamp(1rem, 2.5vw, 2rem);
+}
+
+.demo-actions .btn {
+  min-width: 15rem;
+}
+
+.demo-rest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.demo-rest b {
+  font-size: 1.125em;
+  font-variation-settings: 'wght' 700, 'wdth' 104;
+}
+
+/* ─── The log ─── */
+
+.demo-log {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: clamp(1.5rem, 3vw, 3rem);
+}
+
+.demo-sets {
+  display: grid;
+  gap: 0 1.5rem;
+}
+
+.demo-slot {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 1rem;
+  padding-block: 0.7rem 0.8rem;
+  border-top: 2px solid var(--line);
+  transition: border-color 300ms;
+}
+
+.demo-slot[aria-current] {
+  border-top-color: var(--text);
+}
+
+.demo-slot-name {
+  font-weight: 700;
+}
+
+.demo-slot-previous {
+  font-size: var(--size-small);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-slot-value {
+  position: relative;
+  grid-area: 1 / 2 / 3;
+  justify-self: end;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.demo-slot-value i {
+  font-style: normal;
+  color: var(--line);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The figure arrives by air; this one shows as it lands. */
+  .demo-slot-value b {
+    animation: demo-land 1ms 560ms backwards;
+  }
+}
+
+@keyframes demo-land {
+  from { opacity: 0; }
+}
+
+.demo-slot-value .stamp {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.75rem);
+  font-size: 1.0625rem;
+  translate: 0 -50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-slot-value .stamp {
+    animation-delay: 700ms;
+  }
+
+  /* It lands hard enough to move the row. */
+  .demo-slot:has(.stamp) {
+    animation: demo-knock 380ms 1000ms;
+  }
+}
+
+@keyframes demo-knock {
+  0% { translate: 0 0; }
+  22% { translate: 0 5px; }
+  50% { translate: 0 -2px; }
+  78% { translate: 0 1px; }
+  100% { translate: 0 0; }
+}
+
+.demo-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+}
+
+.demo-totals dt {
+  font-size: var(--size-small);
+  color: var(--text-2);
+}
+
+.demo-totals dd {
+  font-size: clamp(1.75rem, 2.6vw, 2.75rem);
+  font-variation-settings: 'wght' 640, 'wdth' 106;
+  line-height: 1.15;
+}
+
+.demo-note {
+  font-size: var(--size-small);
+  color: var(--text-2);
+}
+
+.demo-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  transform-origin: 0 0;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 860px) {
+  .demo-head {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
+  .demo-sets {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .demo-slot-value {
+    grid-area: 2 / 1;
+    justify-self: start;
+    font-size: clamp(1.75rem, 2.9vw, 3rem);
+  }
+
+  .demo-slot-value .stamp {
+    right: auto;
+    left: calc(100% + 0.9rem);
+    font-size: clamp(1.0625rem, 1.7vw, 1.75rem);
+  }
+
+  .demo-ghost {
+    font-size: clamp(1.75rem, 2.9vw, 3rem);
+  }
+}
+
+/* On a phone the plates are small, so the set stands clear above and below them. */
+@media (max-width: 859px) {
+  .demo {
+    --metre: calc(100vw / 1.9);
+  }
+
+  .demo-set {
+    grid-template-rows: repeat(2, 5rem);
+    gap: calc(var(--metre) * 0.52);
+  }
+
+  .demo-weight p {
+    min-width: 2.5em;
+  }
+
+  .demo-reps p {
+    min-width: 4em;
+  }
+}
