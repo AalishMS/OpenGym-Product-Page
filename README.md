@@ -30,12 +30,36 @@ stretching; long web captures trim empty space below the journal.
 
 ## Features
 
-- **Interactive 3D Phone Mockup:** Responsive phone mockup with pointer tilt effect on desktop and reduced-motion fallback.
-- **Walkthrough Story:** Step-by-step presentation of core app flows (planning, logging, tracking progress) synced to scroll position.
-- **Set Logging Demo:** Live interactive component demonstrating the in-app set logging interface (weight, reps, RPE).
-- **Theme Switcher:** Live preview showing the 8 accent color themes available in OpenGym. Picking an accent re-themes the whole page, using the same tone solver as the app.
-- **Offline Architecture:** Explains local storage, the optional account and sync, and verified in-app updates.
-- **FAQ Section:** Answers common questions about accounts, data export, APK installation, sync, and the AI Coach.
+- **A bar you can load:** the hero holds a live 3D barbell. Add or take off plates and they drop into place, the bar bends, and the headline gets heavier with the load. Scrolling walks round the bar and into its end cap; at the bottom of the page the same bar is lifted, with a summary of the visit hanging from it.
+- **One phone, three screens:** a phone built in depth turns from planning to logging to progress, and comes apart in layers while each chapter is read.
+- **Set logging demo:** log three sets the way the app does, plate by plate, with last time's numbers, live volume and estimated 1RM, and a stamp for a new record, judged by the app's own rules (`src/records.ts`).
+- **Progress chart:** twelve weeks of a lift, drawn as you scroll, readable by pointer, touch and keyboard.
+- **Offline switch:** cut the signal and the sets keep saving. It also reacts when the visitor really goes offline.
+- **History timeline:** eight months of the app's own screens, as a stack to play, drag, swipe or step through.
+- **Theme switcher:** the app's 8 accents as plates, plus light and dark. A choice floods the whole page, using the same tone solver as the app, and is remembered.
+- **Release history:** every version with search, each number as heavy as the release changed.
+- **FAQ:** accounts, data export, APK installation, sync, and the AI Coach.
+
+## How the page works
+
+The design has one rule: **type weighs what it carries.** `src/stage/plates.ts`
+turns kilograms into plates and into the weight and width axes of the display
+face, and the figures and headlines that name a load are set from it. Two
+sections have scales of their own: the progress chart, whose weeks lie only a
+few plates apart, and the timeline, whose day count is as heavy as the code
+behind it.
+
+- **The bar** (`src/stage/`) is a small WebGL 2 renderer written for this page, with no 3D library: `barbell.ts` holds the scene and its physics, `mesh.ts` the geometry, `shaders.ts` the materials, and `shots.ts` every camera position. `BarStage.tsx` puts it on the page, lowers its resolution on slow machines and stops it off screen.
+- **The colors** are three grounds: `data-ground="accent"`, `"paper"` or `"night"` on a section sets its background, text and controls. The tokens are in `src/site.css`. `src/index.css` is only the base it shares with the web app.
+- **The phone screens** are HTML (`AppMockup.tsx`), so they stay sharp in 3D, follow the chosen accent, and scale with their phone in CSS alone.
+- **Without motion, scripts or WebGL** the page is complete. The server renders every section in its finished state, and a section only winds itself back to animate after hydration, and only if the visitor has not asked for reduced motion. Where the bar cannot be drawn, pictures of it from `public/stage/` stand in.
+
+Those pictures and `public/og-image.png` are taken from the renderer itself.
+After changing the bar or its opening and closing shots, take them again:
+
+```bash
+node scripts/render-stills.mjs   # then open the address it prints
+```
 
 ## Web app
 
@@ -81,7 +105,8 @@ tests (`src/app/data/account.test.ts`) are skipped: they create accounts, so
 they only ever run against `127.0.0.1`. The rules the web app shares with the
 phone (IDs, the starting week of a plan, block lengths, records and estimated
 1RM) are ports of the app's Dart code; when one changes in the app, change it
-in `src/app/data/` too.
+in `src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
+product page shows it. A test keeps the page's 1RM estimate equal to the web app's.
 
 ## Tech Stack
 
@@ -91,40 +116,36 @@ in `src/app/data/` too.
 - **Animation:** Framer Motion
 - **Linter:** Oxlint
 - **Styles:** Plain CSS with CSS custom properties
-- **Fonts:** Manrope (the app's typeface, for display and body), JetBrains Mono for data
+- **3D:** WebGL 2, without a library
+- **Fonts:** Manrope (the app's typeface) for text, and Archivo's weight and width axes for headlines and figures
 
 ## Project Structure
 
 ```
 OpenGym_Product_Page/
+├── app/                  # entry of the web app
 ├── public/
-│   ├── applogo.png
-│   ├── icons.svg
-│   ├── og-image.png
-│   └── screenshots/
-│       ├── home.png
-│       ├── home_dark.png
-│       ├── statistics.png
-│       ├── workout.png
-│       └── workout_keypad.png
+│   ├── fonts/
+│   ├── history/          # captures for the History timeline
+│   ├── screenshots/
+│   ├── stage/            # pictures of the bar, for browsers without WebGL
+│   └── og-image.png
+├── scripts/              # prerendering, SEO check, stills, local Supabase
 ├── src/
-│   ├── components/
-│   │   ├── FAQ.tsx
-│   │   ├── Footer.tsx
-│   │   ├── Header.tsx
-│   │   ├── Hero.tsx
-│   │   ├── LoggingDemo.tsx
-│   │   ├── OfflineSection.tsx
-│   │   ├── Personalization.tsx
-│   │   ├── PhoneFrame.tsx
-│   │   └── ProductStory.tsx
-│   ├── App.tsx
-│   ├── config.ts
-│   ├── index.css
-│   └── main.tsx
+│   ├── app/              # the web app
+│   ├── components/       # one file per section, with its CSS beside it
+│   ├── stage/            # the barbell: plates, geometry, shaders, camera
+│   ├── App.tsx           # the order of the sections, and in-page links
+│   ├── config.ts         # copy, links, FAQ, sample data, accents
+│   ├── flood.ts          # the transition that spreads a new look
+│   ├── history.ts
+│   ├── index.css         # base shared with the web app
+│   ├── records.ts        # the app's 1RM and record rules, for the demo
+│   ├── releases.ts
+│   ├── site.css          # design tokens and shared styles of the page
+│   └── visit.ts          # what the visitor did on the page, in memory only
 ├── index.html
 ├── package.json
-├── tsconfig.json
 └── vite.config.ts
 ```
 
