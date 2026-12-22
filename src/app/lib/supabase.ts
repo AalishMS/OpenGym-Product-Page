@@ -14,8 +14,15 @@ const key: string = override?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4
 /**
  * The training schema this client reads and writes. The server refuses a
  * client below the account's level (PT426), exactly as it does an old app.
+ * Level 5 means the settings nested inside exercises survive an edit here
+ * (see `ExerciseTemplate`); a server or account below it accepts it too.
  */
-export const TRAINING_SCHEMA = 4;
+export const TRAINING_SCHEMA = 5;
+/**
+ * The level an account needs before it opens here, and the one a new account
+ * starts at. The phone app raises it to 5 when it first syncs those settings.
+ */
+export const ACCOUNT_SCHEMA = 4;
 export const SCHEMA_HEADER = 'x-opengym-training-schema';
 
 export const supabase = createClient(url, key, {

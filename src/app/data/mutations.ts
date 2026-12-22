@@ -506,14 +506,17 @@ export interface PlanDraft {
   exercises: ExerciseTemplate[];
 }
 
+/** Exercises ready to store: the figures cleaned, everything else in them kept (see `ExerciseTemplate`). */
 function templatesOf(exercises: readonly ExerciseTemplate[]): ExerciseTemplate[] {
   return exercises.map((exercise) => {
     const targets = (exercise.setTargets ?? []).map((target) => ({
+      ...target,
       reps: Math.max(0, integer(target.reps)),
       weight: Number.isFinite(target.weight) ? target.weight : 0,
       rpe: target.rpe == null ? null : integer(target.rpe),
     }));
     return {
+      ...exercise,
       name: exercise.name,
       exerciseId: exercise.exerciseId,
       sets: exercise.setTargets ? targets.length : Math.max(0, integer(exercise.sets)),
@@ -562,6 +565,7 @@ export async function createPlan(
   splitId: string,
   draft: PlanDraft,
   start?: { blockId: string; number: number } | null,
+  blockPrograms: unknown = null,
 ): Promise<string> {
   const { userId, data } = account();
   if (data.splits[splitId]?.deleted_at !== null) throw new UserError('That split is no longer available.');
@@ -610,6 +614,7 @@ export async function createPlan(
       deletedAt: null,
       splitId,
       position,
+      blockPrograms,
     },
     updated_at: now,
     deleted_at: null,
@@ -667,7 +672,7 @@ export async function reorderPlans(splitId: string, orderedIds: readonly string[
   }
 }
 
-/** A copy of a plan in the same split, starting where a new plan would. */
+/** A copy of a plan in the same split, starting where a new plan would, with its own copy of each block's program. */
 export async function duplicatePlan(planId: string): Promise<string> {
   const { data } = account();
   const plan = data.plans[planId];
@@ -675,7 +680,12 @@ export async function duplicatePlan(planId: string): Promise<string> {
   const taken = new Set(plansOf(data, plan.split_id).map((other) => other.name.trim().toLowerCase()));
   let name = `${plan.name} copy`;
   for (let index = 2; taken.has(name.toLowerCase()); index++) name = `${plan.name} copy ${index}`;
-  return createPlan(plan.split_id, { name, color: plan.plan_color, exercises: plan.data.exercises ?? [] });
+  return createPlan(
+    plan.split_id,
+    { name, color: plan.plan_color, exercises: plan.data.exercises ?? [] },
+    null,
+    plan.data.blockPrograms ?? null,
+  );
 }
 
 /** Deletes a plan. Its logged workouts stay in History. */

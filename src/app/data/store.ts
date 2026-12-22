@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { defaultSplitId, legacyBlockId, legacyWeekId } from '../lib/ids';
-import { isUpgradeRequired, supabase, TRAINING_SCHEMA, type ApiError } from '../lib/supabase';
+import { ACCOUNT_SCHEMA, isUpgradeRequired, SCHEMA_HEADER, supabase, type ApiError } from '../lib/supabase';
 import { EPOCH, measureServerClock, parseAppDate, serverNow, stamp } from '../lib/time';
 import type {
   BlockRow,
@@ -272,7 +272,7 @@ export async function openAccount(userId: string, email: string | null) {
         .maybeSingle(),
     );
     if (run !== generation) return;
-    if ((capability?.minimum_training_schema ?? 0) < TRAINING_SCHEMA) {
+    if ((capability?.minimum_training_schema ?? 0) < ACCOUNT_SCHEMA) {
       // Older data is upgraded on the device that holds it. Only an account
       // with nothing in it yet is safe to start at the current level here.
       const counts = await Promise.all(
@@ -283,8 +283,10 @@ export async function openAccount(userId: string, email: string | null) {
         setState({ phase: 'needs-app' });
         return;
       }
-      const level = unwrap<number>(await supabase.rpc('activate_training_schema'));
-      if (level !== TRAINING_SCHEMA) throw new Error('The account could not be prepared.');
+      const level = unwrap<number>(
+        await supabase.rpc('activate_training_schema').setHeader(SCHEMA_HEADER, String(ACCOUNT_SCHEMA)),
+      );
+      if (level !== ACCOUNT_SCHEMA) throw new Error('The account could not be prepared.');
     }
     if (!(await loadAll(userId, run))) return;
     if (!Object.values(state.data.splits).some((split) => split.deleted_at === null)) {
