@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { animate } from 'framer-motion';
 import { config, mockupData } from '../config';
-import { previewPalette, rpeVar } from './previewTone';
+import { planSeedHex, planTone, previewPalette, rpeVar } from './previewTone';
 import { MockIcon } from './MockIcon';
 import { useAccent } from '../accentContext';
 import './AppMockup.css';
@@ -15,6 +15,8 @@ const copy = mockupData.labels;
  */
 type Play = boolean | undefined;
 const order = (i: number) => ({ '--i': i }) as CSSProperties;
+
+const activePlan = mockupData.plans.find((plan) => plan.name === mockupData.workout.planName)!;
 
 function StatusBar({ signal }: { signal?: boolean }) {
   return (
@@ -39,11 +41,10 @@ function BottomNav({ stats = false }: { stats?: boolean }) {
   );
 }
 
-function ActiveWorkout() {
+function ActiveWorkout({ dark }: { dark: boolean }) {
   const workout = mockupData.activeWorkout;
-  const plan = mockupData.plans.find(plan => plan.name === workout.name)!;
   return (
-    <div className="replica-active-workout" style={{ '--plan-light': plan.color[0], '--plan-dark': plan.color[1] } as CSSProperties}>
+    <div className="replica-active-workout" style={{ '--active-marker': planTone(activePlan.slot, dark) } as CSSProperties}>
       <i />
       <MockIcon name="timer" />
       <div><small>{workout.status}</small><b>{workout.name}</b></div>
@@ -53,15 +54,9 @@ function ActiveWorkout() {
   );
 }
 
-/** A plan's place in the rotation: its number, in its colour, on the control fill. */
-function PlanMarker({ color, number }: { color: string; number: number }) {
-  return <span className="replica-plan-marker" style={{ color }}>{number}</span>;
-}
-
-function Home({ theme }: { theme: 'light' | 'dark' }) {
+function Home({ dark }: { dark: boolean }) {
   const next = mockupData.nextWorkout;
   const trained: readonly number[] = next.trained;
-  const planColor = (index: number) => mockupData.plans[index].color[theme === 'dark' ? 1 : 0];
   return (
     <>
       <header className="replica-home-header">
@@ -70,18 +65,10 @@ function Home({ theme }: { theme: 'light' | 'dark' }) {
       </header>
       <div className="replica-home-body">
         <div className="replica-next-card">
-          <div className="replica-next-heading">
-            <PlanMarker color={planColor(next.planIndex)} number={next.planIndex + 1} />
-            <div>
-              <b>{copy.next}</b>
-              {/* One segment per plan in its own colour; the plan on offer stands taller. */}
-              <div className="replica-split-rail">
-                {mockupData.plans.map((plan, i) => (
-                  <i key={plan.name} className={i === next.planIndex ? 'current' : ''} style={{ background: planColor(i) }} />
-                ))}
-              </div>
-            </div>
-          </div>
+          <p className="replica-next-heading">
+            <span>{copy.next}</span>
+            <span>{copy.workout} {next.planIndex + 1} {copy.of} {mockupData.plans.length}</span>
+          </p>
           <h2>{next.name}</h2>
           <p className="replica-next-groups">{next.groups}</p>
           <div className="replica-start-workout"><MockIcon name="play" />{copy.startWorkout}</div>
@@ -93,36 +80,30 @@ function Home({ theme }: { theme: 'light' | 'dark' }) {
           </div>
           <div className="replica-activity-days">
             {mockupData.activity.map((day, i) => (
-              <div key={i} className={'today' in day ? 'is-today' : ''} style={order(i)}>
-                <div className="replica-day-track">
-                  <i className={`${'trained' in day ? 'trained' : ''} ${'today' in day ? 'today' : ''}`} />
-                </div>
-                <span>{day.day}</span>
-              </div>
+              <span key={i} className={`${'trained' in day ? 'trained' : ''} ${'today' in day ? 'today' : ''}`} style={order(i)}>{day.day}</span>
             ))}
           </div>
         </div>
         <div className="replica-plans-heading"><b>{copy.yourPlans}<small>{mockupData.plans.length}</small></b><span>{copy.manage}</span></div>
         <div className="replica-plan-list">
           {mockupData.plans.map((plan, i) => (
-            <div className="replica-plan-row" key={plan.name}>
-              <PlanMarker color={planColor(i)} number={i + 1} />
+            <div className="replica-plan-row" key={plan.name} style={order(i)}>
+              {/* A plan's place in the rotation, in its own colour. */}
+              <span className="replica-plan-marker" style={{ color: planTone(plan.slot, dark) }}>{i + 1}</span>
               <div>
                 <b>{plan.name}</b>
-                <p>
-                  {i === next.planIndex
-                    ? <><em className="replica-plan-status">{copy.next}</em> · </>
-                    : trained.includes(i) && <><em className="replica-plan-status replica-plan-status--done"><MockIcon name="check" />{copy.done}</em> · </>}
-                  {plan.summary}
-                </p>
+                <p>{plan.summary}</p>
               </div>
-              <MockIcon name="play" />
+              {i === next.planIndex
+                ? <em className="replica-plan-status">{copy.next}</em>
+                : trained.includes(i) && <MockIcon name="check" />}
               <MockIcon name="more" />
             </div>
           ))}
         </div>
+        <div className="replica-new-plan"><MockIcon name="plus" />{copy.newPlan}</div>
       </div>
-      <ActiveWorkout />
+      <ActiveWorkout dark={dark} />
       <BottomNav />
     </>
   );
@@ -131,37 +112,47 @@ function Home({ theme }: { theme: 'light' | 'dark' }) {
 interface SetEntry { set: number; weight: number; reps: number; previous: string; rpe: number }
 /** The set being typed on the keypad, when a table has one. */
 interface Editing { index: number; value: string; record: boolean }
-function SetTable({ sets, editing, logged }: { sets: readonly SetEntry[]; editing?: Editing; logged?: number }) {
-  const isIn = (i: number) => logged === undefined || i < logged;
+
+/**
+ * An exercise's sets. Every row stands filled in from last time; a set that is
+ * done trades its number for a check, and the workout's next one is in accent ink.
+ */
+function SetTable({ sets, done, current, editing }: { sets: readonly SetEntry[]; done: number; current: boolean; editing?: Editing }) {
   return (
     <div className="replica-set-table">
       <div className="replica-set-head">
         {[copy.set, copy.previous, copy.kg, copy.reps, copy.rpe].map(label => <span key={label}>{label}</span>)}
       </div>
       {sets.map((set, i) => (
-        <div className={`replica-set-line ${logged === undefined ? '' : i < logged ? 'is-logged' : 'is-open'}`} key={set.set}>
-          <span className="replica-set-number">{set.set}{i === editing?.index && editing.record && <em>{copy.record}</em>}</span>
+        <div className="replica-set-line" key={set.set}>
+          <span className={`replica-set-number ${i < done ? 'is-done' : current && i === done ? 'is-next' : ''}`}>
+            <span><i>{set.set}</i><MockIcon name="check" /></span>
+            {i === editing?.index && editing.record && <em>{copy.record}</em>}
+          </span>
           <span className="replica-prev">{set.previous}</span>
-          {isIn(i) ? (
-            <>
-              <b className={i === editing?.index ? 'editing' : ''}>{i === editing?.index ? editing.value : set.weight}</b><b>{set.reps}</b>
-              <span className="replica-rpe" style={{ color: rpeVar(set.rpe) }}>@{set.rpe}</span>
-            </>
-          ) : <><b>{copy.empty}</b><b>{copy.empty}</b><span className="replica-rpe">{copy.empty}</span></>}
+          <b className={i === editing?.index ? 'editing' : ''}>{i === editing?.index ? editing.value : set.weight}</b><b>{set.reps}</b>
+          <span className="replica-rpe" style={{ color: rpeVar(set.rpe) }}>@{set.rpe}</span>
         </div>
       ))}
+      <div className="replica-set-actions">
+        <span className="replica-add-set"><MockIcon name="plus" />{copy.addSet}</span>
+        {/* Filled only where the workout is up to. */}
+        {done < sets.length && (
+          <span className={`replica-set-done ${current ? 'is-current' : ''}`}><MockIcon name="check" />{copy.set} {done + 1} {copy.done}</span>
+        )}
+      </div>
     </div>
   );
 }
 
-const KEYS = ['+2.5', '1', '2', '3', 'RPE', '−2.5', '4', '5', '6', 'NEXT', '+1', '7', '8', '9', '−1', '.', '0', 'Delete', 'Hide'];
+const KEYS = ['+2.5', '1', '2', '3', 'RPE', '−2.5', '4', '5', '6', 'NEXT', '+1', '7', '8', '9', '−1', '.', '0', 'Delete', 'PLATES'];
 const KEY_KINDS: Partial<Record<string, string>> = {
-  '+2.5': 'accent', '−2.5': 'accent', '+1': 'step', '−1': 'step', RPE: 'label', NEXT: 'next',
+  '+2.5': 'accent', '−2.5': 'accent', '+1': 'step', '−1': 'step', RPE: 'label', PLATES: 'label', NEXT: 'next',
 };
 
 /**
  * What logging feels like in the app: last session's weight is already filled
- * in, one tap adds a plate, and the set is a record before it is saved.
+ * in, one tap adds a plate, and closing the keys ticks the set off as a record.
  */
 const RECORD_SET: readonly [at: number, step: number][] = [[1000, 1], [1170, 2], [1560, 3]];
 function useRecordSet(play: Play) {
@@ -178,7 +169,7 @@ function useRecordSet(play: Play) {
   return { value: step < 2 ? value : heavier, pressed: step === 1 ? key : '', record: step > 2 };
 }
 
-function Keypad({ value, pressed }: { value: string; pressed: string }) {
+function Keypad({ value, pressed, record }: { value: string; pressed: string; record: boolean }) {
   const entry = mockupData.keypad;
   return (
     <div className="replica-keypad">
@@ -186,14 +177,14 @@ function Keypad({ value, pressed }: { value: string; pressed: string }) {
       <div className="replica-keypad-row">
         <p className="replica-keypad-value">{value}</p>
         <span className="replica-keypad-copy"><MockIcon name="copy" />{entry.copyTo}</span>
-        <MockIcon name="check" />
+        <span className={`replica-keypad-close ${record ? 'is-pressed' : ''}`}><MockIcon name="check" /></span>
       </div>
       <div className="replica-key-grid">
         {KEYS.map(key => {
           const kind = KEY_KINDS[key];
           return (
             <span key={key} className={`replica-key ${kind ? `replica-key--${kind}` : ''} ${key === pressed ? 'is-pressed' : ''}`}>
-              {key === 'Delete' ? <MockIcon name="delete" /> : key === 'Hide' ? <MockIcon name="keyboard" /> : key === 'NEXT' ? copy.nextKey : key}
+              {key === 'Delete' ? <MockIcon name="delete" /> : key === 'NEXT' ? copy.nextKey : key === 'PLATES' ? entry.plates : key}
             </span>
           );
         })}
@@ -204,38 +195,42 @@ function Keypad({ value, pressed }: { value: string; pressed: string }) {
 
 function Workout({ keypad, play, logged }: { keypad: boolean; play: Play; logged?: number }) {
   const entry = useRecordSet(keypad ? play : undefined);
-  const planIndex = mockupData.plans.findIndex(plan => plan.name === mockupData.workout.planName);
-  const planColor = mockupData.plans[planIndex].color;
   const editing = mockupData.keypad.set - 1;
+  const { exercises } = mockupData.workout;
+  const done = keypad ? editing + (entry.record ? 1 : 0) : logged ?? mockupData.workout.done;
   return (
     <>
-      <header className="replica-workout-header" style={{ '--plan-light': planColor[0], '--plan-dark': planColor[1] } as CSSProperties}>
+      <header className="replica-workout-header">
         <MockIcon name="back" />
         <div className="replica-workout-title"><b>{mockupData.workout.planName}</b><p>{copy.block} · {copy.week} {mockupData.workoutWeek}<span className="replica-workout-time">{mockupData.workoutTime[keypad ? 'keypad' : 'log']}</span></p></div>
         <span className="replica-workout-pause" aria-label={copy.pause}><MockIcon name="pause" /></span><span className="replica-workout-finish"><MockIcon name="check" />{copy.finish}</span><MockIcon name="menu" />
       </header>
       <div className="replica-plan-tabs">
-        {mockupData.plans.map((plan, i) => <span key={plan.name} className={i === planIndex ? 'selected' : ''}>{plan.name}</span>)}
+        {mockupData.plans.map((plan) => <span key={plan.name} className={plan === activePlan ? 'selected' : ''}>{plan.name}</span>)}
       </div>
       <div className="replica-workout-list">
-        {mockupData.workout.exercises.map((exercise, i, all) => (
-          <div className="replica-exercise" key={exercise.name}>
-            <div className="replica-exercise-heading"><b>{exercise.name}</b><MockIcon name="more" /></div>
-            <SetTable
-              sets={exercise.sets}
-              editing={keypad && i === 0 ? { index: editing, ...entry } : undefined}
-              logged={logged === undefined ? undefined : logged - all.slice(0, i).reduce((sum, { sets }) => sum + sets.length, 0)}
-            />
-            <div className="replica-add-set"><MockIcon name="plus" />{copy.addSet}</div>
-          </div>
-        ))}
+        {exercises.map((exercise, i) => {
+          const before = exercises.slice(0, i).reduce((sum, { sets }) => sum + sets.length, 0);
+          const own = Math.min(exercise.sets.length, Math.max(0, done - before));
+          return (
+            <div className="replica-exercise" key={exercise.name}>
+              <div className="replica-exercise-heading"><b>{exercise.name}</b><MockIcon name="more" /></div>
+              <SetTable
+                sets={exercise.sets}
+                done={own}
+                current={done >= before && own < exercise.sets.length}
+                editing={keypad && i === 0 ? { index: editing, ...entry } : undefined}
+              />
+            </div>
+          );
+        })}
       </div>
       <div className="replica-block-strip">
         <span className="replica-block-chip"><MockIcon name="layers" /><b>{copy.block}</b><MockIcon name="chevronUp" /></span>
         {mockupData.visibleWeeks.map(week => <span key={week} className={`replica-week-tab ${week === mockupData.workoutWeek ? 'selected' : ''}`}>{copy.week} {week}</span>)}
         <MockIcon name="plus" />
       </div>
-      {keypad && <Keypad value={entry.value} pressed={entry.pressed} />}
+      {keypad && <Keypad {...entry} />}
     </>
   );
 }
@@ -263,7 +258,7 @@ function WeekTotal({ play }: { play: Play }) {
   return <strong className="replica-week-value" ref={figure}>{total(selectedVolume)}</strong>;
 }
 
-function Statistics({ play }: { play: Play }) {
+function Statistics({ play, dark }: { play: Play; dark: boolean }) {
   const stats = mockupData.statistics;
   const trainingDays: readonly number[] = stats.trainingDays;
   return (
@@ -289,7 +284,7 @@ function Statistics({ play }: { play: Play }) {
               </div>
               <div className="replica-volume-bars">
                 {stats.weeks.map((week, i) => (
-                  <div key={week.label} className={'selected' in week ? 'selected' : ''} style={order(i)}>
+                  <div key={week.label} className={'selected' in week ? 'selected' : 'current' in week ? 'current' : ''} style={order(i)}>
                     <i style={{ height: `${(week.volume / stats.axisMax) * 100}%` }} />
                     <small>{week.label}</small>
                   </div>
@@ -302,13 +297,13 @@ function Statistics({ play }: { play: Play }) {
           </div>
           <div className="replica-calendar">
             <h3>{stats.calendarTitle}</h3>
-            <div className="replica-calendar-months">{stats.months.map(month => <span key={month}>{month}</span>)}</div>
+            <div className="replica-calendar-months">{stats.months.map(month => <span key={month.label} style={{ gridColumnStart: month.week }}>{month.label}</span>)}</div>
             <div className="replica-calendar-chart">
               <div className="replica-calendar-days">{stats.days.map((day, i) => <span key={i}>{day}</span>)}</div>
               <div className="replica-calendar-cells">
-                {Array.from({ length: 161 }, (_, i) => {
+                {Array.from({ length: stats.today + 1 }, (_, i) => {
                   const nth = trainingDays.indexOf(i);
-                  return <i key={i} className={`${nth >= 0 ? 'trained' : ''} ${i === 157 ? 'today' : ''}`} style={nth >= 0 ? order(nth) : undefined} />;
+                  return <i key={i} className={`${nth >= 0 ? 'trained' : ''} ${i === stats.today ? 'today' : ''}`} style={nth >= 0 ? order(nth) : undefined} />;
                 })}
               </div>
             </div>
@@ -316,7 +311,7 @@ function Statistics({ play }: { play: Play }) {
           </div>
         </div>
       </div>
-      <ActiveWorkout />
+      <ActiveWorkout dark={dark} />
       <BottomNav stats />
     </>
   );
@@ -324,7 +319,8 @@ function Statistics({ play }: { play: Play }) {
 
 /**
  * 432 × 960 logical pixels, matching the 1080 × 2400 app captures, in the
- * accent and appearance picked for the page.
+ * accent and appearance picked for the page. A workout takes its plan's colour
+ * in place of the accent, as it does in the app.
  */
 export function AppMockup({ screen = 'plan', play, logged, signal }: {
   screen?: MockScreen;
@@ -335,13 +331,15 @@ export function AppMockup({ screen = 'plan', play, logged, signal }: {
   signal?: boolean;
 }) {
   const { accent, appearance: theme } = useAccent();
-  const palette = previewPalette(accent.seed, theme === 'dark');
+  const dark = theme === 'dark';
+  const workout = screen === 'log' || screen === 'keypad';
+  const palette = previewPalette(workout ? planSeedHex(activePlan.slot) : accent.seed, dark);
   const style = Object.fromEntries(Object.entries(palette).map(([key, value]) => [`--replica-${key}`, value])) as CSSProperties;
   return (
     <div className={`mock-app mock-app--${theme} ${play === undefined ? '' : play ? 'is-playing' : 'is-waiting'}`} style={style} role="img" aria-label={`${theme} ${mockupData.screenLabels[screen]} OpenGym preview with sample data`}>
       <div className={`replica-canvas replica-canvas--${screen}`}>
         <StatusBar signal={signal} />
-        {screen === 'plan' ? <Home theme={theme} /> : screen === 'progress' ? <Statistics play={play} /> : <Workout keypad={screen === 'keypad'} play={play} logged={logged} />}
+        {screen === 'plan' ? <Home dark={dark} /> : screen === 'progress' ? <Statistics play={play} dark={dark} /> : <Workout keypad={screen === 'keypad'} play={play} logged={logged} />}
         <i className="replica-gesture" />
       </div>
     </div>
