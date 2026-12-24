@@ -115,7 +115,8 @@ export function Finale() {
   /** What hangs from the bar is wherever the bar was drawn, not where scrolling says it should be. */
   const onDraw = (live: Barbell) => {
     const { shaft, lockout } = live.hang();
-    hung.current!.style.translate = `0 ${((shaft - lockout) * 100).toFixed(2)}cqh`;
+    // Seen from above, the plates reach lower on the screen while they are on the floor.
+    hung.current!.style.translate = `0 ${((shaft - lockout) * 112).toFixed(2)}cqh`;
   };
 
   return (

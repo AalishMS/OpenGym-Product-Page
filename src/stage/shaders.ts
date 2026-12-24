@@ -257,8 +257,8 @@ void main() {
         + studio(reflect(-v, normalize(n + two)), 0.3) + studio(reflect(-v, normalize(n - two)), 0.3));
       vec3 side = tall.x < tall.y ? -one * sign(slope.x) : -two * sign(slope.y);
       vec3 near = studio(reflect(-v, normalize(n - side)), 0.22) * mix(0.35, 1.25, min(tall.x, tall.y));
-      // From across the room a knurl is only a duller steel.
-      color = mix(color, mix(all * 0.7, near * 0.9, seen), diamonds * mix(0.55, 1.0, seen));
+      // From across the room a knurl is only slightly duller steel: any more, and the shaft falls into pieces.
+      color = mix(color, mix(all * 0.8, near * 0.9, seen), diamonds * mix(0.26, 1.0, seen));
     }
     color = (color * fresnel + wash(n, 1.0) * 0.05) * shade;
     // Shade gathers at the shoulders, and where the sleeve meets the plates.

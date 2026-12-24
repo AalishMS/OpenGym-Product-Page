@@ -112,13 +112,13 @@ export function cameraAt(shots: readonly Shot[], progress: number, aspect: numbe
   return camera;
 }
 
-const FINALE_WIDE: Camera = { yaw: 15, pitch: 3, distance: 3.7, x: 0, y: 0.41, fov: 26, left: 0, up: 0 };
+const FINALE_WIDE: Camera = { yaw: 32, pitch: 4.5, distance: 3.75, x: 0.04, y: 0.405, fov: 26, left: 0, up: 0 };
 
-/** Face on, with the bar near the bottom of the screen before it is pulled and across the middle after. */
+/** Far enough round to see the faces of the plates, with the bar near the bottom of the screen before it is pulled and across the middle after. */
 export const FINALE: Record<Frame, Camera> = {
   wide: FINALE_WIDE,
   low: FINALE_WIDE,
-  tall: { yaw: 56, pitch: 7, distance: 4.3, x: 0.06, y: 0.27, fov: 34, left: 0, up: 0 },
+  tall: { yaw: 56, pitch: 7, distance: 4.4, x: 0.1, y: 0.22, fov: 34, left: 0, up: 0 },
 };
 
 /** Where the finale's shaft lies before the lift. The floor is put under whatever the plates reach down to. */
