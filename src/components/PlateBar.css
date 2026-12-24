@@ -5,29 +5,42 @@
 
 .plate-bar-shaft {
   fill: none;
-  stroke: var(--steel, var(--text));
-  stroke-width: 26;
 }
 
-.plate-bar-steel {
-  fill: var(--steel, var(--text));
-  stroke: var(--ground);
-  stroke-width: 3;
+.plate-bar-shaft--edge { stroke: #4a4e51; stroke-width: 27; }
+.plate-bar-shaft--steel { stroke: #9ba0a3; stroke-width: 24; }
+.plate-bar-shaft--belly { stroke: #5c6164; stroke-width: 9; translate: 0 6.5px; }
+.plate-bar-shaft--light { stroke: #d3d6d8; stroke-width: 9; translate: 0 -5px; }
+.plate-bar-shaft--glint { stroke: #fff; stroke-width: 3; translate: 0 -5.5px; }
+.plate-bar-shaft--knurl { stroke: #26292b; stroke-width: 23; opacity: 0.42; }
+
+.plate-bar-grooves {
+  stroke: #2c3032;
+  stroke-width: 2;
+  opacity: 0.32;
 }
 
-.plate {
-  stroke: var(--ground);
-  stroke-width: 4;
+.plate-bar-seam {
+  stroke: #2c3032;
+  stroke-width: 2;
+  opacity: 0.55;
 }
 
-.plate--ink { fill: var(--text); }
+/* The same rubber and enamel as the bar above, which does not change with the page. */
+.plate--ink { fill: #1d1e20; }
+
+html[data-appearance='dark'] .plate--ink {
+  fill: #2b2d30;
+  stroke: #55595d;
+  stroke-width: 2;
+}
+
 .plate--accent { fill: var(--accent); }
-
-/* White plates need an edge on a light page. */
 .plate--paper {
-  fill: var(--surface);
-  stroke: var(--text);
-  stroke-width: 4;
+  fill: #e4e6e5;
+  /* An edge against a page of nearly the same white. */
+  stroke: rgb(0 0 0 / 0.34);
+  stroke-width: 2.5;
 }
 
 .plate-mark {
@@ -37,6 +50,13 @@
   dominant-baseline: central;
 }
 
-.plate-mark--paper { fill: var(--ground); }
-.plate-mark--ink { fill: var(--ink); }
-.plate--paper + .plate-mark--ink { fill: var(--text); }
+.plate-mark--paper { fill: #f2f2f1; }
+.plate-mark--ink { fill: #0d0d0d; }
+
+/* A phone has no room for lines this fine; they would only turn to grey. */
+@media (max-width: 859px) {
+  .plate-bar-shaft--knurl,
+  .plate-bar-grooves {
+    display: none;
+  }
+}
