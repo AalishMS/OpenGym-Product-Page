@@ -31,6 +31,9 @@ Use two-space indentation, single-quoted imports and strings, semicolons, and tr
 - Per-frame values go on the element that uses them. A custom property set higher up restyles everything below it on every frame.
 - Read the scroll position through `src/follow.ts` instead of adding scroll listeners or measuring on every frame, and never take over the scrolling itself.
 - Animate with `transform` and `opacity`, or run a transition once: tying a font's weight or a layout property to the scroll makes phones skip frames.
+- Easing the weight of type is a new cut of the typeface, a layout and a redraw on every frame. Keep it to titles, once each; the largest figures change at once.
+- Work that only someone who has stopped can see (the history playing, its pictures loading) waits for `whenCalm` in `src/follow.ts`.
+- Draw repeated SVG details as rectangles or a pattern, not as one path of many separate pieces: Chromium drops other parts of the page when several tabs share the graphics card.
 - After changing the bar, or its first or last shot in `src/stage/shots.ts`, run `node scripts/render-stills.mjs` to retake the pictures that stand in for it and the social preview.
 
 ## Testing Guidelines
