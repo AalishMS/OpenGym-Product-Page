@@ -120,6 +120,8 @@
 
 .history-day .rolling {
   letter-spacing: -0.045em;
+  /* It changes too fast for anyone to see its weight ease, and at this size every step of that is a costly redraw. */
+  transition: none;
 }
 
 .history-date {

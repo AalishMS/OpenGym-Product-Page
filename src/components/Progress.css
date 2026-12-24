@@ -219,6 +219,8 @@ html[data-appearance='dark'] .progress-dot::before {
 
 .progress-value .rolling {
   letter-spacing: -0.045em;
+  /* Easing the weight of figures this large means redrawing them every frame of the scroll. */
+  transition: none;
 }
 
 .progress-value > span:last-child {
