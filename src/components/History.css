@@ -32,7 +32,6 @@
   --shot: min(43vw, 230px);
   display: grid;
   gap: 2.5rem;
-  margin-top: clamp(1.5rem, 2.5vw, 2.5rem);
 }
 
 /* ─── The stack ─── */
@@ -271,30 +270,41 @@
 }
 
 @media (min-width: 860px), (min-width: 720px) and (max-height: 599px) {
-  .history-head {
-    grid-template-columns: auto minmax(0, 28rem);
-    justify-content: space-between;
-    align-items: end;
+  /* The stack stands beside the words, so the screens and the bar that moves them fit in one view. */
+  .history-room {
+    --shot: min(20vw, 26svh);
+    grid-template: 'head stage' auto 'now stage' 1fr / minmax(0, 1fr) auto;
+    gap: 1.5rem 3rem;
   }
 
-  .history-room {
-    --shot: min(20vw, 27svh);
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4rem;
-    align-items: center;
+  .history-head {
+    grid-area: head;
+    max-width: 38rem;
+  }
+
+  .history-head .title {
+    --fit: 14.6;
   }
 
   .history-stage {
-    padding-inline: 4vw 0;
+    grid-area: stage;
+    align-content: start;
+    padding-inline: 2vw 0;
+  }
+
+  .history-now {
+    grid-area: now;
+    align-self: end;
   }
 
   .history-day {
-    font-size: clamp(5rem, 16vw, 17rem);
+    font-size: clamp(5rem, min(13vw, 21svh), 15rem);
   }
 
   .history-timeline {
     grid-template-columns: auto 1fr auto;
     gap: 0.5rem 1.5rem;
+    margin-top: 1rem;
   }
 
   .history-track {
@@ -316,6 +326,7 @@
     display: contents;
   }
 
+  .history-head,
   .history-stage,
   .history-now {
     --shot: min(43vw, 230px);
@@ -350,8 +361,7 @@
 @media (min-width: 720px) and (max-height: 599px) {
   .history-room {
     --shot: min(18vw, 210px);
-    gap: 2rem;
-    align-items: start;
+    column-gap: 2rem;
   }
 
   .history-stage {

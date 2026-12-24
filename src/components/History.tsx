@@ -259,16 +259,16 @@ export function History() {
 
   return (
     <section id="history" ref={section} className="history" data-ground="night" aria-labelledby="history-title">
-      <div className="history-head wrap">
-        <Title id="history-title" lines={copy.headline} />
-        <p className="lede">
-          {copy.description}{' '}
-          <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
-          <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
-        </p>
-      </div>
-
       <div className="history-room wrap">
+        <div className="history-head">
+          <Title id="history-title" lines={copy.headline} />
+          <p className="lede">
+            {copy.description}{' '}
+            <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
+            <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
+          </p>
+        </div>
+
         <div className="history-now" aria-live={playing ? 'off' : 'polite'}>
           <p className="history-day">
             <span aria-hidden="true">{copy.dayLabel}</span>
