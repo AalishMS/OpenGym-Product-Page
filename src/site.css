@@ -196,6 +196,7 @@ section[id],
 
   /* Each line keeps the room it needs when loaded, so getting wider doesn't push at what stands beside it. */
   .title--loads > span::after {
+    content: attr(data-line);
     content: attr(data-line) / '';
     display: block;
     height: 0;
