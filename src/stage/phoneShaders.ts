@@ -69,9 +69,13 @@ vec3 studio(vec3 d, float rough) {
   // The set falls off towards the floor and behind the camera, or steel would have nothing dark to show.
   vec3 c = set * mix(0.10, 0.62, smoothstep(-0.8, 0.9, d.y));
   c *= mix(0.22, 1.0, smoothstep(0.95, -0.35, d.z + 0.25 * d.y));
+  // Behind it the dark page has a light, which draws its outline. On a pale page that outline would be
+  // white on white, so black cards stand there instead.
+  float day = smoothstep(0.25, 0.75, dot(uGround, vec3(0.2126, 0.7152, 0.0722)));
+  c *= mix(1.0, 0.2, day * smoothstep(-0.3, -0.8, d.z));
   c += 1.5 * panel(d, normalize(vec3(0.80, 0.12, 0.59)), normalize(vec3(-0.59, 0.0, 0.80)), vec2(0.10, 1.5), blur);
   c += 1.5 * panel(d, normalize(vec3(-0.93, 0.10, 0.30)), normalize(vec3(0.30, 0.0, 0.93)), vec2(0.16, 1.7), blur);
-  c += 1.5 * panel(d, normalize(vec3(0.55, 0.05, -0.83)), normalize(vec3(0.83, 0.0, 0.55)), vec2(0.20, 1.6), blur);
+  c += 1.5 * (1.0 - day) * panel(d, normalize(vec3(0.55, 0.05, -0.83)), normalize(vec3(0.83, 0.0, 0.55)), vec2(0.20, 1.6), blur);
   c += 2.8 * panel(d, normalize(vec3(-0.10, 0.93, 0.36)), vec3(1.0, 0.0, 0.0), vec2(1.3, 0.30), blur);
   return c;
 }

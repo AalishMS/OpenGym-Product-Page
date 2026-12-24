@@ -230,3 +230,8 @@ html[data-appearance='dark'] .device-face {
 .device--parts .replica-exercise:first-child::before { inset: 0 -8px -2px; }
 .device--parts .replica-weekly-training::before { inset: -2px -12px -12px; }
 .device--parts .replica-keypad::before { inset: 0; border-radius: 24px 24px 45px 45px; background: inherit; }
+
+/* In the dark a shadow shows nothing, so a raised card gets a lit edge. */
+.device--parts .mock-app--dark :where(.replica-next-card, .replica-plan-list, .replica-exercise:first-child, .replica-keypad, .replica-weekly-training, .replica-calendar)::before {
+  box-shadow: 0 26px 44px -6px #000, inset 0 0 0 1.5px rgb(255 255 255 / 0.13);
+}
