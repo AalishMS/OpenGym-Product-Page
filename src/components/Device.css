@@ -154,27 +154,27 @@ html[data-appearance='dark'] .device-face {
   border-radius: calc(45 * var(--u));
 }
 
-.device--deep .mock-app,
-.device--deep .replica-canvas {
+.device--parts .mock-app,
+.device--parts .replica-canvas {
   overflow: visible;
   transform-style: preserve-3d;
 }
 
-.device--deep .replica-canvas {
+.device--parts .replica-canvas {
   border-radius: 45px;
 }
 
-.device--deep :where(.replica-home-body, .replica-plan-list, .replica-workout-list, .replica-stats-viewport, .replica-stats-body, .replica-weekly-training, .replica-volume-chart, .replica-volume-bars, .replica-volume-bars > div, .replica-keypad, .replica-key-grid) {
+.device--parts :where(.replica-home-body, .replica-plan-list, .replica-workout-list, .replica-stats-viewport, .replica-stats-body, .replica-weekly-training, .replica-volume-chart, .replica-volume-bars, .replica-volume-bars > div, .replica-keypad, .replica-key-grid) {
   overflow: visible;
   transform-style: preserve-3d;
 }
 
 /* Nothing is clipped any more, so what would run under the keypad has to go. */
-.device--deep .replica-canvas--keypad .replica-block-strip {
+.device--parts .replica-canvas--keypad .replica-block-strip {
   display: none;
 }
 
-.device--deep :where(.replica-nav, .replica-keypad) {
+.device--parts :where(.replica-nav, .replica-keypad) {
   border-bottom-left-radius: 45px;
   border-bottom-right-radius: 45px;
 }
@@ -185,36 +185,36 @@ html[data-appearance='dark'] .device-face {
  * to work out while they do. The lists sit in :where() so that each part's own
  * line below outranks them.
  */
-.device--deep :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
+.device--parts :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
   --z: 24;
   --turn: 0;
   /* Down again quicker than up, and all at once: the phone is already turning away. */
   transition: transform 200ms ease-out;
 }
 
-.device--deep[data-apart] :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
+.device--parts[data-apart] :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
   transform: translateZ(calc(var(--z) * var(--u)));
   transition: transform 520ms var(--settle) calc(var(--turn) * 45ms);
 }
 
-.device--deep .replica-next-card { --z: 92; }
-.device--deep .replica-activity { --z: 46; --turn: 1; }
-.device--deep .replica-plan-row { --z: 58; --turn: 2; }
-.device--deep .replica-plan-row:nth-child(2) { --z: 78; --turn: 3; }
-.device--deep .replica-plan-row:nth-child(3) { --z: 98; --turn: 4; }
-.device--deep .replica-plan-row:nth-child(4) { --z: 118; --turn: 5; }
-.device--deep .replica-exercise:first-child { --z: 96; }
-.device--deep .replica-keypad { --z: 54; --turn: 2; }
-.device--deep .replica-key--accent { --z: 16; --turn: 4; }
-.device--deep .replica-weekly-training { --z: 76; }
-.device--deep .replica-calendar { --z: 62; --turn: 2; }
+.device--parts .replica-next-card { --z: 92; }
+.device--parts .replica-activity { --z: 46; --turn: 1; }
+.device--parts .replica-plan-row { --z: 58; --turn: 2; }
+.device--parts .replica-plan-row:nth-child(2) { --z: 78; --turn: 3; }
+.device--parts .replica-plan-row:nth-child(3) { --z: 98; --turn: 4; }
+.device--parts .replica-plan-row:nth-child(4) { --z: 118; --turn: 5; }
+.device--parts .replica-exercise:first-child { --z: 96; }
+.device--parts .replica-keypad { --z: 54; --turn: 2; }
+.device--parts .replica-key--accent { --z: 16; --turn: 4; }
+.device--parts .replica-weekly-training { --z: 76; }
+.device--parts .replica-calendar { --z: 62; --turn: 2; }
 
 /* A part that rises turns into a card of its own, and casts a shadow. */
-.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card) {
+.device--parts :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card) {
   position: relative;
 }
 
-.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
+.device--parts :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -226,15 +226,15 @@ html[data-appearance='dark'] .device-face {
   transition: opacity 200ms linear;
 }
 
-.device--deep[data-apart] :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
+.device--parts[data-apart] :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
   opacity: 1;
   transition: opacity 320ms linear calc(var(--turn) * 45ms);
 }
 
-.device--deep .replica-activity::before { inset: -14px -10px -16px; }
-.device--deep .replica-plan-row::before { inset: 0 -10px; }
-.device--deep .replica-exercise:first-child::before { inset: 0 -8px -2px; }
-.device--deep .replica-weekly-training::before { inset: -12px -12px -14px; }
-.device--deep .replica-calendar::before { inset: -10px -12px; }
-.device--deep .replica-keypad::before { border-radius: 24px 24px 45px 45px; background: inherit; }
-.device--deep[data-apart] .replica-plan-row { border-bottom-color: transparent; }
+.device--parts .replica-activity::before { inset: -14px -10px -16px; }
+.device--parts .replica-plan-row::before { inset: 0 -10px; }
+.device--parts .replica-exercise:first-child::before { inset: 0 -8px -2px; }
+.device--parts .replica-weekly-training::before { inset: -12px -12px -14px; }
+.device--parts .replica-calendar::before { inset: -10px -12px; }
+.device--parts .replica-keypad::before { border-radius: 24px 24px 45px 45px; background: inherit; }
+.device--parts[data-apart] .replica-plan-row { border-bottom-color: transparent; }

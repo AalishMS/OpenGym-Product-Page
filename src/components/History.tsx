@@ -110,8 +110,8 @@ export function History() {
     front.jump(0);
     setChosen(0);
     motion.current = animate(front, last, {
-      duration: 5.4,
-      delay: 0.7,
+      duration: 4.6,
+      delay: 0.25,
       ease: [0.45, 0.05, 0.35, 1],
       onComplete: () => {
         playingNow.current = false;
@@ -136,7 +136,7 @@ export function History() {
     if (started) return;
     front.jump(plays ? 0 : last);
     arrange(front.get());
-    if (plays) return whenInView(stage.current!, () => play(), { amount: 0.6 });
+    if (plays) return whenInView(stage.current!, () => play(), { amount: 0.35 });
   }, [plays, started, front, arrange, play]);
   useEffect(() => () => motion.current?.stop(), []);
 

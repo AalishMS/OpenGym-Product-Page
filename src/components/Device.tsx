@@ -7,7 +7,7 @@ import './Device.css';
 
 /** How a phone stands. Angles in degrees, lengths in the replica's own pixels, of which the screen is 432 wide. */
 export interface Pose extends Partial<Stance> {
-  /** Whether the parts of the screen have risen off the glass. */
+  /** Whether the parts of the screen have risen off the glass. Left out, they never do, and the screen stays one layer. */
   apart?: boolean;
 }
 
@@ -37,8 +37,8 @@ const openStudio = () => (studio ??= new Promise<void>((resolve) => {
  * A phone around a live replica of the app. The screen is part of the page; the
  * body is drawn behind it by stage/phone.ts from the same angles, so the two
  * turn as one. Until it is, and where it cannot be, a plain black one built of
- * page elements stands in. With `apart` in its pose the screen comes apart: its
- * parts rise off the glass, each on its own layer. Without a pose it is flat.
+ * page elements stands in. With `apart` in its pose the screen can come apart:
+ * its parts rise off the glass, each on its own layer. Without a pose it is flat.
  */
 export function Device({ children, pose, ref, className = '' }: {
   children: ReactNode;
@@ -63,6 +63,7 @@ export function Device({ children, pose, ref, className = '' }: {
   const drawn = useRef<{ studio: PhoneStudio | null; u: number }>({ studio: null, u: 0 });
   const { accent, appearance } = useAccent();
   const deep = Boolean(pose);
+  const parts = pose?.apart !== undefined;
 
   const paint = useCallback(() => {
     const stance = whole(now.current);
@@ -161,7 +162,7 @@ export function Device({ children, pose, ref, className = '' }: {
   }, [deep, paint]);
 
   return (
-    <div className={`device ${deep ? 'device--deep' : ''} ${className}`} ref={device}>
+    <div className={`device ${deep ? 'device--deep' : ''} ${parts ? 'device--parts' : ''} ${className}`} ref={device}>
       {deep && <canvas className="device-picture" ref={picture} width={1} height={1} aria-hidden="true" />}
       <div className="device-body" ref={body} style={pose && { transform: stand(whole(pose)) }}>
         {deep && (

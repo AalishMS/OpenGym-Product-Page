@@ -11,6 +11,8 @@ import './Offline.css';
 const copy = config.offline;
 const SETS = mockupData.workout.exercises.reduce((sum, { sets }) => sum + sets.length, 0);
 const SET_MS = 1150;
+/** Square to the viewer, because the waves around it are its own outline. */
+const UPRIGHT = { rx: 0, ry: 0 };
 
 export function Offline() {
   // On the server, and with reduced motion, the section simply shows how it ends.
@@ -92,7 +94,7 @@ export function Offline() {
 
         <div className="offline-stage" aria-hidden="true">
           <div className="offline-phone" ref={phone}>
-            <Device>
+            <Device pose={UPRIGHT}>
               <AppMockup screen="log" logged={logged} signal={!offline} />
             </Device>
           </div>
