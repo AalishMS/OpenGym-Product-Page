@@ -21,6 +21,8 @@ const nextFrame = () => new Promise<void>((resolve) => {
 export async function compile<Name extends string>(
   gl: WebGL2RenderingContext, sources: Record<Name, readonly [vertex: string, fragment: string]>,
 ): Promise<Record<Name, WebGLProgram>> {
+  // Asked for before anything is linked: only then does the browser keep track without blocking.
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const names = Object.keys(sources) as Name[];
   const programs = {} as Record<Name, WebGLProgram>;
   for (const name of names) {
@@ -34,10 +36,9 @@ export async function compile<Name extends string>(
     gl.linkProgram(program);
     programs[name] = program;
   }
-  const parallel = gl.getExtension('KHR_parallel_shader_compile');
   if (parallel) {
     const done = () => names.every((name) => gl.getProgramParameter(programs[name], parallel.COMPLETION_STATUS_KHR));
-    while (!gl.isContextLost() && !done()) await nextFrame();
+    do await nextFrame(); while (!gl.isContextLost() && !done());
   }
   for (const name of names) {
     if (gl.getProgramParameter(programs[name], gl.LINK_STATUS)) continue;

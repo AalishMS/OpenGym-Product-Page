@@ -49,7 +49,7 @@ function poseAt(at: number): Pose & { side: number; turned: number } {
     rz: between('rz'),
     z: -350 * Math.sin(Math.PI * (turned % 1)) - away * 1500,
     // Apart while a chapter is read, closed again before the phone turns.
-    lift: at < 0.4 ? ease(0, 0.12, at) * (1 - ease(0.22, 0.34, at)) : ease(-0.2, -0.04, near) * (1 - (at > last ? 0 : ease(0.18, 0.32, near))),
+    apart: at > last || (near > (at < 0.5 ? 0.01 : -0.18) && near < 0.2),
   };
 }
 
@@ -110,7 +110,7 @@ function ChapterPhone({ index }: { index: number }) {
     rx: 22 - 15 * ease(0.1, 0.5, value) - 7 * ease(0.5, 0.9, value),
     ry: turn * (-30 + 14 * ease(0.1, 0.5, value) + 20 * ease(0.5, 0.9, value)),
     rz: turn * 2 * (1 - ease(0.4, 0.9, value)),
-    lift: ease(0.3, 0.46, value) * (1 - ease(0.62, 0.8, value)),
+    apart: value > 0.34 && value < 0.74,
   });
   const stand = (value: number) => {
     if (!plays) return;

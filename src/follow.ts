@@ -21,8 +21,8 @@ interface Followed {
 /**
  * Everything that moves with the page hears about it from here. Positions are
  * measured when the page changes size and never while it scrolls, so following
- * is plain arithmetic and costs no layout. An element more than a screen away
- * is told once, where it ends up, and then left alone.
+ * is plain arithmetic and costs no layout. An element well out of view is told
+ * once, where it ends up, and then left alone.
  */
 const all = new Set<Followed>();
 let view = 0;
@@ -46,7 +46,7 @@ function tell(everyone: boolean) {
   const { scrollY } = window;
   for (const each of all) {
     const top = each.top - scrollY;
-    const near = top < view * 2 && top + each.height > -view;
+    const near = top < view * 1.4 && top + each.height > view * -0.4;
     if (near || each.near || everyone) each.read({ top, height: each.height, view });
     each.near = near;
   }

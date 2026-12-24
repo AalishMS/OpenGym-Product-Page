@@ -1,17 +1,14 @@
-import { useCallback, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
-import { cancelFrame, frame } from 'framer-motion';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
+import { cancelFrame, frame, inView } from 'framer-motion';
+import { useAccent } from '../accentContext';
+import type { PhoneStudio } from '../stage/phone';
+import { EYE, ROOM, type Stance } from '../stage/phoneRoom';
 import './Device.css';
 
 /** How a phone stands. Angles in degrees, lengths in the replica's own pixels, of which the screen is 432 wide. */
-export interface Pose {
-  /** Tipped back, turned to its left and leaning over, in that order. */
-  rx?: number;
-  ry?: number;
-  rz?: number;
-  /** Towards the viewer. */
-  z?: number;
-  /** 0 to 1: how far the parts of the screen have risen off the glass. */
-  lift?: number;
+export interface Pose extends Partial<Stance> {
+  /** Whether the parts of the screen have risen off the glass. */
+  apart?: boolean;
 }
 
 export interface DeviceHandle {
@@ -19,19 +16,29 @@ export interface DeviceHandle {
   pose: (pose: Pose) => void;
 }
 
-/** How far away the viewer is. */
-const EYE = 2300;
-
-/** Slices that stack up to the phone's edge. */
+/** Slices that stack up to the phone's edge while its body is not drawn. */
 const SLICES = Array.from({ length: 8 }, (_, i) => i + 1);
 
-const stand = ({ rx = 0, ry = 0, rz = 0, z = 0 }: Pose) =>
+const whole = ({ rx = 0, ry = 0, rz = 0, z = 0 }: Pose): Stance => ({ rx, ry, rz, z });
+
+const stand = ({ rx, ry, rz, z }: Stance) =>
   `perspective(calc(${EYE} * var(--u))) translateZ(calc(${z.toFixed(2)} * var(--u))) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg)`;
 
+/** 1 for a phone that faces the viewer, 0 for one seen edge on, below 0 for its back. */
+const facing = ({ rx, ry }: Stance) => Math.cos((rx * Math.PI) / 180) * Math.cos((ry * Math.PI) / 180);
+
+/** Starts loading once the opening has had the graphics card to itself, and serves every phone on the page. */
+let studio: Promise<PhoneStudio | null> | undefined;
+const openStudio = () => (studio ??= new Promise<void>((resolve) => {
+  window.setTimeout(resolve, Math.max(0, 1900 - performance.now()));
+}).then(() => import('../stage/phone')).then(({ PhoneStudio: Studio }) => Studio.create()).catch(() => null));
+
 /**
- * A phone built in depth around a live replica of the app. `lift` in its pose
- * takes the screen apart: the parts inside rise off the glass on their own
- * layers. Without a pose it is an ordinary flat screen.
+ * A phone around a live replica of the app. The screen is part of the page; the
+ * body is drawn behind it by stage/phone.ts from the same angles, so the two
+ * turn as one. Until it is, and where it cannot be, a plain black one built of
+ * page elements stands in. With `apart` in its pose the screen comes apart: its
+ * parts rise off the glass, each on its own layer. Without a pose it is flat.
  */
 export function Device({ children, pose, ref, className = '' }: {
   children: ReactNode;
@@ -40,19 +47,49 @@ export function Device({ children, pose, ref, className = '' }: {
   ref?: Ref<DeviceHandle>;
   className?: string;
 }) {
+  const device = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLCanvasElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLElement>(null);
+  const sheen = useRef<HTMLElement>(null);
   const now = useRef<Pose>(pose ?? {});
   const told = useRef(false);
-  const last = useRef({ transform: '', lift: '' });
+  const seen = useRef(true);
+  const last = useRef('');
+  /** What draws the body, and how many of the canvas's pixels one of the replica's takes. */
+  const drawn = useRef<{ studio: PhoneStudio | null; u: number }>({ studio: null, u: 0 });
+  const { accent, appearance } = useAccent();
+  const deep = Boolean(pose);
 
   const paint = useCallback(() => {
-    const transform = stand(now.current);
-    const lift = (now.current.lift ?? 0).toFixed(3);
-    if (transform !== last.current.transform) body.current!.style.transform = transform;
-    // Every part of the screen inherits this one, so it is only touched while it changes.
-    if (lift !== last.current.lift) body.current!.style.setProperty('--lift', lift);
-    last.current = { transform, lift };
-  }, []);
+    const stance = whole(now.current);
+    const transform = stand(stance);
+    const { dataset } = device.current!;
+    if (Boolean(now.current.apart) !== ('apart' in dataset)) {
+      if (now.current.apart) dataset.apart = '';
+      else delete dataset.apart;
+    }
+    if (!seen.current || transform === last.current) return;
+    last.current = transform;
+    body.current!.style.transform = transform;
+
+    // Glass seen from the side shows less of the screen and more of the room.
+    const front = facing(stance);
+    face.current!.style.visibility = front > 0 ? '' : 'hidden';
+    shade.current!.style.opacity = (0.55 * (1 - Math.max(0, front)) ** 1.5).toFixed(3);
+    sheen.current!.style.transform = `translate3d(${(-stance.ry * 1.9 - stance.rx * 0.6).toFixed(2)}%, 0, 0)`;
+
+    const { studio: open, u } = drawn.current;
+    if (!open || !u) return;
+    const onto = picture.current!.getContext('2d');
+    const ground = getComputedStyle(device.current!).getPropertyValue('--ground').trim();
+    if (!onto || !open.draw(onto, u, stance, { ground, accent: accent.seed })) {
+      // The graphics card is gone, and the plain phone takes over again.
+      drawn.current.studio = null;
+      delete dataset.drawn;
+    } else if (!('drawn' in dataset)) dataset.drawn = '';
+  }, [accent]);
 
   useImperativeHandle(ref, () => ({
     pose: (next) => {
@@ -63,14 +100,69 @@ export function Device({ children, pose, ref, className = '' }: {
   }), [paint]);
   useLayoutEffect(() => {
     if (pose && !told.current) now.current = pose;
-    if (pose) paint();
+    if (deep) paint();
     return () => cancelFrame(paint);
   });
 
+  // The body mirrors the page around it, so it is drawn again when that changes color.
+  useEffect(() => {
+    last.current = '';
+    if (deep) paint();
+  }, [accent, appearance, deep, paint]);
+
+  useEffect(() => {
+    if (!deep) return;
+    const element = device.current!;
+    const canvas = picture.current!;
+    let gone = false;
+    const again = () => {
+      last.current = '';
+      frame.render(paint);
+    };
+    const size = new ResizeObserver(() => {
+      const wide = canvas.clientWidth;
+      if (!wide) return;
+      // Steel edges are thin and bright, so an ordinary screen gets more pixels than it asks for.
+      const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+      canvas.width = Math.round(wide * ratio);
+      canvas.height = Math.round((canvas.width * ROOM.height) / ROOM.width);
+      drawn.current.u = canvas.width / ROOM.width;
+      // Resizing wiped it, so it is drawn again before anyone sees that.
+      last.current = '';
+      paint();
+    });
+    size.observe(canvas);
+    openStudio().then((open) => {
+      if (gone || !open) return;
+      drawn.current.studio = open;
+      again();
+    });
+    // Every raised part is a layer of its own. Out of sight they would still be sorted and drawn, frame after frame.
+    seen.current = false;
+    element.style.visibility = 'hidden';
+    const sight = inView(element, () => {
+      seen.current = true;
+      element.style.visibility = '';
+      again();
+      return () => {
+        seen.current = false;
+        element.style.visibility = 'hidden';
+      };
+    }, { margin: '30% 0px' });
+    return () => {
+      gone = true;
+      size.disconnect();
+      sight();
+      element.style.visibility = '';
+      seen.current = true;
+    };
+  }, [deep, paint]);
+
   return (
-    <div className={`device ${pose ? 'device--deep' : ''} ${className}`}>
-      <div className="device-body" ref={body} style={pose && { transform: stand(pose) }}>
-        {pose && (
+    <div className={`device ${deep ? 'device--deep' : ''} ${className}`} ref={device}>
+      {deep && <canvas className="device-picture" ref={picture} width={1} height={1} aria-hidden="true" />}
+      <div className="device-body" ref={body} style={pose && { transform: stand(whole(pose)) }}>
+        {deep && (
           <>
             <div className="device-back" aria-hidden="true"><span>&gt;</span></div>
             {SLICES.map((slice) => (
@@ -78,9 +170,13 @@ export function Device({ children, pose, ref, className = '' }: {
             ))}
           </>
         )}
-        <div className="device-face">
+        <div className="device-face" ref={face}>
           <div className="device-screen">{children}</div>
           <i className="device-camera" />
+          <div className="device-glass" aria-hidden="true">
+            <i className="device-shade" ref={shade} />
+            <i className="device-sheen" ref={sheen} />
+          </div>
         </div>
       </div>
     </div>

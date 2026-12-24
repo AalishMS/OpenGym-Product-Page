@@ -10,11 +10,22 @@
    * that lies on the glass shares one plane, in the order it is written.
    */
   --slice: max(1.7px, 2 * var(--u));
+  position: relative;
   width: calc(var(--screen-w) + 2 * var(--bezel));
 }
 
+/* The body, drawn behind the screen by stage/phone.ts, with room around it to turn in: 700 by 1200 of the replica's pixels. */
+.device-picture {
+  position: absolute;
+  top: calc((982 - 1200) / 2 * var(--u));
+  left: calc((454 - 700) / 2 * var(--u));
+  width: calc(700 * var(--u));
+  max-width: none;
+  height: calc(1200 * var(--u));
+  pointer-events: none;
+}
+
 .device-body {
-  --lift: 0;
   position: relative;
   aspect-ratio: 454 / 982;
   transform-style: preserve-3d;
@@ -36,6 +47,16 @@
 /* On a dark page a black phone would be lost, so its rim catches more light. */
 html[data-appearance='dark'] .device-face {
   box-shadow: inset 0 0 0 max(1px, calc(2.5 * var(--u))) #5d5d5a;
+}
+
+/* Once there is a real body, the plain one goes. */
+.device[data-drawn] :is(.device-back, .device-slice) {
+  display: none;
+}
+
+.device[data-drawn] .device-face {
+  background: none;
+  box-shadow: none;
 }
 
 /* Black metal: the edges of the band catch the light, its middle does not. */
@@ -102,6 +123,31 @@ html[data-appearance='dark'] .device-face {
   background: #050505;
 }
 
+/* The glass over the screen: a window in it that slides as the phone turns, and less of the screen from the side. */
+.device-glass {
+  position: absolute;
+  inset: var(--bezel);
+  overflow: hidden;
+  border-radius: calc(45 * var(--u));
+  pointer-events: none;
+}
+
+.device-shade,
+.device-sheen {
+  position: absolute;
+  inset: 0;
+}
+
+.device-shade {
+  background: #0d0d0d;
+  opacity: 0;
+}
+
+.device-sheen {
+  inset: 0 -60%;
+  background: linear-gradient(104deg, transparent 34%, rgb(255 255 255 / 0.2) 34.3%, rgb(255 255 255 / 0.05) 51%, transparent 51.3% 55%, rgb(255 255 255 / 0.1) 55.3%, rgb(255 255 255 / 0.03) 61%, transparent 61.3%);
+}
+
 /* ─── The app replica, able to come apart ─── */
 
 .device .mock-app {
@@ -134,31 +180,35 @@ html[data-appearance='dark'] .device-face {
 }
 
 /*
- * Each part's height above the glass when the screen is fully apart. The lists
- * sit in :where() so that each part's own line below outranks them.
+ * Each part's height above the glass when the screen is apart, and its turn to
+ * go. They rise in place of being carried by the scroll, so the page has nothing
+ * to work out while they do. The lists sit in :where() so that each part's own
+ * line below outranks them.
  */
-.device--deep :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-active-workout, .replica-nav, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-workout-totals, .replica-calendar, .replica-volume-bars i, .replica-home-header, .replica-workout-header, .replica-stats-heading) {
+.device--deep :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
   --z: 24;
-  transform: translateZ(calc(var(--lift) * var(--z) * var(--u)));
+  --turn: 0;
+  transition: transform 520ms var(--settle) calc(var(--turn) * 45ms);
+}
+
+.device--deep[data-apart] :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
+  transform: translateZ(calc(var(--z) * var(--u)));
 }
 
 .device--deep .replica-next-card { --z: 92; }
-.device--deep .replica-activity { --z: 46; }
-.device--deep .replica-plan-row { --z: 58; }
-.device--deep .replica-plan-row:nth-child(2) { --z: 78; }
-.device--deep .replica-plan-row:nth-child(3) { --z: 98; }
-.device--deep .replica-plan-row:nth-child(4) { --z: 118; }
-.device--deep .replica-active-workout { --z: 14; }
-.device--deep .replica-nav { --z: 14; }
+.device--deep .replica-activity { --z: 46; --turn: 1; }
+.device--deep .replica-plan-row { --z: 58; --turn: 2; }
+.device--deep .replica-plan-row:nth-child(2) { --z: 78; --turn: 3; }
+.device--deep .replica-plan-row:nth-child(3) { --z: 98; --turn: 4; }
+.device--deep .replica-plan-row:nth-child(4) { --z: 118; --turn: 5; }
 .device--deep .replica-exercise:first-child { --z: 96; }
-.device--deep .replica-keypad { --z: 54; }
-.device--deep .replica-key--accent { --z: 16; }
+.device--deep .replica-keypad { --z: 54; --turn: 2; }
+.device--deep .replica-key--accent { --z: 16; --turn: 4; }
 .device--deep .replica-weekly-training { --z: 76; }
-.device--deep .replica-workout-totals { --z: 40; }
-.device--deep .replica-calendar { --z: 62; }
+.device--deep .replica-calendar { --z: 62; --turn: 2; }
 
 /* A part that rises turns into a card of its own, and casts a shadow. */
-.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity) {
+.device--deep :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card) {
   position: relative;
 }
 
@@ -170,7 +220,12 @@ html[data-appearance='dark'] .device-face {
   border-radius: 16px;
   background: var(--replica-surface);
   box-shadow: 0 26px 44px -10px rgb(0 0 0 / 0.26), 0 2px 6px rgb(0 0 0 / 0.08);
-  opacity: var(--lift);
+  opacity: 0;
+  transition: opacity 320ms linear calc(var(--turn) * 45ms);
+}
+
+.device--deep[data-apart] :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
+  opacity: 1;
 }
 
 .device--deep .replica-activity::before { inset: -14px -10px -16px; }
@@ -178,6 +233,5 @@ html[data-appearance='dark'] .device-face {
 .device--deep .replica-exercise:first-child::before { inset: 0 -8px -2px; }
 .device--deep .replica-weekly-training::before { inset: -12px -12px -14px; }
 .device--deep .replica-calendar::before { inset: -10px -12px; }
-.device--deep .replica-next-card { position: relative; }
 .device--deep .replica-keypad::before { border-radius: 24px 24px 45px 45px; background: inherit; }
-.device--deep .replica-plan-row { border-bottom-color: color-mix(in srgb, var(--replica-hairline) calc((1 - var(--lift)) * 100%), transparent); }
+.device--deep[data-apart] .replica-plan-row { border-bottom-color: transparent; }
