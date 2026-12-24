@@ -28,19 +28,11 @@
 
 /* The same rubber and enamel as the bar above, which does not change with the page. */
 .plate--ink { fill: #1d1e20; }
-
-html[data-appearance='dark'] .plate--ink {
-  fill: #2b2d30;
-  stroke: #55595d;
-  stroke-width: 2;
-}
-
 .plate--accent { fill: var(--accent); }
 .plate--paper {
   fill: #e4e6e5;
-  /* An edge against a page of nearly the same white. */
-  stroke: rgb(0 0 0 / 0.34);
-  stroke-width: 2.5;
+  stroke: rgb(0 0 0 / 0.2);
+  stroke-width: 2;
 }
 
 .plate-mark {

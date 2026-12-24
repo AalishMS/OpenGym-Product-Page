@@ -38,7 +38,7 @@ stretching; long web captures trim empty space below the journal.
 - **Set logging demo:** log three sets the way the app does, plate by plate, with last time's numbers, live volume and estimated 1RM, and a stamp for a new record, judged by the app's own rules (`src/records.ts`).
 - **Progress chart:** twelve weeks of a lift, drawn as you scroll, readable by pointer, touch and keyboard.
 - **Offline switch:** cut the signal and the sets keep saving. It also reacts when the visitor really goes offline.
-- **History timeline:** eight months of the app's own screens, as a stack to play, drag, swipe or step through.
+- **History timeline:** nine months of the app's own screens, as a stack to play, drag, swipe or step through.
 - **Theme switcher:** the app's 8 accents as plates, plus light and dark. A choice floods the whole page, using the same tone solver as the app, and is remembered.
 - **Release history:** every version with search, each number as heavy as the release changed.
 - **FAQ:** price, accounts, installation, weight suggestions, sync, and the AI Coach.
@@ -55,7 +55,7 @@ behind it.
 - **The bar** (`src/stage/`) is a small WebGL 2 renderer written for this page, with no 3D library: `barbell.ts` holds the scene and its physics, `mesh.ts` the geometry, `shaders.ts` the materials, and `shots.ts` every camera position. `BarStage.tsx` puts it on the page, carries that one bar from the opening to the ending, lowers its resolution on slow machines and stops it off screen.
 - **The colors** are three grounds: `data-ground="accent"`, `"paper"` or `"night"` on a section sets its background, text and controls. The tokens are in `src/site.css`. `src/index.css` is only the base it shares with the web app.
 - **The phones** are two things turning as one. The screen is HTML (`AppMockup.tsx`), so it stays sharp in 3D, follows the chosen accent, and its parts can rise off the glass. The body behind it, with its steel band, buttons, cameras and glass, is drawn by a second small WebGL renderer (`phone.ts`, `phoneMesh.ts`, `phoneShaders.ts`), which loads once the opening has settled and serves every phone on the page. `Device.tsx` gives both the same angles. Until the body is there, or where it cannot be, a plain black one in CSS stands in.
-- **Scrolling** is read in one place, `src/follow.ts`, which tells a section how far it has come only while it is near the screen, and never changes how the page scrolls. The hero's camera ends inside the cap of the bar, and `Hero.tsx` cuts the next section to the shape of that cap until it fills the screen, so the story is seen through the end of the bar.
+- **Scrolling** is read in one place, `src/follow.ts`, which tells a section how far it has come only while it is near the screen, and never changes how the page scrolls. The hero's camera ends inside the cap of the bar, and `Hero.tsx` cuts the next section to the shape of that cap until it fills the screen, so the story is seen through the end of the bar. The bar stays pinned under the story for one more screen, because a fast scroll can outrun the drawing, and a jump past the dive opens the story at once.
 - **Without motion, scripts or WebGL** the page is complete. The server renders every section in its finished state, and a section only winds itself back to animate after hydration, and only if the visitor has not asked for reduced motion. Where the bar cannot be drawn, pictures of it from `public/stage/` stand in.
 
 Those pictures and `public/og-image.png` are taken from the renderer itself.

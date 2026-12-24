@@ -89,11 +89,8 @@
   translate: 0 -50%;
 }
 
-/* On its own color a stamp is cut from ink. */
 .finale-summary .stamp {
   margin-left: 0.5em;
-  background: var(--ink);
-  color: var(--accent);
   font-size: 0.55em;
   vertical-align: 0.3em;
 }

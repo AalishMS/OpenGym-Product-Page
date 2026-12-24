@@ -89,7 +89,7 @@ export function Demo() {
   const reset = () => setSets(freshSets());
 
   return (
-    <section id="demo" className="demo" data-ground="paper" aria-labelledby="demo-title">
+    <section id="demo" className="demo" data-ground="accent" aria-labelledby="demo-title">
       <div className="demo-head wrap">
         <Title id="demo-title" lines={demo.headline} />
         <p className="lede">{demo.hint}</p>

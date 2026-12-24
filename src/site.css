@@ -337,6 +337,12 @@ section[id],
   rotate: -7deg;
 }
 
+/* On its own color a stamp is cut from ink. */
+[data-ground='accent'] .stamp {
+  background: var(--ink);
+  color: var(--accent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .stamp {
     animation: stamp 300ms cubic-bezier(0.6, 0, 0.9, 0.4) backwards;
