@@ -208,6 +208,11 @@
 
 /* The footer holds the same links, for the few who cannot open this one. */
 @media (scripting: none) {
+  /* Nothing would tell it what color it is on, so it stays at the top of the page. */
+  .header {
+    position: absolute;
+  }
+
   .header-toggle {
     display: none;
   }

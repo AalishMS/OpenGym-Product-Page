@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
 import { useMotionValueEvent, useSpring } from 'framer-motion';
 import { config } from '../config';
 import { CLOSE, ease, useFollowed } from '../follow';
@@ -98,6 +98,9 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
   );
 }
 
+/** How a chapter's own phone stands where nothing moves. */
+const atRest = (turn: number): Pose => ({ rx: 5, ry: turn * -14, rz: turn });
+
 /** Each chapter's own phone, for screens with no room to stand one beside the text. */
 function ChapterPhone({ index }: { index: number }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -123,10 +126,15 @@ function ChapterPhone({ index }: { index: number }) {
     else if (value < 0.05) setPlaying(false);
   };
   useMotionValueEvent(at, 'change', stand);
+  // Motion can be switched on or off while the page is open.
+  useEffect(() => {
+    device.current?.pose(plays ? poseOf(at.get()) : atRest(turn));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `poseOf` only changes with `turn`
+  }, [plays, turn, at]);
 
   return (
     <div className="story-inline" ref={holder}>
-      <Device pose={plays ? poseOf(0) : { rx: 5, ry: turn * -14, rz: turn }} ref={device}>
+      <Device pose={plays ? poseOf(0) : atRest(turn)} ref={device}>
         <AppMockup screen={chapters[index].screen} play={plays ? playing : undefined} />
       </Device>
     </div>

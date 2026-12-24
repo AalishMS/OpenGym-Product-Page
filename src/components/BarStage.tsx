@@ -76,8 +76,10 @@ async function build(first: Scene) {
   new ResizeObserver(() => mine.stage!.resize()).observe(canvas);
   // Plates are lettered in the page's own face, which may still be on its way.
   document.fonts.load(LETTERS).then(() => mine.stage!.restamp()).catch(() => {});
-  // The scene it was built for sets itself up either way, even if the bar goes straight on.
-  for (const scene of [first, waiting]) if (scene && scenes.has(scene)) carry(scene);
+  // The scene it was built for sets itself up either way, even if the bar goes straight on
+  // to the one on screen, which need not be the one that asked last.
+  const next = [...scenes].find((scene) => scene.inSight) ?? waiting;
+  for (const scene of [first, next]) if (scene && scenes.has(scene)) carry(scene);
   waiting = null;
 }
 

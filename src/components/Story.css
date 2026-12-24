@@ -45,6 +45,14 @@
   to { clip-path: none; }
 }
 
+/* On paper there is nothing to scroll it open with. */
+@media print {
+  .story {
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
+}
+
 .story-chapter {
   display: grid;
   /* A long title must not push the column wider than the page. */

@@ -59,6 +59,9 @@ function App({ path }: { path: string }) {
   }, []);
   useEffect(() => {
     if (!window.location.hash) return;
+    // Back, forward and reload return people to where they were, not to where the link once took them.
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (visit?.type === 'reload' || visit?.type === 'back_forward') return;
     // The browser went there before the page knew how tall it is; go again once it does.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {

@@ -25,6 +25,18 @@
   pointer-events: none;
 }
 
+/* The graphics card may go away for good. Its last picture goes with it. */
+.device:not([data-drawn]) .device-picture {
+  visibility: hidden;
+}
+
+/* A phone out of sight is hidden, but paper shows all of them. */
+@media print {
+  .device {
+    visibility: visible !important;
+  }
+}
+
 .device-body {
   position: relative;
   aspect-ratio: 454 / 982;

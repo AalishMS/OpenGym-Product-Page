@@ -93,7 +93,14 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     const [live, next] = [stage.current, beyondRef.current];
     const { top, height: length, view: height } = place.current;
     const passed = -top - (length - height * (1 + UNDER)) > height * 0.3;
-    if (!next || reduced || !(live || passed)) return;
+    if (!next) return;
+    if (reduced) {
+      // There is no dive to open it, and motion may have been switched off half way through one.
+      next.style.clipPath = next.style.opacity = '';
+      shown.current = { path: '', seen: '' };
+      return;
+    }
+    if (!live && !passed) return;
     const { innerWidth: width } = window;
     const { x, y, radius, open } = live?.cap() ?? { x: 0, y: 0, radius: 0, open: 0 };
     let [path, seen] = ['circle(0)', ''];
@@ -106,6 +113,8 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     if (shown.current.seen !== seen) next.style.opacity = seen;
     shown.current = { path, seen };
   }, [beyondRef, reduced]);
+
+  useEffect(reveal, [reveal]);
 
   useFollow(section, (now) => {
     const over = progress() === 1 && now.height === place.current.height && now.view === place.current.view;
@@ -199,6 +208,8 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     if (window.scrollY > window.innerHeight * 0.5) {
       ready?.load(OPENING_LOAD, { instant: true });
       put(OPENING_LOAD);
+      // No plate lands to hand its weight to the headline.
+      headline.current?.carry(OPENING_LOAD);
       aim(true);
       return;
     }
