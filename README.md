@@ -38,8 +38,8 @@ stretching; long web captures trim empty space below the journal.
 - **Set logging demo:** log three sets the way the app does, plate by plate, with last time's numbers, live volume and estimated 1RM, and a stamp for a new record, judged by the app's own rules (`src/records.ts`).
 - **Progress chart:** twelve weeks of a lift, drawn as you scroll, readable by pointer, touch and keyboard.
 - **Offline switch:** cut the signal and the sets keep saving. It also reacts when the visitor really goes offline.
-- **History timeline:** nine months of the app's own screens, as a stack to play, drag, swipe or step through.
 - **Theme switcher:** the app's 8 accents as plates, plus light and dark. A choice floods the whole page, using the same tone solver as the app, and is remembered.
+- **History timeline:** nine months of the app's own screens, as a stack to play, drag, swipe or step through.
 - **Release history:** every version with search, each number as heavy as the release changed.
 - **FAQ:** price, accounts, installation, weight suggestions, sync, and the AI Coach.
 
