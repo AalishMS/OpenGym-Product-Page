@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { animate, inView as whenInView, useInView, useMotionValue, useMotionValueEvent, type AnimationPlaybackControls } from 'framer-motion';
 import { config } from '../config';
+import { whenCalm } from '../follow';
 import { historyEnd, historyMilestones, historyStart } from '../history';
 import { useReleaseData } from '../releaseContext';
 import { useMedia } from '../useMedia';
@@ -64,6 +65,27 @@ function stand(card: HTMLElement, ahead: number) {
     card.style.opacity = String(clamp(DEEP - back));
     shade.style.opacity = String(clamp(back * 0.19, 0, 0.86));
   }
+}
+
+/**
+ * Waits until the scrolling slows, and then for the first few pictures if they
+ * come soon. Returns how to call it off.
+ */
+function whenReady(stage: HTMLElement, then: () => void) {
+  let off = false;
+  const stop = whenCalm(async () => {
+    const first = [...stage.querySelectorAll('img')].slice(0, 8);
+    const loaded = first.map((image) => {
+      image.loading = 'eager';
+      return image.decode().catch(() => {});
+    });
+    await Promise.race([Promise.all(loaded), new Promise((resolve) => window.setTimeout(resolve, 1200))]);
+    if (!off) then();
+  });
+  return () => {
+    off = true;
+    stop();
+  };
 }
 
 function Chevron({ back = false }: { back?: boolean }) {
@@ -145,12 +167,21 @@ export function History() {
     else motion.current = animate(front, to, { type: 'spring', stiffness: 190, damping: 27, mass: 0.9 });
   };
 
-  // Seen for the first time, it plays forward, unless someone has already picked a version.
+  // Seen for the first time by someone who stops there, it plays forward, unless they have already picked a version.
   useEffect(() => {
     if (started) return;
     front.jump(plays ? 0 : last);
     arrange(front.get());
-    if (plays) return whenInView(stage.current!, () => play(), { amount: 0.35 });
+    if (!plays) return;
+    let callOff = () => {};
+    const stop = whenInView(stage.current!, () => {
+      callOff = whenReady(stage.current!, play);
+      return () => callOff();
+    }, { amount: 0.35 });
+    return () => {
+      stop();
+      callOff();
+    };
   }, [plays, started, front, arrange, play]);
   useEffect(() => () => motion.current?.stop(), []);
 
@@ -162,7 +193,7 @@ export function History() {
   }, [onScreen]);
 
   // Versions go by too fast to load on the way, so have them ready before then:
-  // in the order they play, and a few at a time, as asking for all of them at once holds up the scroll.
+  // in the order they play, a few at a time and not in the middle of a fling, as all of that holds up the scroll.
   useEffect(() => {
     if (!near) return;
     const images = stage.current!.querySelectorAll('img');
@@ -175,8 +206,13 @@ export function History() {
         await image.decode().catch(() => {});
       }
     };
-    for (let line = 0; line < 4; line++) void load();
-    return () => { gone = true; };
+    const stop = whenCalm(() => {
+      for (let line = 0; line < 4; line++) void load();
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
   }, [near]);
 
   // Left and right step through versions while the section is on screen, no focus needed.

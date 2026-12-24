@@ -101,6 +101,23 @@ export function useFollowed(target: RefObject<HTMLElement | null>, read: (place:
   return value;
 }
 
+/**
+ * Calls back once the page moves slower than half a screen a second. For work
+ * that is only worth its frames to someone who has stopped to look.
+ */
+export function whenCalm(then: () => void) {
+  const { innerHeight } = window;
+  let last = window.scrollY;
+  const timer = window.setInterval(() => {
+    const moved = Math.abs(window.scrollY - last);
+    last = window.scrollY;
+    if (moved > innerHeight * 0.06) return;
+    window.clearInterval(timer);
+    then();
+  }, 120);
+  return () => window.clearInterval(timer);
+}
+
 /** Closes on what it follows in under a fifth of a second and never swings past it. Rounds off a wheel's steps. */
 export const CLOSE = { stiffness: 900, damping: 60, mass: 1, restDelta: 0.0002, restSpeed: 0.002 } as const;
 
