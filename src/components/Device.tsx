@@ -142,21 +142,21 @@ export function Device({ children, pose, ref, className = '' }: {
     });
     // Every raised part is a layer of its own. Out of sight they would still be sorted and drawn, frame after frame.
     seen.current = false;
-    element.style.visibility = 'hidden';
+    element.dataset.away = '';
     const sight = inView(element, () => {
       seen.current = true;
-      element.style.visibility = '';
+      delete element.dataset.away;
       again();
       return () => {
         seen.current = false;
-        element.style.visibility = 'hidden';
+        element.dataset.away = '';
       };
     }, { margin: '30% 0px' });
     return () => {
       gone = true;
       size.disconnect();
       sight();
-      element.style.visibility = '';
+      delete element.dataset.away;
       seen.current = true;
     };
   }, [deep, paint]);

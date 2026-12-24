@@ -30,10 +30,24 @@
   visibility: hidden;
 }
 
-/* A phone out of sight is hidden, but paper shows all of them. */
-@media print {
-  .device {
-    visibility: visible !important;
+/*
+ * A phone out of sight is not drawn. Its screen is skipped as a whole: hiding it
+ * by visibility, which is inherited, would style all of it again each time.
+ */
+@media screen {
+  .device[data-away] > .device-picture,
+  .device[data-away] :is(.device-back, .device-slice) {
+    visibility: hidden;
+  }
+
+  .device[data-away] .device-face {
+    content-visibility: hidden;
+  }
+
+  @supports not (content-visibility: hidden) {
+    .device[data-away] .device-face {
+      visibility: hidden;
+    }
   }
 }
 
