@@ -13,7 +13,7 @@ const { chapters } = config.story;
 const last = chapters.length - 1;
 
 /** How many screens tall each chapter is where the phone is pinned. Its text stands in the middle of it. */
-const SCREENS = [1.4, 1.1, 1.1] as const;
+const SCREENS = [1.4, 1, 1] as const;
 /** The middle of each chapter, in screens from the top of the first. */
 const MIDDLES = SCREENS.map((height, i) => SCREENS.slice(0, i).reduce((sum, each) => sum + each, 0) + height / 2);
 

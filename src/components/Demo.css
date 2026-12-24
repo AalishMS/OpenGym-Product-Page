@@ -261,7 +261,7 @@
 /* On a phone the plates are small, so the set stands clear above and below them. */
 @media (max-width: 719px), (max-width: 859px) and (min-height: 600px) {
   .demo {
-    --metre: calc(100vw / 1.9);
+    --metre: calc(100vw / 1.7);
   }
 
   .demo-set {

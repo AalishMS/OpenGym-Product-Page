@@ -176,11 +176,11 @@ export function PlateBar({ kg, ref, rider, className = '' }: {
         </linearGradient>
         {/* A pattern on one rectangle. Drawn as a path of separate lines, it cost Chromium another part of the page when several tabs shared the graphics card. */}
         <linearGradient id={`${paint}grooves`} gradientUnits="userSpaceOnUse" x1={GROOVE.from} x2={GROOVE.from + GROOVE.every} spreadMethod="repeat">
-          <stop offset="0" stopColor="#2c3032" stopOpacity="0.32" />
-          <stop offset={GROOVE.wide / GROOVE.every} stopColor="#2c3032" stopOpacity="0.32" />
+          <stop offset="0" stopColor="#2c3032" stopOpacity="0.2" />
+          <stop offset={GROOVE.wide / GROOVE.every} stopColor="#2c3032" stopOpacity="0.2" />
           <stop offset={(GROOVE.wide + 0.6) / GROOVE.every} stopColor="#2c3032" stopOpacity="0" />
           <stop offset={1 - 0.6 / GROOVE.every} stopColor="#2c3032" stopOpacity="0" />
-          <stop offset="1" stopColor="#2c3032" stopOpacity="0.32" />
+          <stop offset="1" stopColor="#2c3032" stopOpacity="0.2" />
         </linearGradient>
       </defs>
       <g ref={body}>
