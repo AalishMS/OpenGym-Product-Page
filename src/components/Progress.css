@@ -251,7 +251,7 @@ html[data-appearance='dark'] .progress-dot::before {
   font-size: var(--size-small);
 }
 
-@media (min-width: 860px) {
+@media (min-width: 860px), (min-width: 720px) and (max-height: 599px) {
   .progress-head {
     grid-template-columns: auto minmax(0, 28rem);
     justify-content: space-between;

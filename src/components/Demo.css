@@ -231,7 +231,7 @@
   pointer-events: none;
 }
 
-@media (min-width: 860px) {
+@media (min-width: 860px), (min-width: 720px) and (max-height: 599px) {
   .demo-head {
     grid-template-columns: 1fr 1fr;
     align-items: end;
@@ -259,7 +259,7 @@
 }
 
 /* On a phone the plates are small, so the set stands clear above and below them. */
-@media (max-width: 859px) {
+@media (max-width: 719px), (max-width: 859px) and (min-height: 600px) {
   .demo {
     --metre: calc(100vw / 1.9);
   }

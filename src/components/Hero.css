@@ -360,6 +360,27 @@
 /* ─── A phone on its side: the words keep left, the bar keeps right ─── */
 
 @media (max-height: 499px) and (min-aspect-ratio: 1 / 1) {
+  /* All three at once, and clear of the plates. */
+  .hero:not([data-still]) .hero-facts {
+    top: calc(var(--header) + 0.25rem);
+    gap: 0.9rem;
+    padding-top: 0;
+  }
+
+  .hero:not([data-still]) .hero-facts li {
+    gap: 0.3rem;
+    max-width: 40vw;
+  }
+
+  .hero:not([data-still]) .hero-facts strong {
+    font-size: 1.625rem;
+  }
+
+  .hero:not([data-still]) .hero-facts span {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
   .hero-first {
     min-height: 340px;
     padding-top: calc(var(--header) - 6px);

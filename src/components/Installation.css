@@ -88,7 +88,7 @@
   100% { translate: 0 0; }
 }
 
-@media (min-width: 860px) {
+@media (min-width: 860px), (min-width: 720px) and (max-height: 599px) {
   .install-head {
     grid-template-columns: auto minmax(0, 29rem);
     justify-content: space-between;
@@ -124,7 +124,7 @@
   }
 }
 
-@media (max-width: 859px) {
+@media (max-width: 719px), (max-width: 859px) and (min-height: 600px) {
   .install-steps li {
     display: grid;
     grid-template-columns: 5.5rem 1fr;
@@ -140,4 +140,16 @@
 /* On a phone the number turns heavy at once; easing it there would hold up the scroll. */
 @media (hover: none) {
   .install-number { transition: color 300ms; }
+}
+
+/* A phone on its side: the headline makes room for the button beside it. */
+@media (min-width: 720px) and (max-height: 599px) {
+  .install-head {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .install .title {
+    --size-title: min(5.4vw, 5rem);
+  }
 }

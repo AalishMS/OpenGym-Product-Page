@@ -135,7 +135,7 @@
   --screen-w: min(66vw, 300px);
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 720px) and (max-height: 599px) {
   .yours-layout {
     grid-template: 'text stage' auto 'rack stage' auto 'looks stage' auto / minmax(0, 1fr) minmax(0, 0.82fr);
     gap: clamp(1.25rem, 3.6svh, 2.75rem) 4rem;
@@ -166,6 +166,40 @@
 
   .choice button {
     padding-inline: clamp(0.8rem, 1.5vw, 1.35rem);
+  }
+}
+
+/* A phone on its side: still side by side, but taller than the screen. */
+@media (min-width: 720px) and (max-height: 599px) {
+  .yours-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem 2rem;
+    align-items: start;
+    padding-block: clamp(2.5rem, 12svh, 4rem);
+  }
+
+  .yours .title {
+    --size-title: min(8.6vw, 5rem);
+  }
+
+  .disc-face {
+    width: clamp(62px, 8.6vw, 120px);
+  }
+
+  .yours-stage {
+    gap: 1.5rem;
+  }
+
+  .yours-note {
+    margin-top: -0.75rem;
+  }
+
+  .yours-phone .device {
+    --screen-w: min(24vw, 240px);
+  }
+
+  .choice button {
+    padding-inline: clamp(0.55rem, 1.4vw, 1.35rem);
   }
 }
 
