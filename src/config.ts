@@ -10,8 +10,6 @@ const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
 
 const firstRelease = releases[releases.length - 1];
-const releaseSpanDays =
-  (Date.parse(releases[0].date) - Date.parse(firstRelease.date)) / 86_400_000;
 
 export const config = {
   brand: {
@@ -94,7 +92,7 @@ export const config = {
     resetLabel: 'Start over',
     prLabel: 'New PR',
     volumeLabel: 'Volume',
-    e1rmLabel: 'Top estimated 1RM',
+    e1rmLabel: 'Best estimated 1RM',
     note: 'Sample data. It never leaves this page.',
   },
 
@@ -112,7 +110,7 @@ export const config = {
     points: [100, 102.5, 105, 105, 107.5, 110, 110, 112.5, 115, 117.5, 117.5, 122.5],
   },
   history: {
-    headline: ['Eight months', 'of changes.'],
+    headline: ['Nine months', 'of changes.'],
     description: 'What the app looked like along the way.',
     // Only one hint shows: the first with a mouse or trackpad, the second on touch screens.
     hint: {
@@ -125,11 +123,10 @@ export const config = {
     noScreens: 'No screenshots survived from day zero.',
     previous: 'Previous version',
     next: 'Next version',
-    stats: { commits: 'commits', contributors: 'contributors', linesOfCode: 'lines of code' },
   },
   changelog: {
     title: `${releases.length} releases since ${formatDate(firstRelease.date, { month: 'long', year: 'numeric' })}.`,
-    description: `A new version about every ${Math.round(releaseSpanDays / (releases.length - 1))} days. Here's what changed lately.`,
+    description: 'Here’s what changed lately.',
     count: 3,
     changesLabel: 'changes',
     allLabel: 'All releases',
@@ -137,7 +134,7 @@ export const config = {
 
   offline: {
     /** The first line answers to the switch; the second never changes. */
-    signal: { off: 'No', on: 'Full', noun: 'signal.' },
+    signal: { off: 'No', on: 'Got', noun: 'signal?' },
     promise: 'Keep lifting.',
     description: 'Your plans, sets and history are on your phone. Basement gym, dead Wi-Fi, flight mode: you log the same way.',
     accountNote: 'No account needed. Sign in only if you want sync.',
@@ -169,7 +166,7 @@ export const config = {
   installation: {
     linkLabel: 'Installation help',
     headline: ['Install it once.', 'It updates itself.'],
-    description: 'OpenGym isn’t on the Play Store. You install an APK from GitHub, and after that the app tells you when there’s a new version.',
+    description: 'OpenGym isn’t on the Play Store, so you install an APK from GitHub. After that it downloads new versions on Wi-Fi, and you tap Update now.',
     releaseLabel: 'View release details',
     steps: [
       {
@@ -182,7 +179,7 @@ export const config = {
       },
       {
         title: 'Allow the install',
-        description: 'Android asks before a browser or Files can install an app. Allow it, and turn it off again afterward.',
+        description: 'Android asks before a browser or Files can install an app. Allow it, then turn it off again. Updates don’t need it.',
       },
       {
         title: 'Start training',
@@ -421,7 +418,7 @@ export const mockupData = {
       { label: '30 Nov', volume: 11600 },
       { label: '7 Dec', volume: 19540 },
       { label: '14 Dec', volume: 20694, selected: true },
-      { label: '21 Dec', volume: 7400, current: true },
+      { label: '21 Dec', volume: 19870, current: true },
     ],
     workoutStats: [
       { label: 'Workouts', value: '3' },
@@ -436,9 +433,9 @@ export const mockupData = {
     ],
     days: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     /** Days counted from the first Monday shown; the calendar ends today. */
-    trainingDays: [113, 114, 116, 118, 120, 121, 123, 125, 127, 128, 131, 132, 134, 135, 138, 141, 142, 144, 146, 148, 149, 152, 154],
-    today: 155,
-    calendarCaption: '23 training days in 23 weeks', todayLabel: 'Today',
+    trainingDays: [0, 2, 4, 7, 9, 11, 12, 14, 16, 19, 21, 23, 25, 28, 30, 32, 33, 36, 38, 40, 42, 44, 46, 49, 51, 53, 56, 60, 70, 72, 74, 77, 79, 81, 82, 84, 86, 88, 92, 94, 96, 98, 100, 102, 105, 107, 109, 110, 112, 114, 116, 119, 121, 124, 126, 128, 130, 133, 136, 140, 142, 144, 147, 149, 151, 154, 156, 158],
+    today: 159,
+    calendarCaption: '68 training days in 23 weeks', todayLabel: 'Today',
   },
   screenLabels: { plan: 'Home', log: 'Workout', progress: 'Statistics', keypad: 'Keypad' },
 } as const;

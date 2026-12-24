@@ -142,31 +142,10 @@
 
 .history-summary {
   /* Holds the longest entry, so the page below stays put while versions go by. */
-  min-height: 11.5em;
+  min-height: 4.8em;
   max-width: 34em;
   margin-top: 0.6rem;
   color: var(--text-2);
-}
-
-.history-stats {
-  display: flex;
-  gap: clamp(1.25rem, 3vw, 2.75rem);
-}
-
-.history-stats div {
-  display: flex;
-  flex-direction: column-reverse;
-}
-
-.history-stats dd {
-  font-size: clamp(1.375rem, 2vw, 2.125rem);
-  font-variation-settings: 'wght' 640, 'wdth' 104;
-  line-height: 1.15;
-}
-
-.history-stats dt {
-  color: var(--text-2);
-  font-size: var(--size-small);
 }
 
 /* ─── The timeline is a bar, loaded with every release ─── */
@@ -352,7 +331,7 @@
   }
 
   .history-summary {
-    min-height: 14em;
+    min-height: 6.4em;
   }
 
   .history-months span:nth-child(even) {

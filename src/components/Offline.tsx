@@ -34,7 +34,7 @@ export function Offline() {
   // first time, the signal goes, and the workout doesn't.
   useEffect(() => {
     if (!seen) return;
-    const cut = window.setTimeout(() => setLost(true), 1900);
+    const cut = window.setTimeout(() => setLost(true), 1200);
     return () => window.clearTimeout(cut);
   }, [seen]);
 

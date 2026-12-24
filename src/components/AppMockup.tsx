@@ -302,8 +302,8 @@ function Statistics({ play, dark }: { play: Play; dark: boolean }) {
               <div className="replica-calendar-days">{stats.days.map((day, i) => <span key={i}>{day}</span>)}</div>
               <div className="replica-calendar-cells">
                 {Array.from({ length: stats.today + 1 }, (_, i) => {
-                  const nth = trainingDays.indexOf(i);
-                  return <i key={i} className={`${nth >= 0 ? 'trained' : ''} ${i === stats.today ? 'today' : ''}`} style={nth >= 0 ? order(nth) : undefined} />;
+                  const trained = trainingDays.includes(i);
+                  return <i key={i} className={`${trained ? 'trained' : ''} ${i === stats.today ? 'today' : ''}`} style={trained ? order(Math.floor(i / 7)) : undefined} />;
                 })}
               </div>
             </div>

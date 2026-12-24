@@ -5,7 +5,6 @@ import { historyEnd, historyMilestones, historyStart } from '../history';
 import { useReleaseData } from '../releaseContext';
 import { useMedia } from '../useMedia';
 import { useReducedMotion } from '../useReducedMotion';
-import { AnimatedNumber } from './AnimatedNumber';
 import { RollingFigure } from './RollingFigure';
 import { Title } from './Title';
 import './History.css';
@@ -255,11 +254,6 @@ export function History() {
           <p className="history-date">{formatDate(milestone.date, { month: 'long', day: 'numeric' })}, {milestone.version}</p>
           <h3>{milestone.title}</h3>
           <p className="history-summary">{milestone.summary}</p>
-          <dl className="history-stats">
-            <div><dt>{copy.stats.commits}</dt><dd className="figure"><AnimatedNumber value={milestone.commits} /></dd></div>
-            <div><dt>{copy.stats.contributors}</dt><dd className="figure"><AnimatedNumber value={milestone.contributors} /></dd></div>
-            <div><dt>{copy.stats.linesOfCode}</dt><dd className="figure"><AnimatedNumber value={milestone.linesOfCode} /></dd></div>
-          </dl>
         </div>
 
         <div
