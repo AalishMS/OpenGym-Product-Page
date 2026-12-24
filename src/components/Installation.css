@@ -53,7 +53,8 @@
   letter-spacing: -0.05em;
   color: var(--text-2);
   transform-origin: 0 100%;
-  transition: font-variation-settings 520ms var(--settle), color 300ms;
+  /* It leaves the ground light and lands heavy: the weight goes on at the top of the hop, in one redraw. */
+  transition: font-variation-settings 0s 200ms, color 300ms;
 }
 
 [data-reached] > .install-number {
