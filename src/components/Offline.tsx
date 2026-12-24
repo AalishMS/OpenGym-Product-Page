@@ -73,7 +73,6 @@ export function Offline() {
             <span className="offline-promise" aria-hidden="true">{copy.promise}</span>
           </h2>
           <p className="lede">{copy.description}</p>
-          <p className="offline-account">{copy.accountNote}</p>
           <button
             type="button"
             className="offline-switch"

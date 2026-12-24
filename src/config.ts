@@ -134,10 +134,9 @@ export const config = {
 
   offline: {
     /** The first line answers to the switch; the second never changes. */
-    signal: { off: 'No', on: 'Got', noun: 'signal?' },
+    signal: { off: 'No', on: 'Weak', noun: 'signal?' },
     promise: 'Keep lifting.',
     description: 'Your plans, sets and history are on your phone. Basement gym, dead Wi-Fi, flight mode: you log the same way.',
-    accountNote: 'No account needed. Sign in only if you want sync.',
     switchLabel: 'Offline mode',
     offlineStatus: 'No connection.',
     onlineStatus: 'Connected.',
@@ -165,7 +164,7 @@ export const config = {
 
   installation: {
     linkLabel: 'Installation help',
-    headline: ['Install it once.', 'It updates itself.'],
+    headline: ['Install it once.', 'Update with a tap.'],
     description: 'OpenGym isn’t on the Play Store, so you install an APK from GitHub. After that it downloads new versions on Wi-Fi, and you tap Update now.',
     releaseLabel: 'View release details',
     steps: [
@@ -323,8 +322,6 @@ export const config = {
 export function configForReleases(history: readonly Release[]) {
   const latest = history[0];
   const oldest = history.reduce((a, b) => a.date < b.date ? a : b);
-  const newest = history.reduce((a, b) => a.date > b.date ? a : b);
-  const spanDays = (Date.parse(newest.date) - Date.parse(oldest.date)) / 86_400_000;
   return {
     ...config,
     links: { ...config.links, download: latest.apkUrl || latest.url, latestRelease: latest.url },
@@ -335,9 +332,6 @@ export function configForReleases(history: readonly Release[]) {
     changelog: {
       ...config.changelog,
       title: `${history.length} releases since ${formatDate(oldest.date, { month: 'long', year: 'numeric' })}.`,
-      description: history.length > 1
-        ? `A new version about every ${Math.max(1, Math.round(spanDays / (history.length - 1)))} days. Here's what changed lately.`
-        : "Here's what changed in the latest release.",
     },
   };
 }

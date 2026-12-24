@@ -77,11 +77,6 @@
   margin-top: 1.75rem;
 }
 
-.offline-account {
-  margin-top: 1rem;
-  font-weight: 700;
-}
-
 .offline-switch {
   display: inline-flex;
   align-items: center;
