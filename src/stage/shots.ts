@@ -112,7 +112,7 @@ export function cameraAt(shots: readonly Shot[], progress: number, aspect: numbe
   return camera;
 }
 
-const FINALE_WIDE: Camera = { yaw: 32, pitch: 4.5, distance: 3.75, x: 0.04, y: 0.405, fov: 26, left: 0, up: 0 };
+const FINALE_WIDE: Camera = { yaw: 32, pitch: 4.5, distance: 3.8, x: 0.04, y: 0.43, fov: 26, left: 0, up: 0 };
 
 /** Far enough round to see the faces of the plates, with the bar near the bottom of the screen before it is pulled and across the middle after. */
 export const FINALE: Record<Frame, Camera> = {

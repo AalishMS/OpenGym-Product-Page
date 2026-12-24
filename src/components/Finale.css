@@ -29,7 +29,7 @@
 /* Hangs from the bar, and comes up with it. */
 .finale-hung {
   position: absolute;
-  inset: 68.5cqh 0 auto;
+  inset: 69.5cqh 0 auto;
   display: grid;
   gap: 1.5rem 4rem;
 }
