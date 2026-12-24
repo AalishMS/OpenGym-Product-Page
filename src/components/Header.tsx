@@ -18,11 +18,13 @@ interface Under {
   away: boolean;
   /** True at the very top of the page, before any of it has moved under the header. */
   clear: boolean;
+  /** True over the first section, which has a download button of its own. */
+  first: boolean;
 }
 
 /** Which ground the header is over. A scene can change its answers as it plays, with data-under and data-scene. */
 function useUnder(): Under {
-  const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true });
+  const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true, first: true });
   useEffect(() => {
     let frame = 0;
     /** Each section with where it starts and ends, from the top of the screen. */
@@ -30,13 +32,16 @@ function useUnder(): Under {
     const decide = () => {
       frame = 0;
       const line = 36;
-      const clear = [...spans.values()][0][0] > -1;
+      const [[opening, [start]]] = spans;
+      const clear = start > -1;
       for (const [section, [top, bottom]] of spans) {
         if (top > line || bottom <= line) continue;
         const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
         const away = section.dataset.scene === 'full';
+        // The opening still lies under the section it opens onto, and says so.
+        const next = { ground, away, clear, first: section === opening && ground === section.dataset.ground };
         setUnder((current) => (
-          current.ground === ground && current.away === away && current.clear === clear ? current : { ground, away, clear }
+          (Object.keys(next) as (keyof Under)[]).every((key) => current[key] === next[key]) ? current : next
         ));
         return;
       }
@@ -131,6 +136,18 @@ export function Header() {
             Download <span>{config.hero.versionShort}</span>
           </a>
         </nav>
+
+        {/* On a phone the one above is inside the menu. This one comes once the first screen's own has gone. */}
+        <a
+          className="header-get"
+          href={config.links.download}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Download for Android"
+          data-shown={(!under.first && !open) || undefined}
+        >
+          Download
+        </a>
 
         <button
           ref={toggle}
