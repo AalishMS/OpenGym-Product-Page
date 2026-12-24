@@ -90,9 +90,9 @@ function App({ path }: { path: string }) {
             <Demo />
             <Progress />
             <Offline />
+            <Personalization />
             <History />
             <Changelog />
-            <Personalization />
             <Installation />
             <FAQ />
             <Finale />
