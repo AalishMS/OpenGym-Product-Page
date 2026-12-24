@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repository contains the OpenGym product and download website, built with React 19, TypeScript, and Vite. Application code lives in `src/`: `main.tsx` boots the app, `App.tsx` assembles page sections, and `config.ts` centralizes copy, links, FAQ content, sample data, and theme palettes. Keep reusable page sections in `src/components/`, pairing each component with its CSS file (for example, `Hero.tsx` and `Hero.css`). `src/stage/` is the 3D barbell and the plate maths behind it. Static files belong in `public/`; app captures are stored in `public/screenshots/`. Production output is generated in `dist/` and must not be committed.
+This repository contains the OpenGym product and download website, built with React 19, TypeScript, and Vite. Application code lives in `src/`: `main.tsx` boots the app, `App.tsx` assembles page sections, and `config.ts` centralizes copy, links, FAQ content, sample data, and theme palettes. Keep reusable page sections in `src/components/`, pairing each component with its CSS file (for example, `Hero.tsx` and `Hero.css`). `src/stage/` is the 3D barbell, the bodies of the phones, and the plate maths. Static files belong in `public/`; app captures are stored in `public/screenshots/`. Production output is generated in `dist/` and must not be committed.
 
 The signed-in web app is a separate entry: `app/index.html` boots `src/app/main.tsx`, and everything under `src/app/` belongs to it (`data/` for the account's rows, the rules shared with the Android app and their tests, `screens/`, `ui/` for its controls and charts, `auth/`, `lib/`, and one stylesheet, `app.css`, scoped by `html[data-og-app]` and `.og-` class names). It shares only `src/index.css` (typefaces and reset), `src/config.ts` and `src/components/previewTone.ts` (the app's colour solver) with the marketing page, whose own tokens and styles are in `src/site.css`. It is not prerendered and must stay out of the sitemap. `README.md` has its data rules and local setup.
 
@@ -29,6 +29,8 @@ Use two-space indentation, single-quoted imports and strings, semicolons, and tr
 - The server renders each section finished. A section that animates starts over after hydration, behind `useMedia('(prefers-reduced-motion: no-preference)')`, so reduced motion and no-script visitors never see an unfinished state.
 - A figure or headline that names a load is as heavy as that load: use `typeAxes` from `src/stage/plates.ts`.
 - Per-frame values go on the element that uses them. A custom property set higher up restyles everything below it on every frame.
+- Read the scroll position through `src/follow.ts` instead of adding scroll listeners or measuring on every frame, and never take over the scrolling itself.
+- Animate with `transform` and `opacity`, or run a transition once: tying a font's weight or a layout property to the scroll makes phones skip frames.
 - After changing the bar, or its first or last shot in `src/stage/shots.ts`, run `node scripts/render-stills.mjs` to retake the pictures that stand in for it and the social preview.
 
 ## Testing Guidelines

@@ -5,6 +5,7 @@
 
 .yours-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
   padding-block: calc(var(--rhythm) * 0.8);
 }
@@ -98,7 +99,7 @@
 
 .choice button {
   min-height: 48px;
-  padding: 0 clamp(0.8rem, 3.4vw, 1.35rem);
+  padding: 0 clamp(0.55rem, 3.4vw, 1.35rem);
   border-radius: 11px;
   color: var(--paper);
   font: 700 clamp(0.875rem, 3.6vw, 1rem) / 1 var(--font-body);

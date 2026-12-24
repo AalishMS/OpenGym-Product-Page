@@ -63,8 +63,8 @@
 }
 
 .demo-weight p {
-  min-width: 3.4em;
-  font-size: clamp(5rem, 9.6vw, 10.5rem);
+  min-width: min(3.4em, 100vw - 2 * var(--gutter) - 144px);
+  font-size: clamp(4rem, 24vw, clamp(5rem, 9.6vw, 10.5rem));
 }
 
 .demo-reps p {

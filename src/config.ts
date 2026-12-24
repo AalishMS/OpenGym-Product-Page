@@ -272,7 +272,7 @@ export const config = {
         id: 'log',
         screen: 'keypad',
         kg: 150,
-        title: ['The whole workout.', 'One screen.'],
+        title: ['Whole workout,', 'one screen.'],
         description:
           'Swipe between plans, scroll through the exercises. Last time’s numbers are already in, so if you hit them again, one tap logs the set. Supersets, or swapping a lift just for today, happen right there too.',
       },

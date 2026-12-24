@@ -34,14 +34,14 @@ stretching; long web captures trim empty space below the journal.
 ## Features
 
 - **A bar you can load:** the hero holds a live 3D barbell. Add or take off plates and they drop into place, the bar bends, and the headline gets heavier with the load. Scrolling walks round the bar and into its end cap; at the bottom of the page the same bar is lifted, with a summary of the visit hanging from it.
-- **One phone, three screens:** a phone built in depth turns from planning to logging to progress, and comes apart in layers while each chapter is read.
+- **One phone, three screens:** a phone built in depth turns from planning to logging to progress, and comes apart in layers while each chapter is read. You first see it through the end of the bar.
 - **Set logging demo:** log three sets the way the app does, plate by plate, with last time's numbers, live volume and estimated 1RM, and a stamp for a new record, judged by the app's own rules (`src/records.ts`).
 - **Progress chart:** twelve weeks of a lift, drawn as you scroll, readable by pointer, touch and keyboard.
 - **Offline switch:** cut the signal and the sets keep saving. It also reacts when the visitor really goes offline.
 - **History timeline:** eight months of the app's own screens, as a stack to play, drag, swipe or step through.
 - **Theme switcher:** the app's 8 accents as plates, plus light and dark. A choice floods the whole page, using the same tone solver as the app, and is remembered.
 - **Release history:** every version with search, each number as heavy as the release changed.
-- **FAQ:** accounts, data export, APK installation, sync, and the AI Coach.
+- **FAQ:** price, accounts, installation, weight suggestions, sync, and the AI Coach.
 
 ## How the page works
 
@@ -52,9 +52,10 @@ sections have scales of their own: the progress chart, whose weeks lie only a
 few plates apart, and the timeline, whose day count is as heavy as the code
 behind it.
 
-- **The bar** (`src/stage/`) is a small WebGL 2 renderer written for this page, with no 3D library: `barbell.ts` holds the scene and its physics, `mesh.ts` the geometry, `shaders.ts` the materials, and `shots.ts` every camera position. `BarStage.tsx` puts it on the page, lowers its resolution on slow machines and stops it off screen.
+- **The bar** (`src/stage/`) is a small WebGL 2 renderer written for this page, with no 3D library: `barbell.ts` holds the scene and its physics, `mesh.ts` the geometry, `shaders.ts` the materials, and `shots.ts` every camera position. `BarStage.tsx` puts it on the page, carries that one bar from the opening to the ending, lowers its resolution on slow machines and stops it off screen.
 - **The colors** are three grounds: `data-ground="accent"`, `"paper"` or `"night"` on a section sets its background, text and controls. The tokens are in `src/site.css`. `src/index.css` is only the base it shares with the web app.
-- **The phone screens** are HTML (`AppMockup.tsx`), so they stay sharp in 3D, follow the chosen accent, and scale with their phone in CSS alone.
+- **The phones** are two things turning as one. The screen is HTML (`AppMockup.tsx`), so it stays sharp in 3D, follows the chosen accent, and its parts can rise off the glass. The body behind it, with its steel band, buttons, cameras and glass, is drawn by a second small WebGL renderer (`phone.ts`, `phoneMesh.ts`, `phoneShaders.ts`), which loads once the opening has settled and serves every phone on the page. `Device.tsx` gives both the same angles. Until the body is there, or where it cannot be, a plain black one in CSS stands in.
+- **Scrolling** is read in one place, `src/follow.ts`, which tells a section how far it has come only while it is near the screen, and never changes how the page scrolls. The hero's camera ends inside the cap of the bar, and `Hero.tsx` cuts the next section to the shape of that cap until it fills the screen, so the story is seen through the end of the bar.
 - **Without motion, scripts or WebGL** the page is complete. The server renders every section in its finished state, and a section only winds itself back to animate after hydration, and only if the visitor has not asked for reduced motion. Where the bar cannot be drawn, pictures of it from `public/stage/` stand in.
 
 Those pictures and `public/og-image.png` are taken from the renderer itself.
@@ -137,10 +138,11 @@ OpenGym_Product_Page/
 ├── src/
 │   ├── app/              # the web app
 │   ├── components/       # one file per section, with its CSS beside it
-│   ├── stage/            # the barbell: plates, geometry, shaders, camera
+│   ├── stage/            # the barbell and the phones' bodies: plates, geometry, shaders, camera
 │   ├── App.tsx           # the order of the sections, and in-page links
 │   ├── config.ts         # copy, links, FAQ, sample data, accents
 │   ├── flood.ts          # the transition that spreads a new look
+│   ├── follow.ts         # the one place that reads the scroll position
 │   ├── history.ts
 │   ├── index.css         # base shared with the web app
 │   ├── records.ts        # the app's 1RM and record rules, for the demo

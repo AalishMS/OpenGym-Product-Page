@@ -46,6 +46,8 @@
 
 .story-chapter {
   display: grid;
+  /* A long title must not push the column wider than the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(1.75rem, 6vw, 3rem);
   padding-top: var(--rhythm);
 }
@@ -62,7 +64,8 @@
 }
 
 .story-chapter .title {
-  --size-title: clamp(2.65rem, 5.3vw, 5.75rem);
+  --size-title: clamp(2.65rem, 4.7vw, 5.4rem);
+  --fit: 8.9;
 }
 
 .story-chapter .lede {
@@ -165,7 +168,7 @@
 @media (min-width: 1000px) {
   @media (max-height: 599px), (prefers-reduced-motion: reduce), (scripting: none) {
     .story-chapter {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: center;
     }
 
