@@ -1,4 +1,4 @@
-import { compile, uniforms, upload, type Part } from './gl';
+import { Smooth, compile, uniforms, upload, type Part } from './gl';
 import { phoneMesh } from './phoneMesh';
 import type { Stance } from './phoneRoom';
 import { phoneFragment, phoneVertex } from './phoneShaders';
@@ -37,12 +37,13 @@ export class PhoneStudio {
   private readonly program: WebGLProgram;
   private readonly at: ReturnType<typeof uniforms>;
   private readonly body: Part;
+  private readonly smooth: Smooth;
   lost = false;
 
   static async create() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
     if (!gl) throw new Error('WebGL2 is not available');
     const { phone } = await compile(gl, { phone: [phoneVertex, phoneFragment] });
     if (gl.isContextLost()) throw new Error('The graphics card went away');
@@ -54,6 +55,7 @@ export class PhoneStudio {
     this.program = program;
     this.at = uniforms(gl);
     this.body = upload(gl, phoneMesh());
+    this.smooth = new Smooth(gl);
     gl.canvas.addEventListener('webglcontextlost', () => (this.lost = true));
   }
 
@@ -67,10 +69,9 @@ export class PhoneStudio {
       room.width = Math.max(room.width, width);
       room.height = Math.max(room.height, height);
     }
+    this.smooth.begin();
     gl.viewport(0, room.height - height, width, height);
     gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(program);
     gl.uniformMatrix3fv(at(program, 'uTurn'), false, rotation(stance));
     gl.uniform1f(at(program, 'uAway'), stance.z);
@@ -79,6 +80,7 @@ export class PhoneStudio {
     gl.uniform3fv(at(program, 'uAccent'), linear(look.accent));
     gl.bindVertexArray(this.body.vao);
     gl.drawElements(gl.TRIANGLES, this.body.count, gl.UNSIGNED_SHORT, 0);
+    this.smooth.end();
     onto.clearRect(0, 0, width, height);
     onto.drawImage(room, 0, 0, width, height, 0, 0, width, height);
     return true;

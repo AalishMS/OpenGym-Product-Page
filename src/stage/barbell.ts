@@ -1,6 +1,6 @@
 import { BAR_KG, PLATES, PLATE_COAT, PLATE_SIZE, formatKg, platesPerSide, type Plate } from './plates';
 import { CAP_RADIUS, SEAT, SHAFT_HALF, SLEEVE_END, capMesh, plateMesh, shaftMesh, sleeveMesh, type Mesh } from './mesh';
-import { compile, uniforms, upload, type Part } from './gl';
+import { Smooth, compile, uniforms, upload, type Part } from './gl';
 import {
   MAX_SHADOWS, chalkFragment, chalkVertex, floorFragment, floorVertex, partFragment, partVertex,
 } from './shaders';
@@ -104,6 +104,7 @@ export class Barbell {
   private readonly onDraw?: (stage: Barbell) => void;
   private readonly programs: Programs;
   private readonly at: ReturnType<typeof uniforms>;
+  private readonly smooth: Smooth;
   private readonly plates = new Map<Plate, Part>();
   private readonly shaft: Part;
   private readonly sleeve: Part;
@@ -164,7 +165,7 @@ export class Barbell {
    */
   static async create(canvas: HTMLCanvasElement, options: Options = {}) {
     const gl = canvas.getContext('webgl2', {
-      alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance',
+      alpha: true, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: 'high-performance',
     });
     if (!gl) throw new Error('WebGL2 is not available');
     const programs = await compile(gl, {
@@ -181,6 +182,7 @@ export class Barbell {
     this.gl = gl;
     this.programs = programs;
     this.at = uniforms(gl);
+    this.smooth = new Smooth(gl);
     this.onImpact = options.onImpact;
     this.onDraw = options.onDraw;
     shapes ??= {
@@ -635,8 +637,7 @@ export class Barbell {
     const { gl, canvas } = this;
     if (this.lost || !canvas.width) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.smooth.begin();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.aim();
@@ -645,6 +646,7 @@ export class Barbell {
     this.drawFloor(barY);
     this.drawParts(barY);
     if (this.grainsAlive) this.drawChalk();
+    this.smooth.end();
     this.onDraw?.(this);
   }
 

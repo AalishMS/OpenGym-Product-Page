@@ -188,11 +188,13 @@ html[data-appearance='dark'] .device-face {
 .device--deep :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
   --z: 24;
   --turn: 0;
-  transition: transform 520ms var(--settle) calc(var(--turn) * 45ms);
+  /* Down again quicker than up, and all at once: the phone is already turning away. */
+  transition: transform 200ms ease-out;
 }
 
 .device--deep[data-apart] :where(.replica-next-card, .replica-activity, .replica-plan-row, .replica-exercise:first-child, .replica-keypad, .replica-key--accent, .replica-weekly-training, .replica-calendar) {
   transform: translateZ(calc(var(--z) * var(--u)));
+  transition: transform 520ms var(--settle) calc(var(--turn) * 45ms);
 }
 
 .device--deep .replica-next-card { --z: 92; }
@@ -221,11 +223,12 @@ html[data-appearance='dark'] .device-face {
   background: var(--replica-surface);
   box-shadow: 0 26px 44px -10px rgb(0 0 0 / 0.26), 0 2px 6px rgb(0 0 0 / 0.08);
   opacity: 0;
-  transition: opacity 320ms linear calc(var(--turn) * 45ms);
+  transition: opacity 200ms linear;
 }
 
 .device--deep[data-apart] :where(.replica-plan-row, .replica-exercise:first-child, .replica-weekly-training, .replica-calendar, .replica-activity, .replica-next-card, .replica-keypad)::before {
   opacity: 1;
+  transition: opacity 320ms linear calc(var(--turn) * 45ms);
 }
 
 .device--deep .replica-activity::before { inset: -14px -10px -16px; }

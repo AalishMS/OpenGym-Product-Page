@@ -75,3 +75,50 @@ export function uniforms(gl: WebGL2RenderingContext) {
     return place;
   };
 }
+
+/**
+ * A picture with smoothed edges, drawn in a buffer of its own and then copied to
+ * the canvas. The browser would smooth the canvas itself if asked, but where two
+ * pages or two renderers share the graphics card, parts of its picture now and
+ * then went missing.
+ */
+export class Smooth {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly buffer: WebGLFramebuffer;
+  private readonly layers: WebGLRenderbuffer[] = [];
+  private width = 0;
+  private height = 0;
+
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+    this.buffer = gl.createFramebuffer()!;
+  }
+
+  /** Clears the picture, which is as large as the canvas, and sends what is drawn next to it. */
+  begin() {
+    const { gl, layers } = this;
+    const { width, height } = gl.canvas;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
+    if (width !== this.width || height !== this.height) {
+      Object.assign(this, { width, height });
+      const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+      [[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]].forEach(([place, format], i) => {
+        gl.deleteRenderbuffer(layers[i] ?? null);
+        layers[i] = gl.createRenderbuffer()!;
+        gl.bindRenderbuffer(gl.RENDERBUFFER, layers[i]);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, place, gl.RENDERBUFFER, layers[i]);
+      });
+    }
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+
+  /** Puts the finished picture on the canvas. */
+  end() {
+    const { gl, width, height } = this;
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+  }
+}

@@ -57,6 +57,8 @@ export function Device({ children, pose, ref, className = '' }: {
   const told = useRef(false);
   const seen = useRef(true);
   const last = useRef('');
+  /** The color of the page around it, looked up again when that may have changed. */
+  const ground = useRef('');
   /** What draws the body, and how many of the canvas's pixels one of the replica's takes. */
   const drawn = useRef<{ studio: PhoneStudio | null; u: number }>({ studio: null, u: 0 });
   const { accent, appearance } = useAccent();
@@ -83,8 +85,8 @@ export function Device({ children, pose, ref, className = '' }: {
     const { studio: open, u } = drawn.current;
     if (!open || !u) return;
     const onto = picture.current!.getContext('2d');
-    const ground = getComputedStyle(device.current!).getPropertyValue('--ground').trim();
-    if (!onto || !open.draw(onto, u, stance, { ground, accent: accent.seed })) {
+    ground.current ||= getComputedStyle(device.current!).getPropertyValue('--ground').trim();
+    if (!onto || !open.draw(onto, u, stance, { ground: ground.current, accent: accent.seed })) {
       // The graphics card is gone, and the plain phone takes over again.
       drawn.current.studio = null;
       delete dataset.drawn;
@@ -106,8 +108,8 @@ export function Device({ children, pose, ref, className = '' }: {
 
   // The body mirrors the page around it, so it is drawn again when that changes color.
   useEffect(() => {
-    last.current = '';
-    if (deep) paint();
+    last.current = ground.current = '';
+    if (deep) frame.render(paint);
   }, [accent, appearance, deep, paint]);
 
   useEffect(() => {
