@@ -34,12 +34,13 @@ const POSES = [
 /** The first chapter is where the hero's dive comes out, so the phone comes up to meet it. */
 const ARRIVES = [-0.17, 0.02] as const;
 
-function poseAt(at: number): Pose & { side: number; turned: number } {
+/** `dives` is whether the hero has a bar to dive into. Without one the phone simply stands there. */
+function poseAt(at: number, dives: boolean): Pose & { side: number; turned: number } {
   // It goes round once between chapters, while one text leaves and the next comes in.
   const turned = ease(0.3, 0.72, at) + ease(1.3, 1.72, at);
   const i = Math.min(last - 1, Math.floor(turned));
   const between = (key: 'side' | 'rx' | 'ry' | 'rz') => POSES[i][key] + (POSES[i + 1][key] - POSES[i][key]) * (turned - i);
-  const away = 1 - ease(...ARRIVES, at);
+  const away = dives ? 1 - ease(...ARRIVES, at) : 0;
   const near = at - Math.round(at);
   return {
     // It comes up in the middle of the opening and steps aside for the text.
@@ -65,7 +66,8 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
   const at = useSpring(read, CLOSE);
 
   const stand = (value: number) => {
-    const { side, turned, ...pose } = poseAt(value);
+    const hero = track.current!.closest('.story')!.previousElementSibling as HTMLElement;
+    const { side, turned, ...pose } = poseAt(value, !('still' in hero.dataset));
     device.current?.pose(pose);
     const across = `translate3d(${(side * 23).toFixed(2)}vw, 0, 0)`;
     holder.current!.style.transform = across;
@@ -88,7 +90,7 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
       */}
       <i className="story-shadow" ref={shadow} />
       <div className="story-phone" ref={holder}>
-        <Device pose={poseAt(0)} ref={device}>
+        <Device pose={poseAt(0, false)} ref={device}>
           <AppMockup screen={chapters[chapter].screen} play={playing} />
         </Device>
       </div>

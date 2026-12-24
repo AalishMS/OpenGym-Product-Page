@@ -61,6 +61,14 @@
   opacity: 0;
 }
 
+/* Firefox keeps room for the wider word even while its column is closed. */
+@supports (-moz-appearance: none) {
+  [data-signal='on'] .offline-swap b:first-child,
+  [data-signal='off'] .offline-swap b:last-child {
+    contain: inline-size;
+  }
+}
+
 [data-signal='on'] .offline-swap b:first-child { translate: 0 -100%; }
 [data-signal='off'] .offline-swap b:last-child { translate: 0 100%; }
 
