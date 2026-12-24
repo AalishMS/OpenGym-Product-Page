@@ -52,7 +52,6 @@
 }
 
 .history-card {
-  --shade: 0;
   grid-area: 1 / 1;
   display: flex;
   gap: calc(var(--shot) * 0.07);
@@ -60,7 +59,7 @@
 }
 
 /* Before the script has arranged the stack, only the newest version shows. */
-.history-card:not([style*='transform'], :last-child) {
+.history-stage:not([data-arranged]) .history-card:not(:last-child) {
   visibility: hidden;
 }
 
@@ -77,13 +76,12 @@
 }
 
 /* Older versions sink into the dark. */
-.history-card::after {
-  content: '';
+.history-shade {
   position: absolute;
   inset: -1px;
   border-radius: calc(var(--shot) * 0.085);
   background: var(--ink);
-  opacity: var(--shade);
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -180,9 +178,8 @@
   height: 84px;
 }
 
-.history-rail::before,
-.history-rail::after {
-  content: '';
+/* The bar itself, and the part of it already walked, which slides in from the left. */
+.history-line {
   position: absolute;
   top: calc(50% - 4px);
   left: 0;
@@ -190,10 +187,12 @@
   height: 8px;
   border-radius: 4px;
   background: #3a3a38;
+  overflow: hidden;
 }
 
-.history-rail::after {
-  width: var(--at, 100%);
+.history-line i {
+  display: block;
+  height: 100%;
   background: var(--accent);
 }
 
@@ -214,11 +213,19 @@
   background: var(--paper);
 }
 
-.history-thumb {
+/* As wide as the bar, so that moving it by a share of itself moves the thumb by a share of the bar. */
+.history-walk {
   position: absolute;
   z-index: 2;
+  inset: 0;
+  transform: translateX(100%);
+  pointer-events: none;
+}
+
+.history-thumb {
+  position: absolute;
   top: 50%;
-  left: var(--at, 100%);
+  left: 0;
   width: 18px;
   height: 84px;
   border-radius: 6px;
@@ -235,7 +242,7 @@
   font: 700 var(--size-small) / 1 var(--font-body);
   white-space: nowrap;
   /* Leans inwards at either end, so the date never leaves the page. */
-  translate: calc(-1 * var(--at, 100%)) 0;
+  transform: translateX(-100%);
 }
 
 .history-months {

@@ -49,6 +49,7 @@ const SCRUB_SLOP = 8;
  * down from the viewer's side.
  */
 function stand(card: HTMLElement, ahead: number) {
+  const shade = card.lastElementChild as HTMLElement;
   const hidden = ahead >= 1 || ahead <= -DEEP;
   card.style.visibility = hidden ? 'hidden' : '';
   if (hidden) return;
@@ -56,12 +57,12 @@ function stand(card: HTMLElement, ahead: number) {
     const away = ahead ** 1.4;
     card.style.transform = `translate3d(0, ${away * 64}%, ${away * 460}px) rotateX(${away * -40}deg)`;
     card.style.opacity = String(1 - clamp((ahead - 0.4) / 0.5));
-    card.style.setProperty('--shade', '0');
+    shade.style.opacity = '0';
   } else {
     const back = -ahead;
     card.style.transform = `translate3d(0, ${back * -4.6}%, ${back * -190}px)`;
     card.style.opacity = String(clamp(DEEP - back));
-    card.style.setProperty('--shade', String(clamp(back * 0.19, 0, 0.86)));
+    shade.style.opacity = String(clamp(back * 0.19, 0, 0.86));
   }
 }
 
@@ -83,6 +84,10 @@ export function History() {
   const stage = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLElement | null)[]>([]);
+  /** The walked part of the bar, what carries the thumb along it, and the date over the thumb. */
+  const walked = useRef<HTMLElement>(null);
+  const walk = useRef<HTMLDivElement>(null);
+  const date = useRef<HTMLSpanElement>(null);
   const drag = useRef<{ x: number; touch: boolean; moved: boolean } | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const motion = useRef<AnimationPlaybackControls | null>(null);
@@ -99,7 +104,11 @@ export function History() {
     cards.current.forEach((card, i) => card && stand(card, i - now));
     const from = Math.min(last - 1, Math.max(0, Math.floor(now)));
     const [a, b] = [position(historyMilestones[from].date), position(historyMilestones[from + 1].date)];
-    track.current?.style.setProperty('--at', `${a + (b - a) * (now - from)}%`);
+    const at = a + (b - a) * (now - from);
+    walked.current!.style.transform = `translateX(${at - 100}%)`;
+    walk.current!.style.transform = `translateX(${at}%)`;
+    date.current!.style.transform = `translateX(${-at}%)`;
+    stage.current!.dataset.arranged = '';
   }, []);
 
   useMotionValueEvent(front, 'change', (now) => {
@@ -152,13 +161,22 @@ export function History() {
     else motion.current?.pause();
   }, [onScreen]);
 
-  // Versions go by too fast to load on the way, so have them ready before then.
+  // Versions go by too fast to load on the way, so have them ready before then:
+  // in the order they play, and a few at a time, as asking for all of them at once holds up the scroll.
   useEffect(() => {
     if (!near) return;
-    stage.current!.querySelectorAll('img').forEach((image) => {
-      image.loading = 'eager';
-      image.decode().catch(() => {});
-    });
+    const images = stage.current!.querySelectorAll('img');
+    let next = 0;
+    let gone = false;
+    const load = async () => {
+      while (!gone && next < images.length) {
+        const image = images[next++];
+        image.loading = 'eager';
+        await image.decode().catch(() => {});
+      }
+    };
+    for (let line = 0; line < 4; line++) void load();
+    return () => { gone = true; };
   }, [near]);
 
   // Left and right step through versions while the section is on screen, no focus needed.
@@ -295,6 +313,7 @@ export function History() {
                   <p className="history-blank"><b>$ flutter run</b></p>
                 </>
               )}
+              <i className="history-shade" />
             </div>
           ))}
         </div>
@@ -320,6 +339,7 @@ export function History() {
         >
           {/* A plate on the bar for every release, as tall as the list of things it changed. */}
           <div className="history-rail" aria-hidden="true">
+            <div className="history-line"><i ref={walked} /></div>
             {releases.filter(({ date }) => position(date) <= 100).map(({ version, date, changes }) => (
               <i
                 key={version}
@@ -328,7 +348,7 @@ export function History() {
                 style={{ left: `${position(date)}%`, '--changes': changes.length } as CSSProperties}
               />
             ))}
-            <i className="history-thumb"><span>{shortDate(milestone.date)}</span></i>
+            <div className="history-walk" ref={walk}><i className="history-thumb"><span ref={date}>{shortDate(milestone.date)}</span></i></div>
           </div>
           <div className="history-months" aria-hidden="true">
             {months.map((date) => (

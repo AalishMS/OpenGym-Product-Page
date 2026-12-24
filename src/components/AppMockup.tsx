@@ -272,9 +272,18 @@ function WeekTotal({ play }: { play: Play }) {
   return <strong className="replica-week-value" ref={figure}>{total(selectedVolume)}</strong>;
 }
 
+const trainingDays: readonly number[] = mockupData.statistics.trainingDays;
+/** An empty square for every day before today; the workouts go on top. */
+const EVERY_DAY = Array.from({ length: mockupData.statistics.today }, (_, i) => i);
+
+/** Days of the calendar as one shape: 23 weeks of 7, each a rounded square of 12 by 11 with 4 between. */
+function Squares({ days, className }: { days: readonly number[]; className: string }) {
+  const squares = days.map((i) => `M${Math.floor(i / 7) * 16 + 2} ${(i % 7) * 15}h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z`);
+  return <svg className={`replica-calendar-${className}`} viewBox="0 0 364 101" preserveAspectRatio="none"><path d={squares.join('')} /></svg>;
+}
+
 function Statistics({ play, dark }: { play: Play; dark: boolean }) {
   const stats = mockupData.statistics;
-  const trainingDays: readonly number[] = stats.trainingDays;
   return (
     <>
       <header className="replica-page-header">{copy.statistics}</header>
@@ -315,10 +324,9 @@ function Statistics({ play, dark }: { play: Play; dark: boolean }) {
             <div className="replica-calendar-chart">
               <div className="replica-calendar-days">{stats.days.map((day, i) => <span key={i}>{day}</span>)}</div>
               <div className="replica-calendar-cells">
-                {Array.from({ length: stats.today + 1 }, (_, i) => {
-                  const trained = trainingDays.includes(i);
-                  return <i key={i} className={`${trained ? 'trained' : ''} ${i === stats.today ? 'today' : ''}`} style={trained ? order(Math.floor(i / 7)) : undefined} />;
-                })}
+                <Squares className="empty" days={EVERY_DAY} />
+                <Squares className="done" days={trainingDays} />
+                <Squares className="now" days={[stats.today]} />
               </div>
             </div>
             <p><i className="trained" />{stats.calendarCaption}<i className="today" />{stats.todayLabel}</p>
