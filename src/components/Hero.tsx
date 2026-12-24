@@ -84,15 +84,20 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     if (element.dataset.under !== under) element.dataset.under = under;
   }, [progress]);
 
-  /** Opens the next section as far as the cap was just drawn, wherever scrolling says it should be. */
+  /**
+   * Opens the next section as far as the cap was just drawn, wherever scrolling
+   * says it should be. But a jump can pass the whole dive without drawing any of
+   * it, so a little way beyond, the section is open no matter what.
+   */
   const reveal = useCallback(() => {
     const [live, next] = [stage.current, beyondRef.current];
-    if (!live || !next || reduced) return;
+    const { top, height: length, view: height } = place.current;
+    const passed = -top - (length - height * (1 + UNDER)) > height * 0.3;
+    if (!next || reduced || !(live || passed)) return;
     const { innerWidth: width } = window;
-    const height = place.current.view;
-    const { x, y, radius, open } = live.cap();
+    const { x, y, radius, open } = live?.cap() ?? { x: 0, y: 0, radius: 0, open: 0 };
     let [path, seen] = ['circle(0)', ''];
-    if (radius * height > Math.hypot(width, height) / 2 + height * 0.01) path = 'none';
+    if (passed || radius * height > Math.hypot(width, height) / 2 + height * 0.01) path = 'none';
     else if (open > 0) {
       path = `circle(${(radius * height).toFixed(1)}px at ${(x * height).toFixed(1)}px ${(y * height - behind.current).toFixed(1)}px)`;
       seen = open < 1 ? open.toFixed(3) : '';
