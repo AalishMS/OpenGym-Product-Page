@@ -29,15 +29,18 @@
 /* ─── Four numbers on one bar, each taking its load as you get to it ─── */
 
 .install-steps {
-  --walked: 1;
   position: relative;
   display: grid;
   gap: 2.75rem;
-  margin-top: clamp(3.5rem, 8vw, 8rem);
+  margin-top: clamp(2.5rem, 4.5vw, 4.5rem);
 }
 
 .install-steps li {
   position: relative;
+}
+
+.install-walked {
+  display: none;
 }
 
 .install-number {
@@ -103,8 +106,9 @@
 
   /* The bar the numbers stand on runs off both sides of the page. */
   .install-steps::before,
-  .install-steps::after {
+  .install-walked {
     content: '';
+    display: block;
     position: absolute;
     top: calc(clamp(6rem, 17vw, 17rem) * 0.76 + 0.75rem);
     left: 50%;
@@ -114,16 +118,9 @@
     background: var(--line);
   }
 
-  .install-steps::after {
+  .install-walked {
     background: var(--mark);
-    transform: scaleX(var(--walked));
     transform-origin: 0 50%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .install-steps::after {
-    transform: none;
   }
 }
 

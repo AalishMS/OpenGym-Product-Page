@@ -1,6 +1,6 @@
 .history {
   position: relative;
-  padding-block: var(--rhythm);
+  padding-block: var(--rhythm) calc(var(--rhythm) * 0.75);
   overflow: clip;
 }
 
@@ -32,7 +32,7 @@
   --shot: min(43vw, 230px);
   display: grid;
   gap: 2.5rem;
-  margin-top: clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(1.5rem, 2.5vw, 2.5rem);
 }
 
 /* ─── The stack ─── */

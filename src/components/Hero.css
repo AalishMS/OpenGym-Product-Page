@@ -1,7 +1,7 @@
 .hero {
   position: relative;
-  /* The first screen, the facts, and the run-up into the end of the bar. */
-  height: 360svh;
+  /* The first screen, the facts, and the dive into the end of the bar, which opens onto the next section. */
+  height: 235svh;
   overflow: clip;
 }
 
@@ -118,14 +118,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── The facts, passing behind the bar as it turns ─── */
+/* ─── The facts: they come to rest beside the bar while it turns, and its plates sweep over them ─── */
 
 .hero-facts {
-  position: relative;
+  position: sticky;
+  top: 27svh;
   display: grid;
-  align-content: center;
-  gap: clamp(2rem, 7vh, 4.5rem);
-  min-height: 100svh;
+  gap: clamp(1.75rem, 5svh, 3.25rem);
+  padding-top: 6svh;
   pointer-events: none;
 }
 
@@ -194,6 +194,8 @@
 }
 
 .hero[data-still] .hero-facts {
+  position: relative;
+  top: auto;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 2rem 3rem;
   min-height: 0;
@@ -225,6 +227,8 @@
   }
 
   .hero-facts {
+    position: relative;
+    top: auto;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: 2rem 3rem;
     min-height: 0;
@@ -285,6 +289,27 @@
     grid-row: 4;
     justify-self: center;
     grid-template-columns: auto minmax(10rem, auto) auto;
+  }
+}
+
+/* No room beside the bar: it goes up the screen, and the facts stop below it. Must match BESIDE in stage/shots.ts. */
+@media (max-aspect-ratio: 1 / 1) and (max-width: 659px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .hero:not([data-still]) .hero-facts {
+    top: 58svh;
+    gap: clamp(1rem, 2.6svh, 1.5rem);
+    padding-top: 2svh;
+  }
+
+  .hero:not([data-still]) .hero-facts li {
+    gap: 0.35rem;
+  }
+
+  .hero:not([data-still]) .hero-facts strong {
+    font-size: min(1.75rem, 7vw);
+  }
+
+  .hero:not([data-still]) .hero-facts span {
+    font-size: 1rem;
   }
 }
 

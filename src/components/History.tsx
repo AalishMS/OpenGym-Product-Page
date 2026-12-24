@@ -7,6 +7,7 @@ import { useMedia } from '../useMedia';
 import { useReducedMotion } from '../useReducedMotion';
 import { AnimatedNumber } from './AnimatedNumber';
 import { RollingFigure } from './RollingFigure';
+import { Title } from './Title';
 import './History.css';
 
 const copy = config.history;
@@ -236,9 +237,7 @@ export function History() {
   return (
     <section id="history" ref={section} className="history" data-ground="night" aria-labelledby="history-title">
       <div className="history-head wrap">
-        <h2 id="history-title" className="title title--loads">
-          {copy.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="history-title" lines={copy.headline} />
         <p className="lede">
           {copy.description}{' '}
           <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
+import { useMotionValueEvent, useSpring } from 'framer-motion';
 import { config } from '../config';
+import { CLOSE, clamp, useFollow } from '../follow';
 import { formatKg } from '../stage/plates';
 import { useReducedMotion } from '../useReducedMotion';
 import { RollingFigure } from './RollingFigure';
+import { Title } from './Title';
 import './Progress.css';
 
 const copy = config.progressShowcase;
@@ -24,8 +26,6 @@ const MARGIN = 4.2;
 
 /** How far past the last week scrolling draws, in weeks' worth of the whole. */
 const OVERRUN = 0.04;
-
-const clamp = (value: number, from: number, to: number) => Math.min(to, Math.max(from, value));
 
 /** The last week the line has got to, partway through them. A spring may stop a hair short of one. */
 const weekAt = (part: number) => Math.floor(clamp(part, 0, 1) * last + 0.04);
@@ -83,8 +83,13 @@ export function Progress() {
   /** Where a finger came down, until it is clear that it isn't just scrolling the page. */
   const landed = useRef<{ x: number; y: number } | null>(null);
 
-  const { scrollYProgress } = useScroll({ target: chart, offset: ['start 76%', 'end 106%'] });
-  const drawn = useSpring(scrollYProgress, { stiffness: 210, damping: 34, mass: 0.5, restDelta: 0.0005 });
+  const drawn = useSpring(0, CLOSE);
+  useFollow(chart, ({ top, height, view }) => {
+    drawn.set(clamp((0.76 * view - top) / (height - 0.3 * view)));
+    // Halfway up the slope the header is over more night than paper.
+    const under = top + height * 0.6 < 36 ? 'night' : 'paper';
+    if (section.current!.dataset.under !== under) section.current!.dataset.under = under;
+  });
   const probe = useSpring(1, { stiffness: 420, damping: 38, mass: 0.6, restDelta: 0.0005 });
 
   const place = useCallback((at: number) => {
@@ -131,18 +136,6 @@ export function Progress() {
     return () => observer.disconnect();
   }, [draw, place, probe, reach]);
 
-  // Halfway up the slope the header is over more night than paper.
-  useEffect(() => {
-    const element = section.current!;
-    const update = () => {
-      const { top, height } = chart.current!.getBoundingClientRect();
-      if (top + height * 0.6 < 36) element.dataset.under = 'night';
-      else delete element.dataset.under;
-    };
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
-
   /** Says the week at once, and slides along the line to it. */
   const go = (at: number, by: 'pointer' | 'keys') => {
     if (follows.current === 'line') probe.jump(Math.min(1, reach()));
@@ -181,9 +174,7 @@ export function Progress() {
   return (
     <section id="progress" ref={section} className="progress" data-ground="paper" aria-labelledby="progress-title">
       <div className="progress-head wrap" ref={column}>
-        <h2 id="progress-title" className="title title--loads">
-          {copy.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="progress-title" lines={copy.headline} />
         <p className="lede">{copy.description}</p>
       </div>
 

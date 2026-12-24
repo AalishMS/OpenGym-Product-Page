@@ -3,35 +3,62 @@
   overflow: clip;
 }
 
-/* The live hero ends on this section's paper, so the title comes up while the cap still fills the screen. */
+/*
+ * The live hero's dive ends in the cap of its bar, and this section is what is
+ * on the other side. It lies over the end of the hero, a little further than one
+ * screen so that it is already pinned when the cap opens, and Hero.tsx cuts it
+ * to the size of the cap until that fills the screen.
+ */
+.story-door {
+  position: absolute;
+  top: 0;
+  scroll-margin-top: var(--header);
+}
+
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .hero:not([data-still]) + .story {
-    --overlap: 22svh;
+    --rise: 20svh;
     z-index: 2;
-    margin-top: calc(-1 * var(--overlap));
-    /* Two pixels early, so rounding never leaves a gap between the two. */
-    background: linear-gradient(transparent calc(var(--overlap) - 2px), var(--ground) 0);
+    margin-top: calc(-100svh - var(--rise));
+    clip-path: circle(0);
+    /* Should the scripts never arrive, it opens by itself. */
+    animation: story-opens 1ms 8s forwards;
+  }
+
+  .hero[data-live] + .story {
+    animation: none;
+  }
+
+  .hero[data-lost] + .story {
+    clip-path: none;
+  }
+
+  /* The dive is over exactly where a link to this section goes. */
+  .hero:not([data-still]) + .story .story-door {
+    top: var(--rise);
+    scroll-margin-top: 0;
   }
 }
 
-.story-intro {
-  display: grid;
-  gap: clamp(1.5rem, 3vw, 3rem);
-  padding-block: clamp(3rem, 12svh, 9rem) var(--rhythm);
-}
-
-.story-intro .title {
-  --fit: 10.5;
-}
-
-.story-intro .lede {
-  justify-self: end;
+@keyframes story-opens {
+  to { clip-path: none; }
 }
 
 .story-chapter {
   display: grid;
-  gap: clamp(2rem, 7vw, 3.5rem);
+  gap: clamp(1.75rem, 6vw, 3rem);
+  padding-top: var(--rhythm);
+}
+
+.story-chapter:last-child {
   padding-bottom: var(--rhythm);
+}
+
+/* Under the header, and past the part that is already behind it when the cap opens. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .hero:not([data-still]) + .story .story-chapter:first-of-type {
+    padding-top: calc(var(--rise) + var(--header) + clamp(1rem, 4svh, 2.5rem));
+  }
 }
 
 .story-chapter .title {
@@ -43,14 +70,13 @@
   margin-top: 1.25rem;
 }
 
-.story-stage {
+.story-rail {
   display: none;
 }
 
 .story-inline {
   display: grid;
   justify-items: center;
-  perspective: 1300px;
 }
 
 .story-inline .device {
@@ -60,12 +86,16 @@
 /* ─── One phone, pinned, for all three chapters ─── */
 
 @media (min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .story-intro {
-    padding-bottom: 0;
-  }
-
   .story-track {
     position: relative;
+  }
+
+  /* As long as the chapters, so the phone leaves with the last of them. */
+  .story-rail {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
   }
 
   .story-stage {
@@ -74,21 +104,16 @@
     display: grid;
     place-items: center;
     height: 100svh;
-    margin-bottom: -100svh;
-    padding-top: var(--header);
-    perspective: 1700px;
-    perspective-origin: 50% 52%;
-    pointer-events: none;
+    padding-top: calc(var(--header) * 0.8);
   }
 
   .story-phone {
     grid-area: 1 / 1;
-    transform-style: preserve-3d;
     will-change: transform;
   }
 
   .story-phone .device {
-    --screen-w: min(23.5vw, 35.5svh);
+    --screen-w: min(25vw, 36svh);
   }
 
   .story-shadow {
@@ -116,13 +141,14 @@
     background: radial-gradient(50% 50% at 50% 50%, #000, rgb(0 0 0 / 0.5) 55%, transparent);
   }
 
-  .story-chapter {
+  .story .story-track > .story-chapter {
     align-items: center;
-    height: 140svh;
-    padding-bottom: 0;
+    height: calc(var(--screens) * 100svh);
+    padding-block: 0;
   }
 
   .story-text {
+    position: relative;
     width: 46%;
   }
 

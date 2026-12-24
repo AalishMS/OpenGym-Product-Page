@@ -28,11 +28,11 @@
       };
 
       /** The bar, drawn large and scaled down so its edges come out clean. */
-      function shoot(width, height, camera, kg, { lifted = false, shadow = true } = {}) {
+      async function shoot(width, height, camera, kg, { lifted = false, shadow = true } = {}) {
         const canvas = document.createElement('canvas');
         Object.assign(canvas.style, { width: `${width}px`, height: `${height}px`, maxWidth: 'none' });
         document.body.append(canvas);
-        const stage = new Barbell(canvas);
+        const stage = await Barbell.create(canvas);
         stage.setPalette({ accent: defaultAccent.seed, ink: INK, paper: PAPER });
         stage.load(kg, { instant: true });
         if (lifted) {
@@ -74,7 +74,7 @@
       }
 
       /** The page's first screen, cut to the shape of a link preview. */
-      function preview() {
+      async function preview() {
         const picture = sheet(1200, 630);
         const paint = picture.getContext('2d');
         paint.fillStyle = defaultAccent.seed;
@@ -85,7 +85,7 @@
         paint.font = '900 166px Archivo';
         paint.letterSpacing = '-6px';
         config.hero.headline.forEach((line, i) => paint.fillText(line, 51, 176 + i * 144));
-        paint.drawImage(shoot(1200, 630, { ...HERO.wide[0], distance: 2.35, left: 0.28, up: -0.44 }, 110), 0, 0);
+        paint.drawImage(await shoot(1200, 630, { ...HERO.wide[0], distance: 2.35, left: 0.28, up: -0.44 }, 110), 0, 0);
         paint.fontStretch = 'normal';
         paint.letterSpacing = '-1px';
         paint.font = '800 40px Manrope';
@@ -101,12 +101,12 @@
         'hero.webp': () => shoot(1600, 900, HERO.wide[0], OPENING_LOAD),
         'finale.webp': () => shoot(1600, 900, FINALE.wide, OPENING_LOAD, { lifted: true }),
         // The whole bar from the side a phone sees it, for wherever the words leave room.
-        'bar.webp': () => trim(shoot(1200, 900, { ...HERO.tall[0], distance: 2.9, fov: 20, x: 0.22, left: 0, up: 0 }, OPENING_LOAD, { shadow: false })),
+        'bar.webp': async () => trim(await shoot(1200, 900, { ...HERO.tall[0], distance: 2.9, fov: 20, x: 0.22, left: 0, up: 0 }, OPENING_LOAD, { shadow: false })),
         'og-image.png': preview,
       };
       const names = Object.keys(stills);
       for (const [i, name] of names.entries()) {
-        const picture = stills[name]();
+        const picture = await stills[name]();
         picture.style.background = defaultAccent.seed;
         document.body.append(picture);
         const type = name.endsWith('.png') ? 'image/png' : 'image/webp';

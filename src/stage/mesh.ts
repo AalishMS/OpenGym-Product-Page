@@ -134,7 +134,7 @@ export function plateMesh(radius: number, width: number, big: boolean): Mesh {
   ], big ? 96 : 60);
 }
 
-const SHAFT_HALF = 0.655;
+export const SHAFT_HALF = 0.655;
 const SHOULDER_WIDTH = 0.03;
 export const SLEEVE_END = 1.1;
 const SLEEVE_RADIUS = 0.025;
@@ -169,10 +169,12 @@ export function sleeveMesh(): Mesh {
   ], 128);
 }
 
+export const CAP_RADIUS = 0.0213;
+
 /** The flat end of the sleeve, a touch inside its rim. */
 export function capMesh(): Mesh {
   return lathe([
-    { x: SLEEVE_END - 0.0004, r: 0.0213, material: CAP },
+    { x: SLEEVE_END - 0.0004, r: CAP_RADIUS, material: CAP },
     { x: SLEEVE_END - 0.0004, r: 0 },
   ], 128);
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReleaseData } from '../releaseContext';
 import { useAccent } from '../accentContext';
+import { follow } from '../follow';
 import './Header.css';
 
 const NAV = [
@@ -24,31 +25,34 @@ function useUnder(): Under {
   const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true });
   useEffect(() => {
     let frame = 0;
-    const measure = () => {
+    /** Each section with where it starts and ends, from the top of the screen. */
+    const spans = new Map<HTMLElement, readonly [top: number, bottom: number]>();
+    const decide = () => {
       frame = 0;
       const line = 36;
-      for (const section of document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')) {
-        const { top, bottom } = section.getBoundingClientRect();
-        if (top > line || bottom <= line || section.dataset.nested !== undefined) continue;
+      const clear = [...spans.values()][0][0] > -1;
+      for (const [section, [top, bottom]] of spans) {
+        if (top > line || bottom <= line) continue;
         const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
         const away = section.dataset.scene === 'full';
-        const clear = window.scrollY < 1;
         setUnder((current) => (
           current.ground === ground && current.away === away && current.clear === clear ? current : { ground, away, clear }
         ));
         return;
       }
     };
-    const queue = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener('scroll', queue, { passive: true });
-    window.addEventListener('resize', queue, { passive: true });
+    const stops = [...document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')]
+      .filter((section) => section.dataset.nested === undefined)
+      .map((section) => {
+        spans.set(section, [0, 0]);
+        return follow(section, ({ top, height }) => {
+          spans.set(section, [top, top + height]);
+          if (!frame) frame = requestAnimationFrame(decide);
+        });
+      });
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
+      stops.forEach((stop) => stop());
     };
   }, []);
   return under;

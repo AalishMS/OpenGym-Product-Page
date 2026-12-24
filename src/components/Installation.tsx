@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { useMotionValueEvent, useScroll } from 'framer-motion';
+import { clamp, useFollow } from '../follow';
 import { useReleaseData } from '../releaseContext';
 import { useReducedMotion } from '../useReducedMotion';
 import { DownloadIcon } from './DownloadIcon';
+import { Title } from './Title';
 import './Installation.css';
 
 export function Installation() {
@@ -12,19 +13,17 @@ export function Installation() {
   const list = useRef<HTMLOListElement>(null);
   // Every step stands loaded until the page can follow someone down it.
   const [reached, setReached] = useState<number>(copy.steps.length);
-  const { scrollYProgress } = useScroll({ target: list, offset: ['start 88%', 'end 62%'] });
-
-  useMotionValueEvent(scrollYProgress, 'change', (progress) => {
-    list.current?.style.setProperty('--walked', String(progress));
+  const walked = useRef<HTMLElement>(null);
+  useFollow(list, ({ top, height, view }) => {
+    const progress = clamp((0.88 * view - top) / (height + 0.26 * view));
+    walked.current!.style.transform = reduced ? '' : `scaleX(${progress.toFixed(4)})`;
     setReached(Math.floor(progress * copy.steps.length + 0.5));
   });
 
   return (
     <section id="installation" className="install" data-ground="paper" aria-labelledby="installation-title">
       <div className="install-head wrap">
-        <h2 id="installation-title" className="title title--loads">
-          {copy.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="installation-title" lines={copy.headline} />
         <div>
           <p className="lede">{copy.description}</p>
           <div className="install-actions">
@@ -41,6 +40,7 @@ export function Installation() {
       </div>
 
       <ol className="install-steps wrap" role="list" ref={list}>
+        <i className="install-walked" ref={walked} aria-hidden="true" />
         {copy.steps.map((step, i) => (
           <li key={step.title} data-reached={reduced || i < reached || undefined}>
             <span className="install-number figure" aria-hidden="true">{i + 1}</span>

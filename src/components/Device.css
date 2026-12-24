@@ -11,7 +11,6 @@
    */
   --slice: max(1.7px, 2 * var(--u));
   width: calc(var(--screen-w) + 2 * var(--bezel));
-  transform-style: preserve-3d;
 }
 
 .device-body {
@@ -57,10 +56,7 @@ html[data-appearance='dark'] .device-face {
 .device-back {
   display: grid;
   place-items: center;
-  /* The studio's light, sweeping across as the phone turns. */
-  background:
-    linear-gradient(102deg, transparent 32%, rgb(255 255 255 / 0.17) 50%, transparent 66%) calc(50% + var(--sheen, 0) * 90%) 0 / 260% 100%,
-    #161615;
+  background: #161615;
   transform: translateZ(calc(-9 * var(--slice))) rotateY(180deg);
   backface-visibility: hidden;
 }

@@ -8,6 +8,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { PlateBar, type PlateBarHandle } from './PlateBar';
 import { RollingFigure } from './RollingFigure';
 import { StepButton } from './StepButton';
+import { Title } from './Title';
 import './Demo.css';
 
 const demo = config.loggingDemo;
@@ -90,9 +91,7 @@ export function Demo() {
   return (
     <section id="demo" className="demo" data-ground="paper" aria-labelledby="demo-title">
       <div className="demo-head wrap">
-        <h2 id="demo-title" className="title title--loads">
-          {demo.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="demo-title" lines={demo.headline} />
         <p className="lede">{demo.hint}</p>
       </div>
 

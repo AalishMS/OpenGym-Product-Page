@@ -14,7 +14,7 @@
   position: relative;
   display: grid;
   gap: clamp(3rem, 12vw, 5rem);
-  padding-block: clamp(4rem, 9vw, 8rem) clamp(4rem, 8vw, 7rem);
+  padding-block: clamp(3.5rem, 6vw, 6rem) clamp(3rem, 4vw, 4rem);
 }
 
 .offline-text .title {
@@ -183,7 +183,7 @@
   position: relative;
   display: grid;
   gap: 2rem 3rem;
-  padding-bottom: var(--rhythm);
+  padding-bottom: calc(var(--rhythm) * 0.5);
 }
 
 .offline-details dt {
@@ -206,7 +206,7 @@
   .offline-layout {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: center;
-    min-height: 100svh;
+    min-height: 92svh;
   }
 
   .offline-phone .device {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useInView, useMotionValueEvent, useScroll, useSpring } from 'framer-motion';
+import { useInView, useMotionValueEvent, useSpring } from 'framer-motion';
+import { clamp, useFollowed } from '../follow';
 import type { Barbell } from '../stage/barbell';
 import { PLATE_SIZE, formatKg, platesPerSide, typeAxes } from '../stage/plates';
 import { FINALE, FINALE_SHAFT, frame } from '../stage/shots';
@@ -10,13 +11,13 @@ import { metresScrolled, trackScrolling, useVisit } from '../visit';
 import { BarStage } from './BarStage';
 import { BarStill } from './BarStill';
 import { DownloadIcon } from './DownloadIcon';
+import { Title } from './Title';
 import './Finale.css';
 
-const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** The slack comes out first and slowly; then the bar breaks from the floor and speeds up to lockout. */
 const pull = (progress: number) => {
-  const slack = clamp((progress - 0.06) / 0.2);
-  const drive = clamp((progress - 0.2) / 0.62);
+  const slack = clamp(progress / 0.2);
+  const drive = clamp((progress - 0.14) / 0.72);
   return 0.045 * slack + 0.955 * drive * drive * (3 - 2 * drive);
 };
 
@@ -81,9 +82,11 @@ export function Finale() {
   // Without a live bar there is nothing to lift, and the section is one plain screen.
   const [still, setStill] = useState(false);
 
-  const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
-  // A heavier bar answers more slowly.
-  const effort = useSpring(scrollYProgress, { stiffness: 150, damping: 25, mass: 0.55 + load / 260, restDelta: 0.0004 });
+  // It starts to give a little before the scene has the whole screen.
+  const asked = useFollowed(section, ({ top, height, view }) => clamp((0.12 * view - top) / (height - 0.88 * view)));
+  // A heavier bar answers more slowly, but none of them swings.
+  const mass = 0.6 + load / 260;
+  const effort = useSpring(asked, { stiffness: 520, damping: 2 * Math.sqrt(520 * mass), mass, restDelta: 0.0004 });
 
   const lift = useCallback((progress: number) => stage.current?.setLift(reduced ? 1 : pull(progress)), [reduced]);
   useMotionValueEvent(effort, 'change', lift);
@@ -110,15 +113,15 @@ export function Finale() {
   };
 
   /** What hangs from the bar is wherever the bar was drawn, not where scrolling says it should be. */
-  const onDraw = (shaft: number, lockout: number) =>
-    hung.current?.style.setProperty('--hang', (shaft - lockout).toFixed(4));
+  const onDraw = (live: Barbell) => {
+    const { shaft, lockout } = live.hang();
+    hung.current!.style.translate = `0 ${((shaft - lockout) * 100).toFixed(2)}cqh`;
+  };
 
   return (
     <section ref={section} className="finale" data-ground="accent" data-still={still || undefined} aria-labelledby="finale-title">
       <div className="finale-scene">
-        <h2 id="finale-title" className="title title--loads wrap">
-          {copy.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="finale-title" lines={copy.headline} className="wrap" />
         <div className="finale-stage">
           {near && !still && <BarStage onReady={onReady} onDraw={onDraw} />}
           {still && <BarStill name="finale" />}

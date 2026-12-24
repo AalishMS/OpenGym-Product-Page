@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAccent } from '../accentContext';
 import { useReducedMotion } from '../useReducedMotion';
-import { Barbell, type Impact } from '../stage/barbell';
+import { Barbell, LETTERS, type Impact } from '../stage/barbell';
 import './BarStage.css';
 
 const INK = '#0d0d0d';
@@ -14,8 +14,8 @@ const PAPER = '#f2f2f1';
 export function BarStage({ onReady, onImpact, onDraw }: {
   onReady: (stage: Barbell | null) => void;
   onImpact?: (impact: Impact) => void;
-  /** Where the lifted bar was drawn, and where it locks out, as shares of the height. */
-  onDraw?: (shaft: number, lockout: number) => void;
+  /** Hears of every frame, in time for the page to move with it. */
+  onDraw?: (stage: Barbell) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<Barbell | null>(null);
@@ -42,17 +42,18 @@ export function BarStage({ onReady, onImpact, onDraw }: {
     };
 
     // Let the page paint before compiling shaders.
-    const start = window.setTimeout(() => {
+    const start = window.setTimeout(async () => {
       let stage: Barbell;
       try {
-        stage = new Barbell(canvas, {
+        stage = await Barbell.create(canvas, {
           onImpact: (impact) => latest.current.onImpact?.(impact),
-          onDraw: (shaft, lockout) => latest.current.onDraw?.(shaft, lockout),
+          onDraw: (drawn) => latest.current.onDraw?.(drawn),
         });
       } catch {
         fail();
         return;
       }
+      if (gone) return;
       stageRef.current = stage;
       const now = latest.current;
       stage.setPalette({ accent: now.accent.seed, ink: INK, paper: now.appearance === 'dark' ? INK : PAPER });
@@ -64,7 +65,7 @@ export function BarStage({ onReady, onImpact, onDraw }: {
       sight.observe(canvas);
       observers.push(size, sight);
       // Plates are lettered in the page's own face, which may still be on its way.
-      document.fonts.load('900 60px Archivo').then(() => !gone && stage.restamp()).catch(() => {});
+      document.fonts.load(LETTERS).then(() => !gone && stage.restamp()).catch(() => {});
       now.onReady(stage);
     }, 30);
 

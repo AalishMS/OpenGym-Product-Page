@@ -128,10 +128,6 @@
   font-size: var(--size-small);
 }
 
-.yours-phone {
-  perspective: 1500px;
-}
-
 .yours-phone .device {
   --screen-w: min(66vw, 300px);
 }

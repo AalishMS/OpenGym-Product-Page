@@ -39,7 +39,7 @@
 
   --gutter: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --wide: 1680px;
-  --rhythm: clamp(5rem, 11vw, 11rem);
+  --rhythm: clamp(4rem, 7.5vw, 7.5rem);
   --header: 72px;
 
   /* Heavy things leave fast and arrive hard; light things just settle. */
@@ -156,7 +156,7 @@ section[id],
 }
 
 /*
- * Section titles take the load as they come up the screen. Their lines never
+ * Section titles take their load as they come into view (Title.tsx). Their lines never
  * wrap, so --fit names the width of the longest in ems and keeps it on screen.
  * --leading gives them more room where a g hangs over a tall letter.
  */
@@ -180,21 +180,22 @@ section[id],
   color: var(--text-2);
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .title--loads > span {
-      animation: take-the-load linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 44%;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  .title--loads > span {
+    transition:
+      font-variation-settings 640ms var(--settle),
+      letter-spacing 640ms var(--settle);
   }
-}
 
-@keyframes take-the-load {
-  from {
+  .title--loads > span + span {
+    transition-delay: 90ms;
+  }
+
+  .title--loads[data-empty] > span {
     font-variation-settings: 'wght' 130, 'wdth' 90;
     /* Thin letters can stand closer together. */
     letter-spacing: -0.034em;
+    transition: none;
   }
 }
 

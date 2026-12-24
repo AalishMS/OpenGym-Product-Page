@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Releases } from './components/Releases';
 import { Header } from './components/Header';
@@ -44,6 +44,8 @@ function jump(event: MouseEvent) {
 
 function App({ path }: { path: string }) {
   const isReleases = isReleasesPath(path);
+  /** The section the hero's bar opens onto. */
+  const beyondRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const navigate = () => {
       // Preserve bookmarks to the old hash-based release page.
@@ -80,8 +82,8 @@ function App({ path }: { path: string }) {
           <Releases />
         ) : (
           <>
-            <Hero />
-            <Story />
+            <Hero beyondRef={beyondRef} />
+            <Story ref={beyondRef} />
             <Demo />
             <Progress />
             <Offline />

@@ -1,6 +1,6 @@
 .finale {
   position: relative;
-  height: 230svh;
+  height: 150svh;
 }
 
 .finale-scene {
@@ -32,7 +32,6 @@
   inset: 67.5cqh 0 auto;
   display: grid;
   gap: 1.5rem 4rem;
-  translate: 0 calc(var(--hang, 0) * 100cqh);
 }
 
 .finale-action {
