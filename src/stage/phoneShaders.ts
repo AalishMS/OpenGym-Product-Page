@@ -110,6 +110,8 @@ void main() {
   if (dot(n, v) < 0.0) n = normalize(n - 2.0 * dot(n, v) * v);
   // The page counts y downwards; light comes from above.
   vec3 r = reflect(-v, n) * vec3(1.0, -1.0, 1.0);
+  // The lights stand close, so a flat sheet as large as the back catches them in one place and not in another.
+  vec3 close = normalize(r * 520.0 + vec3(vPosition.x, -vPosition.y, 0.0));
   float facing = clamp(dot(n, v), 0.0, 1.0);
   float edge = pow(1.0 - facing, 5.0);
   float up = -n.y * 0.5 + 0.5;
@@ -150,14 +152,14 @@ void main() {
     vec3 paint = mix(vec3(0.017, 0.0174, 0.0188), uAccent, mark);
     color = paint * (ambient * 0.9 + 0.55 * studio(r, 1.0));
     color += vec3(0.0055) * up * (1.0 - mark);
-  color += studio(r, mix(0.42, 0.24, mark)) * (0.045 + 0.6 * edge) * mix(0.85, 0.6, mark);
+    color += studio(close, mix(0.42, 0.24, mark)) * (0.052 + 0.6 * edge) * mix(0.85, 0.6, mark);
     // The camera bar stands clear of the back and shades it.
     float near = box(q - vec2(${f(CAMERA.x)}, ${f(CAMERA.y + 5)}), vec2(${f(CAMERA.halfX)}, ${f(CAMERA.halfY)}), ${f(CAMERA.halfY)});
     color *= mix(0.35, 1.0, smoothstep(-2.0, 20.0, near)) * vOpen;
   } else if (vMaterial < 4.5) {
     vec2 q = vec2(-vLocal.x, vLocal.y);
     float ring = min(length(q - vec2(${f(LENSES[0].x)}, ${f(LENSES[0].y)})), length(q - vec2(${f(LENSES[1].x)}, ${f(LENSES[1].y)})));
-    color = vec3(0.004) + studio(r, 0.03) * (0.045 + 0.9 * edge);
+    color = vec3(0.004) + studio(close, 0.05) * (0.018 + 0.9 * edge);
     color *= mix(0.4, 1.0, smoothstep(${f(LENS_RADIUS - 1)}, ${f(LENS_RADIUS + 7)}, ring));
   } else if (vMaterial < 5.5) {
     // A lens: black rings stepping down to a coated element that catches the strips.
