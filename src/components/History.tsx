@@ -15,8 +15,14 @@ const start = Date.parse(historyStart);
 const span = Date.parse(historyEnd) - start;
 const position = (date: string) => ((Date.parse(date) - start) / span) * 100;
 const dayNumber = (date: string) => Math.round((Date.parse(date) - start) / DAY);
-const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
+/** Made once: a formatter takes longer to build than all else a new version changes here. */
+const dates = (options: Intl.DateTimeFormatOptions) => {
+  const { format } = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' });
+  return (date: string) => format(new Date(date));
+};
+const longDate = dates({ month: 'long', day: 'numeric' });
+const shortDate = dates({ month: 'short', day: 'numeric' });
+const monthName = dates({ month: 'short' });
 
 const last = historyMilestones.length - 1;
 const mostCode = Math.max(...historyMilestones.map((item) => item.linesOfCode));
@@ -251,7 +257,7 @@ export function History() {
             <RollingFigure value={String(day)} axes={axes} />
             <span className="sr-only">{copy.dayLabel} {day}</span>
           </p>
-          <p className="history-date">{formatDate(milestone.date, { month: 'long', day: 'numeric' })}, {milestone.version}</p>
+          <p className="history-date">{longDate(milestone.date)}, {milestone.version}</p>
           <h3>{milestone.title}</h3>
           <p className="history-summary">{milestone.summary}</p>
         </div>
@@ -305,7 +311,7 @@ export function History() {
           aria-valuemin={0}
           aria-valuemax={last}
           aria-valuenow={active}
-          aria-valuetext={`${formatDate(milestone.date, { month: 'long', day: 'numeric' })}, ${milestone.version}: ${milestone.title}`}
+          aria-valuetext={`${longDate(milestone.date)}, ${milestone.version}: ${milestone.title}`}
           onKeyDown={onTrackKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -322,11 +328,11 @@ export function History() {
                 style={{ left: `${position(date)}%`, '--changes': changes.length } as CSSProperties}
               />
             ))}
-            <i className="history-thumb"><span>{formatDate(milestone.date, { month: 'short', day: 'numeric' })}</span></i>
+            <i className="history-thumb"><span>{shortDate(milestone.date)}</span></i>
           </div>
           <div className="history-months" aria-hidden="true">
             {months.map((date) => (
-              <span key={date} style={{ left: `${position(date)}%` }}>{formatDate(date, { month: 'short' })}</span>
+              <span key={date} style={{ left: `${position(date)}%` }}>{monthName(date)}</span>
             ))}
           </div>
         </div>
