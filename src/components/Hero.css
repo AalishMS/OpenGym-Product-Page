@@ -1,7 +1,12 @@
 .hero {
   position: relative;
-  /* The first screen, the facts, and the dive into the end of the bar, which opens onto the next section. */
-  height: 235svh;
+  /*
+   * The first screen, the facts, and the dive into the end of the bar, which
+   * opens onto the next section. The last screen of it lies underneath that
+   * section: a page can scroll faster than it is drawn, and then the bar is
+   * still there behind the opening instead of nothing. Hero.tsx knows it as UNDER.
+   */
+  height: 335svh;
   overflow: clip;
 }
 

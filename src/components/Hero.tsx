@@ -20,6 +20,9 @@ const OPENING: readonly [delay: number, kg: number][] = [[420, 70], [820, 110], 
 /** How far below the bar's middle the floor lies, in metres. */
 const FLOOR = -0.42;
 
+/** How many screens of the hero lie underneath the next section. Hero.css says why. */
+const UNDER = 1;
+
 /**
  * The first screen, and the walk round the bar into its end cap. The cap is a
  * way through: the next section, `beyond`, lies over the end of this one and
@@ -55,7 +58,7 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
   const progress = useCallback(() => {
     const { top, height, view } = place.current;
     // With motion reduced the bar holds its first pose, and the facts are simply what comes after it.
-    const travel = reduced ? 0 : height - view;
+    const travel = reduced ? 0 : height - view * (1 + UNDER);
     return travel > 40 ? clamp(-top / travel) : 0;
   }, [reduced]);
 
@@ -100,13 +103,17 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
   }, [beyondRef, reduced]);
 
   useFollow(section, (now) => {
+    const over = progress() === 1 && now.height === place.current.height && now.view === place.current.view;
     place.current = now;
-    aim();
+    // Once the next section covers it, the bar has nowhere left to go.
+    if (!over || progress() < 1) aim();
   });
   // The bar is only drawn when it moves, but the section behind it moves with the page.
   useFollow(beyondRef, ({ top }) => {
     behind.current = top;
     reveal();
+    // With no bar there is no dive to say when the header is over the next section.
+    if (!stage.current) section.current!.dataset.under = top < 36 ? 'paper' : 'accent';
   });
 
   useEffect(() => {

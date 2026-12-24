@@ -38,7 +38,7 @@ function Disc({ accent, order, chosen, arrived, onPick }: {
       x.jump(-window.innerWidth * 1.1);
       return;
     }
-    const roll = animate(x, 0, { type: 'spring', stiffness: 46, damping: 10.5, mass: 1, delay: (config.appAccents.length - 1 - order) * 0.075 });
+    const roll = animate(x, 0, { type: 'spring', stiffness: 84, damping: 14, mass: 1, delay: (3 - order) * 0.055 });
     return () => roll.stop();
   }, [arrived, reduced, order, x]);
 
@@ -102,7 +102,8 @@ export function Personalization() {
   const [shown, setShown] = useState<MockScreen>('plan');
   const reduced = useReducedMotion();
   const rack = useRef<HTMLDivElement>(null);
-  const arrived = useInView(rack, { once: true, amount: 0.3 });
+  // As the first of the rack shows, so that nobody scrolls past names without plates.
+  const arrived = useInView(rack, { once: true, amount: 0.05 });
 
   // The phone leans towards the pointer and spins round to show another screen.
   const spin = useMotionValue(0);

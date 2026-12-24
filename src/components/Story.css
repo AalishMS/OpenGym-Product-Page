@@ -19,7 +19,8 @@
   .hero:not([data-still]) + .story {
     --rise: 20svh;
     z-index: 2;
-    margin-top: calc(-100svh - var(--rise));
+    /* The screen of the hero that is pinned here, and the one it keeps underneath. */
+    margin-top: calc(-200svh - var(--rise));
     clip-path: circle(0);
     /* Should the scripts never arrive, it opens by itself. */
     animation: story-opens 1ms 8s forwards;
