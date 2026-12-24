@@ -118,7 +118,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── The facts: they come to rest beside the bar while it turns, and its plates sweep over them ─── */
+/* ─── The facts: they come to rest beside the bar while it turns, and go before its plates reach them ─── */
 
 .hero-facts {
   position: sticky;
@@ -161,11 +161,22 @@
       animation-timeline: auto, scroll();
       animation-range: normal, 4svh 26svh;
     }
+
+    /* Read by now, and gone before a plate would cut through the words. */
+    .hero:not([data-still], [data-lost]) .hero-facts {
+      animation: facts-leave linear forwards;
+      animation-timeline: scroll();
+      animation-range: 84svh 100svh;
+    }
   }
 }
 
 @keyframes load-arrives {
   from { opacity: 0; }
+}
+
+@keyframes facts-leave {
+  to { opacity: 0; }
 }
 
 @keyframes load-leaves {

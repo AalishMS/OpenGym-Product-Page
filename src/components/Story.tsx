@@ -42,7 +42,8 @@ function poseAt(at: number): Pose & { side: number; turned: number } {
   const away = 1 - ease(...ARRIVES, at);
   const near = at - Math.round(at);
   return {
-    side: between('side'),
+    // It comes up in the middle of the opening and steps aside for the text.
+    side: between('side') * (1 - 0.9 * away),
     turned,
     rx: between('rx') + away * 14,
     ry: between('ry') + turned * 360 + near * 9 - away * 46,
