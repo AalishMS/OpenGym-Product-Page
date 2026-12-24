@@ -136,3 +136,8 @@
     font-size: 6.75rem;
   }
 }
+
+/* On a phone the number turns heavy at once; easing it there would hold up the scroll. */
+@media (hover: none) {
+  .install-number { transition: color 300ms; }
+}

@@ -20,3 +20,8 @@
 .rolling-strip > span {
   height: 1em;
 }
+
+/* On a phone the digits still roll, but their weight changes at once: easing it there would hold up the scroll. */
+@media (hover: none) {
+  .rolling { transition: none; }
+}

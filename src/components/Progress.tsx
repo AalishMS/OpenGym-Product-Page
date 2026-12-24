@@ -69,7 +69,10 @@ const rules = [100, 110];
 export function Progress() {
   const chart = useRef<HTMLDivElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
+  const drawing = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLElement>(null);
+  const stem = useRef<HTMLElement>(null);
+  const dot = useRef<HTMLElement>(null);
   const readout = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const column = useRef<HTMLDivElement>(null);
@@ -97,14 +100,18 @@ export function Progress() {
     const across = margin + clamp(at, 0, 1) * span;
     // The readout hangs from its right edge, which stops where it would leave the page.
     const edge = Math.max(across, breadth.current);
-    Object.assign(tip.current!.style, { left: `${across}%`, top: `${heightAt(at)}%` });
-    Object.assign(readout.current!.style, { right: `${100 - edge}%`, bottom: `${100 - heightAt((edge - margin) / span)}%` });
+    // All of these are as large as the chart, so a percentage of them is one of it, and moving them costs no layout.
+    tip.current!.style.transform = `translate3d(${across}%, 0, 0)`;
+    stem.current!.style.transform = dot.current!.style.transform = `translate3d(0, ${heightAt(at)}%, 0)`;
+    readout.current!.style.transform = `translate3d(${edge - 100}%, ${heightAt((edge - margin) / span) - 100}%, 0)`;
   }, [margin]);
 
   const draw = useCallback((at: number) => {
     // Past the last week the line runs on to the edge of the page.
     const across = margin + clamp(at, 0, 1) * (100 - 2 * margin) + clamp((at - 1) / OVERRUN, 0, 1) * margin;
-    curtain.current!.style.clipPath = `inset(0 ${100 - across}% 0 0)`;
+    // The curtain slides off to the left and what is on it stays put, which the graphics card does by itself.
+    curtain.current!.style.transform = `translate3d(${across - 100}%, 0, 0)`;
+    drawing.current!.style.transform = `translate3d(${100 - across}%, 0, 0)`;
   }, [margin]);
 
   /** How far the line is drawn. Past 1 it runs on to the edge of the page. */
@@ -126,12 +133,12 @@ export function Progress() {
     const measure = () => {
       const page = column.current!;
       setMargin(((page.offsetLeft + parseFloat(getComputedStyle(page).paddingLeft)) / box.clientWidth) * 100);
-      breadth.current = ((readout.current!.offsetWidth + 1) / box.clientWidth) * 100;
+      breadth.current = ((readout.current!.firstElementChild as HTMLElement).offsetWidth + 1) / box.clientWidth * 100;
       place(follows.current === 'line' ? reach() : probe.get());
     };
     const observer = new ResizeObserver(measure);
     observer.observe(box);
-    observer.observe(readout.current!);
+    observer.observe(readout.current!.firstElementChild!);
     draw(follows.current === 'keys' ? 1 + OVERRUN : reach());
     return () => observer.disconnect();
   }, [draw, place, probe, reach]);
@@ -199,30 +206,32 @@ export function Progress() {
         onBlur={release}
         onKeyDown={onKeyDown}
       >
-        <div className="progress-drawn" ref={curtain}>
-          <div className="progress-ground on-night" style={{ clipPath: ground }}>
-            {rules.map((rule) => (
-              <i key={rule} className="progress-rule" style={{ top: `${y(rule)}%` }}><span>{rule}</span></i>
+        <div className="progress-curtain" ref={curtain}>
+          <div className="progress-drawn" ref={drawing}>
+            <div className="progress-ground on-night" style={{ clipPath: ground }}>
+              {rules.map((rule) => (
+                <i key={rule} className="progress-rule" style={{ top: `${y(rule)}%` }}><span>{rule}</span></i>
+              ))}
+            </div>
+            <svg className="progress-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {pieces.map(({ from, to, load }, i) => (
+                <path key={i} d={`M${from.join(' ')}L${to.join(' ')}`} style={{ '--load': load } as CSSProperties} />
+              ))}
+            </svg>
+            {points.map((point, i) => records[i] && (
+              <i key={i} className="progress-record" style={{ left: `${x(i)}%`, top: `${y(point)}%` }} />
             ))}
+            <dl className="progress-sums on-night">
+              <div>
+                <dd className="figure">+{formatKg(points[last] - points[0])} {copy.unit}</dd>
+                <dt>{copy.changeLabel}</dt>
+              </div>
+              <div>
+                <dd className="figure">{records.filter(Boolean).length}</dd>
+                <dt>{copy.recordsLabel}</dt>
+              </div>
+            </dl>
           </div>
-          <svg className="progress-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {pieces.map(({ from, to, load }, i) => (
-              <path key={i} d={`M${from.join(' ')}L${to.join(' ')}`} style={{ '--load': load } as CSSProperties} />
-            ))}
-          </svg>
-          {points.map((point, i) => records[i] && (
-            <i key={i} className="progress-record" style={{ left: `${x(i)}%`, top: `${y(point)}%` }} />
-          ))}
-          <dl className="progress-sums on-night">
-            <div>
-              <dd className="figure">+{formatKg(points[last] - points[0])} {copy.unit}</dd>
-              <dt>{copy.changeLabel}</dt>
-            </div>
-            <div>
-              <dd className="figure">{records.filter(Boolean).length}</dd>
-              <dt>{copy.recordsLabel}</dt>
-            </div>
-          </dl>
         </div>
 
         <ol className="progress-weeks on-night" aria-hidden="true">
@@ -231,16 +240,21 @@ export function Progress() {
           ))}
         </ol>
 
-        <i className="progress-tip" ref={tip} />
+        <i className="progress-tip" ref={tip}>
+          <i className="progress-stem"><i ref={stem} /></i>
+          <i className="progress-dot" ref={dot} />
+        </i>
         <div className="progress-readout" ref={readout} aria-hidden="true">
-          <p className="progress-what">
-            <span>{copy.exercise}, {copy.metric}</span>
-            {records[week] && <strong className="stamp" key={week}>{copy.recordLabel}</strong>}
-          </p>
-          <p className="progress-value">
-            <RollingFigure value={formatKg(value)} axes={axes(value)} />
-            <span>{copy.unit}</span>
-          </p>
+          <div>
+            <p className="progress-what">
+              <span>{copy.exercise}, {copy.metric}</span>
+              {records[week] && <strong className="stamp" key={week}>{copy.recordLabel}</strong>}
+            </p>
+            <p className="progress-value">
+              <RollingFigure value={formatKg(value)} axes={axes(value)} />
+              <span>{copy.unit}</span>
+            </p>
+          </div>
         </div>
       </div>
       <p className="sr-only">{copy.note}.</p>

@@ -277,3 +277,9 @@
     min-width: 4em;
   }
 }
+
+/* The narrowest phones, and larger ones with everything set to a larger size. */
+@media (max-width: 339px) {
+  .demo-weight p { font-size: 3.6rem; }
+  .demo-reps p { min-width: 2.6em; }
+}

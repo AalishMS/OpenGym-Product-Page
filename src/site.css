@@ -197,6 +197,16 @@ section[id],
     letter-spacing: -0.034em;
     transition: none;
   }
+
+  /* Every step of that is a new cut of the typeface, which a phone cannot work out sixty times a second. */
+  @media (hover: none) {
+    .title--loads > span,
+    .title--loads[data-empty] > span {
+      font-variation-settings: inherit;
+      letter-spacing: inherit;
+      transition: none;
+    }
+  }
 }
 
 /* ─── Buttons ─── */
