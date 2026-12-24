@@ -101,6 +101,11 @@
     gap: 0 2.5rem;
   }
 
+  /* Small enough to leave the text and the button beside it a proper column. */
+  .install .title {
+    --size-title: clamp(2.65rem, 5vw, 5.75rem);
+  }
+
   .install-steps h3 {
     padding-top: 3rem;
   }
@@ -151,6 +156,6 @@
   }
 
   .install .title {
-    --size-title: min(5.4vw, 5rem);
+    --size-title: min(4.6vw, 5rem);
   }
 }

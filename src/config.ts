@@ -136,7 +136,7 @@ export const config = {
     /** The first line answers to the switch; the second never changes. */
     signal: { off: 'No', on: 'Weak', noun: 'signal?' },
     promise: 'Keep lifting.',
-    description: 'Your plans, sets and history are on your phone. Basement gym, dead Wi-Fi, flight mode: you log the same way.',
+    description: 'Your plans, sets and history are on your phone. Basement gym, dead Wi‑Fi, flight mode: you log the same way.',
     switchLabel: 'Offline mode',
     offlineStatus: 'No connection.',
     onlineStatus: 'Connected.',
@@ -165,7 +165,7 @@ export const config = {
   installation: {
     linkLabel: 'Installation help',
     headline: ['Install it once.', 'Update with a tap.'],
-    description: 'OpenGym isn’t on the Play Store, so you install an APK from GitHub. After that it downloads new versions on Wi-Fi, and you tap Update now.',
+    description: 'OpenGym isn’t on the Play Store, so you install an APK from GitHub. After that it downloads new versions on Wi‑Fi, and you tap Update now.',
     releaseLabel: 'View release details',
     steps: [
       {
