@@ -123,7 +123,7 @@ export function Finale() {
       <div className="finale-scene">
         <Title id="finale-title" lines={copy.headline} className="wrap" />
         <div className="finale-stage">
-          {near && !still && <BarStage onReady={onReady} onDraw={onDraw} />}
+          {near && !still && <BarStage onReady={onReady} onDraw={onDraw} onLeave={() => (stage.current = null)} />}
           {still && <BarStill name="finale" />}
           <noscript><BarStill name="finale" /></noscript>
         </div>

@@ -17,6 +17,9 @@ import './Hero.css';
 /** The opening: the plates that go on one after the other, and the total after each. */
 const OPENING: readonly [delay: number, kg: number][] = [[420, 70], [820, 110], [1180, OPENING_LOAD]];
 
+/** How far below the bar's middle the floor lies, in metres. */
+const FLOOR = -0.42;
+
 /**
  * The first screen, and the walk round the bar into its end cap. The cap is a
  * way through: the next section, `beyond`, lies over the end of this one and
@@ -42,6 +45,7 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
   const shown = useRef({ path: '', seen: '' });
   /** Where the tall layout leaves room for the bar, from under the words to above the control. */
   const gap = useRef({ from: 0, to: 1 });
+  const wasLive = useRef(false);
   const [failed, setFailed] = useState(false);
   // Without a live bar there is nothing to scroll around, so the hero closes up.
   const [still, setStill] = useState(false);
@@ -138,8 +142,18 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     if (lighter || reduced || !stage.current) headline.current?.carry(kg, lighter ? undefined : { force: 0.6, from: 'right' });
   }, [reduced]);
 
-  const onReady = useCallback((ready: Barbell | null) => {
-    const lost = !ready && stage.current;
+  /** The bar is needed further down the page, so what lies behind its end simply stays open. */
+  const onLeave = useCallback(() => {
+    stage.current = null;
+    if (!beyondRef.current) return;
+    beyondRef.current.style.clipPath = 'none';
+    beyondRef.current.style.opacity = '';
+    shown.current = { path: 'none', seen: '' };
+  }, [beyondRef]);
+
+  const onReady = useCallback((ready: Barbell | null, again: boolean) => {
+    const lost = !ready && wasLive.current;
+    if (ready) wasLive.current = true;
     stage.current = ready;
     setFailed(!ready);
     setLive(Boolean(ready));
@@ -155,6 +169,13 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
     }
     opening.current.forEach((timer) => window.clearTimeout(timer));
     opening.current = [];
+    ready?.setLift(null);
+    ready?.setFloor(FLOOR);
+    if (again) {
+      ready?.load(getVisit().load, { instant: true });
+      aim(true);
+      return;
+    }
     if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       ready?.load(OPENING_LOAD, { instant: true });
       headline.current?.carry(OPENING_LOAD);
@@ -216,7 +237,7 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
       onPointerLeave={() => (drag.current = null)}
     >
       <div className="hero-stage">
-        {!failed && <BarStage onReady={onReady} onImpact={onImpact} onDraw={reveal} />}
+        {!failed && <BarStage onReady={onReady} onImpact={onImpact} onDraw={reveal} onLeave={onLeave} />}
       </div>
 
       <div className="hero-first wrap">
