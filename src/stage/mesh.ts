@@ -8,7 +8,8 @@ export interface Mesh {
 
 const COAT = 0;
 const STEEL = 1;
-const KNURL = 2;
+/** Steel that the shader cuts a knurl into. */
+const SHAFT = 2;
 const CAP = 3;
 
 interface ProfilePoint {
@@ -22,6 +23,7 @@ interface ProfilePoint {
   open?: number;
 }
 
+const SLEEVE_RADIUS = 0.025;
 const FLOATS = 8;
 
 /** Rounds each marked corner into a short arc. */
@@ -112,7 +114,8 @@ function lathe(profile: readonly ProfilePoint[], segments = 96): Mesh {
 /** A disc-shaped plate: steel hub, recessed web, raised rim. Centred on x = 0. */
 export function plateMesh(radius: number, width: number, big: boolean): Mesh {
   const half = width / 2;
-  const hole = 0.0262;
+  // A hair tighter than the sleeve, so nothing shows between them.
+  const hole = SLEEVE_RADIUS - 0.0002;
   const hub = big ? 0.062 : Math.min(0.046, radius * 0.5);
   const rim = big ? radius * 0.86 : radius * 0.84;
   const deep = big ? 0.0095 : 0.004;
@@ -131,17 +134,16 @@ export function plateMesh(radius: number, width: number, big: boolean): Mesh {
     { x: half - deep, r: hub + deep * 0.5, round: 0.003, open: 0.55 },
     { x: half - 0.001, r: hub, round: 0.0015, material: STEEL },
     { x: half - 0.001, r: hole, open: 0.5 },
-  ], big ? 96 : 60);
+  ], big ? 144 : 72);
 }
 
 export const SHAFT_HALF = 0.655;
 const SHOULDER_WIDTH = 0.03;
 export const SLEEVE_END = 1.1;
-const SLEEVE_RADIUS = 0.025;
 /** Where the first plate sits against the shoulder. */
 export const SEAT = SHAFT_HALF + SHOULDER_WIDTH;
 
-/** The bar between the sleeves: smooth in the middle and by the shoulders, knurled where hands go. */
+/** The bar between the sleeves. */
 export function shaftMesh(): Mesh {
   const r = 0.014;
   const points: ProfilePoint[] = [];
@@ -149,11 +151,9 @@ export function shaftMesh(): Mesh {
   const steps = 48;
   for (let i = 0; i <= steps; i++) {
     const x = -SHAFT_HALF + (2 * SHAFT_HALF * i) / steps;
-    const a = Math.abs(x);
-    const knurled = (a > 0.2 && a < 0.42) || (a > 0.435 && a < 0.6) || a < 0.06;
-    points.push({ x, r, material: knurled ? KNURL : STEEL });
+    points.push({ x, r, material: SHAFT });
   }
-  return lathe(points, 24);
+  return lathe(points, 40);
 }
 
 /** One sleeve with its shoulder. Origin at the bar's centre, on the +x side. Finely cut: the hero ends up inside it. */

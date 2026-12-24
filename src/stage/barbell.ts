@@ -573,6 +573,11 @@ export class Barbell {
     return { x: SHAFT_HALF + out * Math.cos(lean), y: -sag + out * Math.sin(lean) };
   }
 
+  /** How far the bar droops beneath a plate at `x`: the shader's own curve. */
+  private flexAt(x: number) {
+    return -this.sag * (1 + (2 * Math.max(0, x - SHAFT_HALF)) / (SHAFT_HALF - GRIP));
+  }
+
   /** Where the cap was just drawn, in shares of the canvas's height: its middle from the top left, and its radius. */
   cap() {
     const { view, camera } = this;
@@ -769,7 +774,7 @@ export class Barbell {
     // go last, so what is behind them is already drawn.
     const near = (p: PlateOnBar) => Math.abs(this.eye[0] - p.side * p.x);
     solid.sort((a, b) => Number(a.alpha < 1) - Number(b.alpha < 1) || near(a) - near(b));
-    for (const p of solid) this.drawPlate(p, solid);
+    for (const p of solid) this.drawPlate(p, solid, barY);
     gl.disable(gl.CULL_FACE);
   }
 
@@ -778,28 +783,32 @@ export class Barbell {
     this.gl.frontFace(side > 0 ? this.gl.CCW : this.gl.CW);
   }
 
-  private drawPlate(p: PlateOnBar, all: readonly PlateOnBar[]) {
+  private drawPlate(p: PlateOnBar, all: readonly PlateOnBar[], barY: number) {
     const { gl } = this;
     const program = this.programs.part;
     const { radius, width } = PLATE_SIZE[p.plate];
     const [coat, print] = PLATE_COAT[p.plate];
     const index = PLATES.indexOf(p.plate);
-    let outer = 0;
-    let inner = p.x - width / 2 < SEAT + 0.01 ? 0.037 : 0;
+    // The shoulder counts as something the first plate stands against.
+    const first = p.x - width / 2 < SEAT + 0.01;
+    let [outer, outerWidth, inner, innerWidth] = [0, 0, first ? 0.037 : 0, first ? SEAT - SHAFT_HALF : 0];
     for (const other of all) {
       if (other === p || other.side !== p.side) continue;
       const gap = other.x - p.x;
       const reach = (width + PLATE_SIZE[other.plate].width) / 2 + 0.012;
       if (Math.abs(gap) > reach) continue;
-      if (gap > 0) outer = PLATE_SIZE[other.plate].radius;
-      else inner = PLATE_SIZE[other.plate].radius;
+      const next = PLATE_SIZE[other.plate];
+      if (gap > 0) [outer, outerWidth] = [next.radius, next.width];
+      else [inner, innerWidth] = [next.radius, next.width];
     }
     const paint = (name: 'ink' | 'accent' | 'paper'): Rgb =>
       name === 'ink' ? mix(this.ink, this.accent, 0.02) : name === 'accent' ? this.accent : this.paper;
     gl.uniform3f(this.at(program, 'uPlace'), p.side * p.x, p.y, 0);
     gl.uniform2f(this.at(program, 'uTurn'), p.side, p.spin);
     gl.uniform1f(this.at(program, 'uRadius'), radius);
-    gl.uniform2f(this.at(program, 'uTouching'), outer, inner);
+    gl.uniform4f(this.at(program, 'uTouching'), outer, inner, outerWidth, innerWidth);
+    gl.uniform1f(this.at(program, 'uReach'), Math.max(0, SLEEVE_END - p.x - width / 2));
+    gl.uniform2f(this.at(program, 'uHub'), barY + p.y + this.flexAt(p.x), 0);
     gl.uniform1f(this.at(program, 'uAlpha'), Math.min(1, p.alpha));
     gl.uniform4f(this.at(program, 'uCell'),
       index % STAMP_COLUMNS, Math.floor(index / STAMP_COLUMNS), 1 / STAMP_COLUMNS, 1 / STAMP_ROWS);
