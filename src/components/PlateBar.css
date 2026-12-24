@@ -14,16 +14,8 @@
 .plate-bar-shaft--glint { stroke: #fff; stroke-width: 3; translate: 0 -5.5px; }
 .plate-bar-shaft--knurl { stroke: #26292b; stroke-width: 23; opacity: 0.42; }
 
-.plate-bar-grooves {
-  stroke: #2c3032;
-  stroke-width: 2;
-  opacity: 0.32;
-}
-
 .plate-bar-seam {
-  stroke: #2c3032;
-  stroke-width: 2;
-  opacity: 0.55;
+  fill: rgb(44 48 50 / 0.55);
 }
 
 /* The same rubber and enamel as the bar above, which does not change with the page. */

@@ -34,8 +34,8 @@ const KNURL = (() => {
   return [...dashes, 0, 2 * SHOULDER].join(' ');
 })();
 
-/** Fine turned lines round the sleeve, and the cap that closes it. */
-const GROOVES = [...Array.from({ length: 28 }, (_, i) => COLLAR + 24 + i * 14), COLLAR + SLEEVE - 14].map((x) => `M${x} -24.5V24.5`).join('');
+/** Fine lines turned round the sleeve: where the first one is, and how far on the next. */
+const GROOVE = { from: COLLAR + 23, every: 14, wide: 2, count: 29 };
 
 /** The plates for a load, pushed up against the collar one after another. */
 function seatPlates(kg: number) {
@@ -174,6 +174,14 @@ export function PlateBar({ kg, ref, rider, className = '' }: {
           <stop offset="0.88" stopOpacity="0.14" />
           <stop offset="1" stopOpacity="0.5" />
         </linearGradient>
+        {/* A pattern on one rectangle. Drawn as a path of separate lines, it cost Chromium another part of the page when several tabs shared the graphics card. */}
+        <linearGradient id={`${paint}grooves`} gradientUnits="userSpaceOnUse" x1={GROOVE.from} x2={GROOVE.from + GROOVE.every} spreadMethod="repeat">
+          <stop offset="0" stopColor="#2c3032" stopOpacity="0.32" />
+          <stop offset={GROOVE.wide / GROOVE.every} stopColor="#2c3032" stopOpacity="0.32" />
+          <stop offset={(GROOVE.wide + 0.6) / GROOVE.every} stopColor="#2c3032" stopOpacity="0" />
+          <stop offset={1 - 0.6 / GROOVE.every} stopColor="#2c3032" stopOpacity="0" />
+          <stop offset="1" stopColor="#2c3032" stopOpacity="0.32" />
+        </linearGradient>
       </defs>
       <g ref={body}>
         <g ref={shaft}>
@@ -190,9 +198,9 @@ export function PlateBar({ kg, ref, rider, className = '' }: {
               : `translate(${-SHOULDER} ${rest}) scale(-1 1) rotate(${lean})`}
           >
             <rect fill={`url(#${paint}steel)`} x={COLLAR} y={-25} width={SLEEVE} height={50} rx={4} />
-            <path className="plate-bar-grooves" d={GROOVES} />
+            <rect className="plate-bar-grooves" fill={`url(#${paint}grooves)`} x={GROOVE.from - 1} y={-24.5} width={GROOVE.every * GROOVE.count} height={49} />
             <rect fill={`url(#${paint}steel)`} x={0} y={-37} width={COLLAR} height={74} rx={5} />
-            <path className="plate-bar-seam" d={`M${COLLAR - 7} -36V36M7 -36V36`} />
+            {[6, COLLAR - 8].map((x) => <rect key={x} className="plate-bar-seam" x={x} y={-36} width={2} height={72} />)}
             <Plates kg={load} side={side} still={reduced} paint={paint} />
           </g>
         ))}
