@@ -49,7 +49,7 @@ function poseAt(at: number): Pose & { side: number; turned: number } {
     rz: between('rz'),
     z: -350 * Math.sin(Math.PI * (turned % 1)) - away * 1500,
     // Apart while a chapter is read, closed again before the phone turns.
-    apart: at > last || (near > (at < 0.5 ? 0.01 : -0.18) && near < 0.2),
+    apart: at > last || (near > (at < 0.5 ? -0.005 : -0.18) && near < 0.2),
   };
 }
 
@@ -74,7 +74,8 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
     // The screen changes behind the phone's back.
     const now = Math.min(last, Math.round(turned));
     setChapter(now);
-    setPlaying(value - now > -0.16);
+    // The first has to arrive first; the others start as their turn ends, so nobody meets an empty chart.
+    setPlaying(value - now > (now ? -0.27 : -0.16));
   };
   useMotionValueEvent(at, 'change', stand);
 
