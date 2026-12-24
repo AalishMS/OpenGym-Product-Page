@@ -158,12 +158,13 @@ section[id],
 /*
  * Section titles take their load as they come into view (Title.tsx). Their lines never
  * wrap, so --fit names the width of the longest in ems and keeps it on screen.
- * --leading gives them more room where a g hangs over a tall letter.
+ * --leading gives them more room where a g hangs over a tall letter, and --cut is their loaded weight.
  */
 .title {
   font-family: var(--font-figure);
   font-size: min(var(--size-title), calc((100vw - 2 * var(--gutter)) / var(--fit, 8)));
-  font-variation-settings: 'wght' 800, 'wdth' 112;
+  --cut: 'wght' 800, 'wdth' 112;
+  font-variation-settings: var(--cut);
   line-height: var(--leading, 0.93);
   letter-spacing: -0.02em;
   text-wrap: nowrap;
@@ -182,13 +183,26 @@ section[id],
 
 @media (prefers-reduced-motion: no-preference) {
   .title--loads > span {
+    /* Twelve cuts of the typeface, a thirtieth of a second apart. One for every frame made the page late while it scrolled. */
+    --cuts: linear(0.174 0% 8.333%, 0.33 8.333% 16.67%, 0.469 16.67% 25%, 0.59 25% 33.33%, 0.694 33.33% 41.67%, 0.782 41.67% 50%, 0.854 50% 58.33%, 0.911 58.33% 66.67%, 0.953 66.67% 75%, 0.981 75% 83.33%, 0.996 83.33% 91.67%, 1 91.67% 100%);
     transition:
-      font-variation-settings 640ms var(--settle),
-      letter-spacing 640ms var(--settle);
+      font-variation-settings 400ms var(--cuts),
+      letter-spacing 400ms var(--cuts);
   }
 
   .title--loads > span + span {
-    transition-delay: 90ms;
+    transition-delay: 100ms;
+  }
+
+  /* Each line keeps the room it needs when loaded, so getting wider doesn't push at what stands beside it. */
+  .title--loads > span::after {
+    content: attr(data-line) / '';
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-variation-settings: var(--cut);
+    letter-spacing: -0.02em;
   }
 
   .title--loads[data-empty] > span {

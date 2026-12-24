@@ -19,7 +19,7 @@ export function Title({ as: Tag = 'h2', id, lines, className = '', style }: {
   const seen = useInView(title, { once: true, margin: '0px 0px -18% 0px' });
   return (
     <Tag id={id} className={`title title--loads ${className}`} style={style} data-empty={(plays && !seen) || undefined} ref={title}>
-      {lines.map((line) => <span key={line}>{line}</span>)}
+      {lines.map((line) => <span key={line} data-line={line}>{line}</span>)}
     </Tag>
   );
 }

@@ -163,7 +163,7 @@ export function Story({ ref }: { ref?: Ref<HTMLElement> }) {
                 as={i ? 'h3' : 'h2'}
                 id={i ? undefined : 'story-title'}
                 lines={chapter.title}
-                style={{ fontVariationSettings: typeAxes(chapter.kg) }}
+                style={{ '--cut': typeAxes(chapter.kg) } as CSSProperties}
               />
               <p className="lede">{chapter.description}</p>
             </div>
