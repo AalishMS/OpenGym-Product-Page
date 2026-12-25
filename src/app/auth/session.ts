@@ -74,17 +74,3 @@ export async function signOut() {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
-
-/** Copy for a failed auth request. A request that never got an answer is the network, whatever the SDK calls it. */
-export function authMessage(error: unknown): string {
-  const candidate = error as { message?: string; status?: number; name?: string; code?: string } | null;
-  if (candidate?.name === 'AuthRetryableFetchError' || error instanceof TypeError) {
-    return candidate?.status ? "Couldn't reach the server. Try again in a moment." : "You're offline. Check your connection and try again.";
-  }
-  if (candidate?.code === 'email_not_confirmed') return 'Confirm your email first: open the link we sent you, then sign in.';
-  if (candidate?.code === 'invalid_credentials') return 'That email and password do not match an account.';
-  if (candidate?.code === 'user_already_exists') return 'An account already uses this email. Sign in instead.';
-  if (candidate?.code === 'over_email_send_rate_limit') return 'Too many emails were requested. Wait a minute and try again.';
-  if (candidate?.code === 'same_password') return 'Choose a password different from your current one.';
-  return candidate?.message || 'Something went wrong. Try again.';
-}

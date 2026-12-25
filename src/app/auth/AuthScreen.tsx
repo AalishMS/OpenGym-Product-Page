@@ -3,9 +3,8 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { config } from '../../config';
 import { authRedirectUrl, supabase } from '../lib/supabase';
 import { Button, Field, IconButton, TextInput } from '../ui/kit';
-import { authMessage, clearLinkError, endRecovery, signOut, useAuth } from './session';
-
-type Mode = 'signIn' | 'signUp' | 'resetEmail' | 'newPassword';
+import { authMessage, formProblem, type Mode } from './form';
+import { clearLinkError, endRecovery, signOut, useAuth } from './session';
 
 const TITLE: Record<Mode, string> = {
   signIn: 'Sign in',
@@ -70,22 +69,10 @@ export function AuthScreen() {
     clearLinkError();
   };
 
-  const validate = (): string | null => {
-    if (mode !== 'newPassword') {
-      if (!email.trim()) return 'Enter your email.';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email address.';
-    }
-    if (mode === 'resetEmail') return null;
-    if (!password) return 'Enter your password.';
-    if (mode !== 'signIn' && password.length < 6) return 'Use at least 6 characters.';
-    if (mode !== 'signIn' && password !== confirmation) return 'Passwords do not match.';
-    return null;
-  };
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const problem = validate();
+    const problem = formProblem(mode, { email, password, confirmation });
     setError(problem);
     setMessage(null);
     if (problem) return;
