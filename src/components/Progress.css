@@ -34,10 +34,11 @@
   outline: none;
 }
 
-.progress-chart:focus-visible .progress-tip::before {
+.progress-chart:focus-visible .progress-dot::before {
   box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px var(--ink), 0 0 0 11px var(--paper);
 }
 
+.progress-curtain,
 .progress-drawn,
 .progress-ground,
 .progress-line {
@@ -45,9 +46,18 @@
   inset: 0;
 }
 
-.progress-ground {
-  /* A hair past the box, so no seam shows where the next section begins. */
+/* Hides what the line has not reached yet. A hair past the box, so no seam shows where the next section begins. */
+.progress-curtain {
   bottom: -1px;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.progress-drawn {
+  will-change: transform;
+}
+
+.progress-ground {
   background: var(--ink);
 }
 
@@ -119,19 +129,40 @@ html[data-appearance='dark'] .progress-ground {
 
 .progress-tip {
   position: absolute;
-  top: 40%;
-  bottom: 3.75rem;
-  left: 95.8%;
-  width: 0;
-  border-left: 2px solid var(--accent);
+  inset: 0;
+  transform: translateX(95.8%);
+  will-change: transform;
   pointer-events: none;
 }
 
-.progress-tip::before {
+.progress-stem {
+  position: absolute;
+  inset: 0 auto 3.75rem -1px;
+  width: 2px;
+  overflow: hidden;
+}
+
+.progress-stem > i {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--tall);
+  background: var(--accent);
+  transform: translateY(40%);
+  will-change: transform;
+}
+
+.progress-dot {
+  position: absolute;
+  inset: 0;
+  transform: translateY(40%);
+  will-change: transform;
+}
+
+.progress-dot::before {
   content: '';
   position: absolute;
   top: 0;
-  left: -1px;
+  left: 0;
   width: clamp(22px, 2.2vw, 38px);
   aspect-ratio: 1;
   border: clamp(5px, 0.55vw, 9px) solid var(--ink);
@@ -140,19 +171,26 @@ html[data-appearance='dark'] .progress-ground {
   translate: -50% -50%;
 }
 
-html[data-appearance='dark'] .progress-tip::before {
+html[data-appearance='dark'] .progress-dot::before {
   border-color: var(--paper);
 }
 
 .progress-readout {
   position: absolute;
-  right: 4.2%;
-  bottom: 60%;
+  inset: 0;
+  transform: translate(-4.2%, -60%);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.progress-readout > div {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   margin-bottom: clamp(1.25rem, 3vw, 3rem);
   padding-left: var(--gutter);
   text-align: right;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .progress-what {
@@ -181,6 +219,8 @@ html[data-appearance='dark'] .progress-tip::before {
 
 .progress-value .rolling {
   letter-spacing: -0.045em;
+  /* Easing the weight of figures this large means redrawing them every frame of the scroll. */
+  transition: none;
 }
 
 .progress-value > span:last-child {
@@ -213,7 +253,7 @@ html[data-appearance='dark'] .progress-tip::before {
   font-size: var(--size-small);
 }
 
-@media (min-width: 860px) {
+@media (min-width: 860px), (min-width: 720px) and (max-height: 599px) {
   .progress-head {
     grid-template-columns: auto minmax(0, 28rem);
     justify-content: space-between;

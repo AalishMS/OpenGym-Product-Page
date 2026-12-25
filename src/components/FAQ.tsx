@@ -1,13 +1,12 @@
 import { config } from '../config';
+import { Title } from './Title';
 import './FAQ.css';
 
 export function FAQ() {
   return (
     <section id="faq" className="faq" data-ground="paper" aria-labelledby="faq-title">
       <div className="faq-layout wrap">
-        <h2 id="faq-title" className="title title--loads">
-          {config.faqSection.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
+        <Title id="faq-title" lines={config.faqSection.headline} />
         <div className="faq-list">
           {config.faq.map((item, index) => (
             <details key={item.q} name="faq" open={index === 0}>

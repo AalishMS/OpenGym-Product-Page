@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReleaseData } from '../releaseContext';
 import { useAccent } from '../accentContext';
+import { follow } from '../follow';
 import './Header.css';
 
 const NAV = [
@@ -17,38 +18,46 @@ interface Under {
   away: boolean;
   /** True at the very top of the page, before any of it has moved under the header. */
   clear: boolean;
+  /** True over the first section, which has a download button of its own. */
+  first: boolean;
 }
 
 /** Which ground the header is over. A scene can change its answers as it plays, with data-under and data-scene. */
 function useUnder(): Under {
-  const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true });
+  const [under, setUnder] = useState<Under>({ ground: 'accent', away: false, clear: true, first: true });
   useEffect(() => {
     let frame = 0;
-    const measure = () => {
+    /** Each section with where it starts and ends, from the top of the screen. */
+    const spans = new Map<HTMLElement, readonly [top: number, bottom: number]>();
+    const decide = () => {
       frame = 0;
       const line = 36;
-      for (const section of document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')) {
-        const { top, bottom } = section.getBoundingClientRect();
-        if (top > line || bottom <= line || section.dataset.nested !== undefined) continue;
+      const [[opening, [start]]] = spans;
+      const clear = start > -1;
+      for (const [section, [top, bottom]] of spans) {
+        if (top > line || bottom <= line) continue;
         const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
         const away = section.dataset.scene === 'full';
-        const clear = window.scrollY < 1;
+        // The opening still lies under the section it opens onto, and says so.
+        const next = { ground, away, clear, first: section === opening && ground === section.dataset.ground };
         setUnder((current) => (
-          current.ground === ground && current.away === away && current.clear === clear ? current : { ground, away, clear }
+          (Object.keys(next) as (keyof Under)[]).every((key) => current[key] === next[key]) ? current : next
         ));
         return;
       }
     };
-    const queue = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener('scroll', queue, { passive: true });
-    window.addEventListener('resize', queue, { passive: true });
+    const stops = [...document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')]
+      .filter((section) => section.dataset.nested === undefined)
+      .map((section) => {
+        spans.set(section, [0, 0]);
+        return follow(section, ({ top, height }) => {
+          spans.set(section, [top, top + height]);
+          if (!frame) frame = requestAnimationFrame(decide);
+        });
+      });
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
+      stops.forEach((stop) => stop());
     };
   }, []);
   return under;
@@ -127,6 +136,18 @@ export function Header() {
             Download <span>{config.hero.versionShort}</span>
           </a>
         </nav>
+
+        {/* On a phone the one above is inside the menu. This one comes once the first screen's own has gone. */}
+        <a
+          className="header-get"
+          href={config.links.download}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Download for Android"
+          data-shown={(!under.first && !open) || undefined}
+        >
+          Download
+        </a>
 
         <button
           ref={toggle}

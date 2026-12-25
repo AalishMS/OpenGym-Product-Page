@@ -88,7 +88,9 @@ uniform vec3 uInk;
 uniform sampler2D uStamps;
 uniform vec4 uCell;       // column and row of this plate's stamp, and 1 / columns, 1 / rows
 uniform float uRadius;
-uniform vec2 uTouching;   // radius of the plate against the outer face, and against the inner face
+uniform vec4 uTouching;   // radius of what stands against the outer face and the inner face, then how far each sticks out
+uniform vec2 uHub;        // where this plate's middle hangs: height and depth
+uniform float uReach;     // how far the sleeve sticks out of the outer face
 uniform float uStackEnd;  // where the plates stop along the sleeve
 uniform float uAlpha;
 uniform float uDive;      // 1 when the camera is inside the end cap
@@ -111,21 +113,21 @@ vec3 studio(vec3 d, float rough) {
   // Metal shows its surroundings with a little of their colour washed out.
   vec3 set = mix(uAccent, vec3(dot(uAccent, vec3(0.2126, 0.7152, 0.0722))), 0.35);
   vec3 c = set * mix(0.16, 1.25, smoothstep(-0.6 - rough * 0.4, 0.75 + rough * 0.4, d.y));
-  float flag = exp(-pow((d.y + 0.06) / (0.15 + rough * 0.35), 2.0));
-  c *= 1.0 - 0.94 * flag * (1.0 - rough * 0.6);
+  float flag = exp(-pow((d.y - 0.04) / (0.2 + rough * 0.35), 2.0));
+  c *= 1.0 - 0.95 * flag * (1.0 - rough * 0.5);
   c += 4.2 * panel(d, KEY, vec3(0.9929, -0.1191, 0.0), vec2(1.6, 0.34), blur);
   c += 2.4 * panel(d, BACK, vec3(0.9454, 0.0, -0.3260), vec2(1.9, 0.12), blur);
   c += 0.6 * panel(d, vec3(0.5883, 0.1961, 0.7845), vec3(0.8, 0.0, -0.6), vec2(0.45, 0.75), blur + 0.12);
   return c;
 }
 
-/** Light spread over a matte surface. */
-vec3 wash(vec3 n) {
+/** Light spread over a matte surface, of which lit of the softbox gets through. */
+vec3 wash(vec3 n, float lit) {
   float up = n.y * 0.5 + 0.5;
   vec3 c = uAccent * mix(0.26, 0.36, up) + vec3(0.16) * up;
-  c += vec3(1.12) * max(dot(n, KEY) * 0.84 + 0.16, 0.0);
+  c += vec3(1.12) * max(dot(n, KEY) * 0.84 + 0.16, 0.0) * lit;
   c += vec3(0.34) * max(dot(n, BACK), 0.0);
-  c += vec3(0.62) * max(dot(n, vec3(0.5883, 0.1961, 0.7845)), 0.0);
+  c += vec3(0.62) * max(dot(n, vec3(0.5883, 0.1961, 0.7845)), 0.0) * mix(0.45, 1.0, lit);
   return c;
 }
 
@@ -135,6 +137,37 @@ vec3 bump(vec3 n, vec2 rise) {
   vec3 r1 = cross(py, n), r2 = cross(n, px);
   float det = dot(px, r1);
   return normalize(abs(det) * n - sign(det) * (rise.x * r1 + rise.y * r2));
+}
+
+/**
+ * How much of the softbox a round thing standing on a plate hides from a point
+ * beside it. The box is long and runs the way the bar does, so the shade is
+ * deep at the foot and soon thins out.
+ */
+float hidden(vec2 p, float radius, float tall) {
+  const vec2 LIGHT = vec2(0.9311, 0.3647);
+  float side = abs(p.x * LIGHT.y - p.y * LIGHT.x);
+  float half_ = sqrt(max(radius * radius - side * side, 0.0));
+  float away = max(-dot(p, LIGHT) - half_, 0.0);
+  float soft = 0.004 + 0.3 * away;
+  float across = smoothstep(soft, -soft, side - radius) * smoothstep(-0.004, 0.004, -dot(p, LIGHT));
+  return across * min(1.0, tall / (0.012 + 1.5 * away));
+}
+
+/** The shaft is cut into diamonds where hands go, and left smooth between them and at the rings lifters measure from. */
+float cut(float x) {
+  float a = abs(x);
+  float edge = max(fwidth(x), 0.0008);
+  float hands = smoothstep(0.2 - edge, 0.2 + edge, a) * smoothstep(0.636 + edge, 0.636 - edge, a);
+  float rings = smoothstep(0.004 - edge, 0.004 + edge, abs(a - 0.405));
+  return max(hands * rings, smoothstep(0.06 + edge, 0.06 - edge, a));
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float speckle(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f *= f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -181,46 +214,87 @@ void main() {
 
   float along = abs(vPosition.x);
   if (material > 0.5) {
-    float rough = 0.2;
-    float knurl = 0.0;
-    if (material > 1.5) {
-      float around = atan(vLocal.z, vLocal.y) * 0.014;
-      vec2 g = vec2(vLocal.x + around, vLocal.x - around) * 2300.0;
-      float seen = 1.0 - smoothstep(0.7, 2.2, max(fwidth(g.x), fwidth(g.y)));
-      knurl = sin(g.x) * sin(g.y) * seen;
-      n = bump(n, vec2(dFdx(knurl), dFdy(knurl)) * 0.00022);
-      rough = 0.42;
-    } else if (vLocal.x * vLocal.x > 0.43 && uRadius == 0.0) {
-      // Sleeves are turned: faint rings across the steel.
-      rough = 0.26;
+    bool shaft = material > 1.5;
+    vec3 steel = vec3(0.60, 0.605, 0.62);
+    // Along the bar, and round it.
+    vec3 t = normalize(vec3(1.0, 0.0, 0.0) - n * n.x + vec3(0.0, 1e-5, 0.0));
+    vec3 b = cross(n, t);
+    float rough = shaft ? 0.12 : 0.16;
+    float shade = mix(0.4, 1.0, open);
+    if (uRadius > 0.0) {
+      // The hub is turned on a lathe, and held by six bolts.
+      float far = length(vLocal.yz);
+      float turned = sin(far * 5200.0) * (1.0 - smoothstep(0.8, 2.4, fwidth(far) * 5200.0));
+      n = normalize(n + 0.05 * turned * vec3(0.0, normalize(vPosition.yz + 1e-5)));
+      float sixth = mod(atan(vLocal.z, vLocal.y) + 0.5236, 1.0472) - 0.5236;
+      float bolt = length(far * vec2(cos(sixth), sin(sixth)) - vec2(0.045, 0.0));
+      float px = max(fwidth(bolt), 0.0004);
+      shade *= mix(1.0, 0.42, smoothstep(0.0011 + px, 0.0011, abs(bolt - 0.0046)) * step(0.05, uRadius - 0.05));
+      rough = 0.24;
+    } else if (!shaft && along > 0.69) {
+      // Sleeves are grooved, so plates do not creep.
+      float groove = vLocal.x * 3600.0;
+      float seen = 1.0 - smoothstep(0.8, 2.4, fwidth(groove));
+      n = normalize(n + 0.10 * sin(groove) * seen * t);
+      shade *= 1.0 - 0.10 * seen * (0.5 - 0.5 * cos(groove));
+      rough = 0.17;
     }
     vec3 r = reflect(-v, n);
     float facing = clamp(dot(n, v), 0.0, 1.0);
-    vec3 steel = vec3(0.60, 0.605, 0.62);
     vec3 fresnel = steel + (1.0 - steel) * pow(1.0 - facing, 5.0);
-    color = studio(r, rough) * fresnel;
-    color += wash(n) * 0.055;
-    color *= mix(0.4, 1.0, open);
-    // Shade gathers where the sleeve meets the plates.
-    if (uRadius == 0.0) color *= mix(0.3, 1.0, smoothstep(-0.002, 0.07, along - uStackEnd) + step(along, 0.62));
-    color *= 1.0 + 0.25 * knurl;
+    color = studio(r, rough);
+    float diamonds = shaft ? cut(vLocal.x) : 0.0;
+    if (diamonds > 0.0) {
+      // Two sets of grooves cross and leave pyramids. Each side of a pyramid mirrors a different part of
+      // the set; from afar, where they are finer than a pixel, the eye gets all four at once.
+      float around = atan(vLocal.z, vLocal.y) * 0.014;
+      vec2 g = vec2(vLocal.x + around, vLocal.x - around) * 460.0;
+      vec2 slope = fract(g) - 0.5;
+      vec2 tall = 1.0 - 2.0 * abs(slope);
+      float seen = 1.0 - smoothstep(0.22, 0.6, max(fwidth(vLocal.x), fwidth(vLocal.y) + fwidth(vLocal.z)) * 460.0);
+      vec3 one = (t + b) * 0.36, two = (t - b) * 0.36;
+      vec3 all = 0.25 * (studio(reflect(-v, normalize(n + one)), 0.3) + studio(reflect(-v, normalize(n - one)), 0.3)
+        + studio(reflect(-v, normalize(n + two)), 0.3) + studio(reflect(-v, normalize(n - two)), 0.3));
+      vec3 side = tall.x < tall.y ? -one * sign(slope.x) : -two * sign(slope.y);
+      vec3 near = studio(reflect(-v, normalize(n - side)), 0.22) * mix(0.35, 1.25, min(tall.x, tall.y));
+      // From across the room a knurl is only slightly duller steel: any more, and the shaft falls into pieces.
+      color = mix(color, mix(all * 0.8, near * 0.9, seen), diamonds * mix(0.26, 1.0, seen));
+    }
+    color = (color * fresnel + wash(n, 1.0) * 0.05) * shade;
+    // Shade gathers at the shoulders, and where the sleeve meets the plates.
+    if (shaft) color *= 1.15 * mix(0.4, 1.0, smoothstep(0.0, 0.1, 0.655 - along));
+    else if (uRadius == 0.0) color *= mix(0.3, 1.0, smoothstep(-0.002, 0.07, along - uStackEnd));
   } else {
     vec2 q = vec2(-sign(vFace.x) * vLocal.z, vLocal.y) / uRadius;
     float far = length(q) * uRadius;
     float face = smoothstep(0.9, 0.98, abs(vFace.x));
     vec2 at = (uCell.xy + vec2(0.5 + q.x * 0.5, 0.5 - q.y * 0.5)) * uCell.zw;
     float stamp = texture(uStamps, at).r * face;
-    vec2 rise = vec2(texture(uStamps, at + dFdx(at)).r, texture(uStamps, at + dFdy(at)).r) * face - stamp;
-    n = bump(n, rise * 0.0009);
-    float touching = vFace.x * sign(vPosition.x) > 0.0 ? uTouching.x : uTouching.y;
-    float shade = mix(1.0, 1.0 - 0.72 * exp(-max(far - touching, 0.0) / 0.02), face * step(0.001, touching));
+    // The letters are raised. Their slope is read over a few of the sheet's own pixels, so it stays smooth up close.
+    vec2 texel = 1.5 / vec2(textureSize(uStamps, 0));
+    vec2 slope = vec2(
+      texture(uStamps, at + vec2(texel.x, 0.0)).r - texture(uStamps, at - vec2(texel.x, 0.0)).r,
+      texture(uStamps, at + vec2(0.0, texel.y)).r - texture(uStamps, at - vec2(0.0, texel.y)).r) * face / (2.0 * texel);
+    vec2 rise = vec2(dot(slope, dFdx(at)), dot(slope, dFdy(at)));
+    // Baked paint is not quite flat. Too fine to see from afar, where it would only shimmer.
+    vec2 pebble = q * uRadius * 520.0;
+    float seen = 1.0 - smoothstep(0.25, 0.7, max(fwidth(pebble.x), fwidth(pebble.y)));
+    float skin = seen > 0.0 ? speckle(pebble) * seen * face : 0.0;
+    n = bump(n, rise * 0.0012 + vec2(dFdx(skin), dFdy(skin)) * 0.00006);
+    bool outside = vFace.x * sign(vPosition.x) > 0.0;
+    float touching = outside ? uTouching.x : uTouching.y;
+    float shade = mix(1.0, 1.0 - 0.6 * exp(-max(far - touching, 0.0) / 0.012), face * step(0.001, touching));
     open = mix(0.45, 1.0, open) * shade;
+    vec2 from = vPosition.yz - uHub;
+    float lit = 1.0 - 0.85 * face * max(
+      hidden(from, touching, outside ? uTouching.z : uTouching.w),
+      outside ? hidden(from, 0.025, uReach) : hidden(from, 0.014, 0.3));
 
     vec3 paint = mix(uCoat, uPrint, stamp * 0.92);
     float facing = clamp(dot(n, v), 0.0, 1.0);
-    float fresnel = 0.04 + 0.4 * pow(1.0 - facing, 5.0);
-    color = paint * wash(n) * open;
-    color += studio(reflect(-v, n), 0.34) * fresnel * open;
+    float fresnel = 0.045 + 0.5 * pow(1.0 - facing, 5.0);
+    color = paint * wash(n, lit) * open;
+    color += studio(reflect(-v, n), 0.2) * fresnel * open * mix(0.5, 1.0, lit);
   }
   // Half a level of noise, so slow gradients do not band.
   outColor = vec4(encode(color) + (grain(gl_FragCoord.xy) - 0.5) / 255.0, 1.0) * uAlpha;

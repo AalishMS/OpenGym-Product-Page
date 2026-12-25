@@ -39,7 +39,7 @@
 
   --gutter: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --wide: 1680px;
-  --rhythm: clamp(5rem, 11vw, 11rem);
+  --rhythm: clamp(4rem, 7.5vw, 7.5rem);
   --header: 72px;
 
   /* Heavy things leave fast and arrive hard; light things just settle. */
@@ -156,14 +156,15 @@ section[id],
 }
 
 /*
- * Section titles take the load as they come up the screen. Their lines never
+ * Section titles take their load as they come into view (Title.tsx). Their lines never
  * wrap, so --fit names the width of the longest in ems and keeps it on screen.
- * --leading gives them more room where a g hangs over a tall letter.
+ * --leading gives them more room where a g hangs over a tall letter, and --cut is their loaded weight.
  */
 .title {
   font-family: var(--font-figure);
   font-size: min(var(--size-title), calc((100vw - 2 * var(--gutter)) / var(--fit, 8)));
-  font-variation-settings: 'wght' 800, 'wdth' 112;
+  --cut: 'wght' 800, 'wdth' 112;
+  font-variation-settings: var(--cut);
   line-height: var(--leading, 0.93);
   letter-spacing: -0.02em;
   text-wrap: nowrap;
@@ -180,21 +181,46 @@ section[id],
   color: var(--text-2);
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .title--loads > span {
-      animation: take-the-load linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 44%;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  .title--loads > span {
+    /* Twelve cuts of the typeface, a thirtieth of a second apart. One for every frame made the page late while it scrolled. */
+    --cuts: linear(0.174 0% 8.333%, 0.33 8.333% 16.67%, 0.469 16.67% 25%, 0.59 25% 33.33%, 0.694 33.33% 41.67%, 0.782 41.67% 50%, 0.854 50% 58.33%, 0.911 58.33% 66.67%, 0.953 66.67% 75%, 0.981 75% 83.33%, 0.996 83.33% 91.67%, 1 91.67% 100%);
+    transition:
+      font-variation-settings 400ms var(--cuts),
+      letter-spacing 400ms var(--cuts);
   }
-}
 
-@keyframes take-the-load {
-  from {
+  .title--loads > span + span {
+    transition-delay: 100ms;
+  }
+
+  /* Each line keeps the room it needs when loaded, so getting wider doesn't push at what stands beside it. */
+  .title--loads > span::after {
+    content: attr(data-line);
+    content: attr(data-line) / '';
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-variation-settings: var(--cut);
+    letter-spacing: -0.02em;
+  }
+
+  .title--loads[data-empty] > span {
     font-variation-settings: 'wght' 130, 'wdth' 90;
     /* Thin letters can stand closer together. */
     letter-spacing: -0.034em;
+    transition: none;
+  }
+
+  /* Every step of that is a new cut of the typeface, which a phone cannot work out sixty times a second. */
+  @media (hover: none) {
+    .title--loads > span,
+    .title--loads[data-empty] > span {
+      font-variation-settings: inherit;
+      letter-spacing: inherit;
+      transition: none;
+    }
   }
 }
 
@@ -324,6 +350,12 @@ section[id],
   letter-spacing: -0.02em;
   white-space: nowrap;
   rotate: -7deg;
+}
+
+/* On its own color a stamp is cut from ink. */
+[data-ground='accent'] .stamp {
+  background: var(--ink);
+  color: var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {

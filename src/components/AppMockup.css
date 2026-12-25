@@ -217,8 +217,11 @@
 .replica-calendar-months { display: grid; grid-template-columns: repeat(23, minmax(0, 1fr)); gap: 4px; margin: 11px 0 7px 22px; white-space: nowrap; color: var(--replica-secondary); font-size: 10px; }
 .replica-calendar-chart { display: flex; gap: 9px; }
 .replica-calendar-days { display: grid; grid-template-rows: repeat(7, 11px); gap: 4px; color: var(--replica-secondary); font-size: 10px; line-height: 11px; }
-.replica-calendar-cells { flex: 1; display: grid; grid-auto-flow: column; grid-template-columns: repeat(23, 1fr); grid-template-rows: repeat(7, 11px); gap: 4px; }
-.replica-calendar-cells > i { background: var(--replica-control); border-radius: 2px; }
+.replica-calendar-cells { position: relative; flex: 1; height: 101px; }
+.replica-calendar-cells > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.replica-calendar-empty { fill: var(--replica-control); }
+.replica-calendar-done { fill: var(--replica-fill); }
+.replica-calendar-now { fill: none; stroke: var(--replica-ink); stroke-width: 1.5px; }
 .replica-calendar .trained { background: var(--replica-fill); }
 .replica-calendar .today { border: 1.5px solid var(--replica-ink); background: transparent; }
 .replica-calendar > p { display: flex; align-items: center; gap: 6px; margin-top: 10px !important; color: var(--replica-secondary); font-size: 10px; }
@@ -236,12 +239,11 @@
 .replica-key { transition: background-color 0.12s ease, transform 0.12s ease; }
 .replica-key.is-pressed { background: var(--replica-muted) !important; transform: scale(0.93); }
 .replica-activity-days > .trained::before { transition: scale 460ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(250ms + var(--i, 0) * 110ms); }
-.is-waiting .replica-activity-days > .trained::before { scale: 0; }
+.is-waiting .replica-activity-days > .trained::before { scale: 0; transition: none; }
 .replica-plan-row > .replica-icon--check { transition: scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(700ms + var(--i, 0) * 140ms); }
-.is-waiting .replica-plan-row > .replica-icon--check { scale: 0; }
+.is-waiting .replica-plan-row > .replica-icon--check { scale: 0; transition: none; }
 .replica-volume-bars i { transform-origin: bottom; transition: transform 720ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(150ms + var(--i, 0) * 80ms); }
-.is-waiting .replica-volume-bars i { transform: scaleY(0); }
-.replica-calendar-cells > .trained { transition: opacity 200ms calc(500ms + var(--i, 0) * 45ms), scale 360ms cubic-bezier(0.2, 1.6, 0.4, 1) calc(500ms + var(--i, 0) * 45ms); }
-.is-waiting .replica-calendar-cells > .trained { opacity: 0; scale: 0.2; }
-/* Pseudo-elements need their own turn: a rule on every element leaves them out. */
-.is-waiting *, .is-waiting *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+.is-waiting .replica-volume-bars i { transform: scaleY(0); transition: none; }
+/* A week at a time, as one shape: a transition on every square would start seventy at once. */
+.replica-calendar-done { clip-path: inset(0); transition: clip-path 1150ms steps(23) 500ms; }
+.is-waiting .replica-calendar-done { clip-path: inset(0 100% 0 0); transition: none; }

@@ -16,6 +16,20 @@ const copy = mockupData.labels;
 type Play = boolean | undefined;
 const order = (i: number) => ({ '--i': i }) as CSSProperties;
 
+/** The app's colors take real work to solve, and every render of a screen asks for the same few. */
+function solved<T>(solve: (of: string, dark: boolean) => T) {
+  const known = new Map<string, T>();
+  return (of: string, dark: boolean) => {
+    const key = `${of}${dark}`;
+    if (!known.has(key)) known.set(key, solve(of, dark));
+    return known.get(key)!;
+  };
+}
+const paletteOf = solved((seed, dark) => Object.fromEntries(
+  Object.entries(previewPalette(seed, dark)).map(([key, value]) => [`--replica-${key}`, value]),
+) as CSSProperties);
+const markerOf = solved((slot, dark) => planTone(Number(slot), dark));
+
 const activePlan = mockupData.plans.find((plan) => plan.name === mockupData.workout.planName)!;
 
 function StatusBar({ signal }: { signal?: boolean }) {
@@ -44,7 +58,7 @@ function BottomNav({ stats = false }: { stats?: boolean }) {
 function ActiveWorkout({ dark }: { dark: boolean }) {
   const workout = mockupData.activeWorkout;
   return (
-    <div className="replica-active-workout" style={{ '--active-marker': planTone(activePlan.slot, dark) } as CSSProperties}>
+    <div className="replica-active-workout" style={{ '--active-marker': markerOf(String(activePlan.slot), dark) } as CSSProperties}>
       <i />
       <MockIcon name="timer" />
       <div><small>{workout.status}</small><b>{workout.name}</b></div>
@@ -89,7 +103,7 @@ function Home({ dark }: { dark: boolean }) {
           {mockupData.plans.map((plan, i) => (
             <div className="replica-plan-row" key={plan.name} style={order(i)}>
               {/* A plan's place in the rotation, in its own colour. */}
-              <span className="replica-plan-marker" style={{ color: planTone(plan.slot, dark) }}>{i + 1}</span>
+              <span className="replica-plan-marker" style={{ color: markerOf(String(plan.slot), dark) }}>{i + 1}</span>
               <div>
                 <b>{plan.name}</b>
                 <p>{plan.summary}</p>
@@ -258,9 +272,18 @@ function WeekTotal({ play }: { play: Play }) {
   return <strong className="replica-week-value" ref={figure}>{total(selectedVolume)}</strong>;
 }
 
+const trainingDays: readonly number[] = mockupData.statistics.trainingDays;
+/** An empty square for every day before today; the workouts go on top. */
+const EVERY_DAY = Array.from({ length: mockupData.statistics.today }, (_, i) => i);
+
+/** Days of the calendar as one shape: 23 weeks of 7, each a rounded square of 12 by 11 with 4 between. */
+function Squares({ days, className }: { days: readonly number[]; className: string }) {
+  const squares = days.map((i) => `M${Math.floor(i / 7) * 16 + 2} ${(i % 7) * 15}h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z`);
+  return <svg className={`replica-calendar-${className}`} viewBox="0 0 364 101" preserveAspectRatio="none"><path d={squares.join('')} /></svg>;
+}
+
 function Statistics({ play, dark }: { play: Play; dark: boolean }) {
   const stats = mockupData.statistics;
-  const trainingDays: readonly number[] = stats.trainingDays;
   return (
     <>
       <header className="replica-page-header">{copy.statistics}</header>
@@ -301,10 +324,9 @@ function Statistics({ play, dark }: { play: Play; dark: boolean }) {
             <div className="replica-calendar-chart">
               <div className="replica-calendar-days">{stats.days.map((day, i) => <span key={i}>{day}</span>)}</div>
               <div className="replica-calendar-cells">
-                {Array.from({ length: stats.today + 1 }, (_, i) => {
-                  const nth = trainingDays.indexOf(i);
-                  return <i key={i} className={`${nth >= 0 ? 'trained' : ''} ${i === stats.today ? 'today' : ''}`} style={nth >= 0 ? order(nth) : undefined} />;
-                })}
+                <Squares className="empty" days={EVERY_DAY} />
+                <Squares className="done" days={trainingDays} />
+                <Squares className="now" days={[stats.today]} />
               </div>
             </div>
             <p><i className="trained" />{stats.calendarCaption}<i className="today" />{stats.todayLabel}</p>
@@ -333,8 +355,7 @@ export function AppMockup({ screen = 'plan', play, logged, signal }: {
   const { accent, appearance: theme } = useAccent();
   const dark = theme === 'dark';
   const workout = screen === 'log' || screen === 'keypad';
-  const palette = previewPalette(workout ? planSeedHex(activePlan.slot) : accent.seed, dark);
-  const style = Object.fromEntries(Object.entries(palette).map(([key, value]) => [`--replica-${key}`, value])) as CSSProperties;
+  const style = paletteOf(workout ? planSeedHex(activePlan.slot) : accent.seed, dark);
   return (
     <div className={`mock-app mock-app--${theme} ${play === undefined ? '' : play ? 'is-playing' : 'is-waiting'}`} style={style} role="img" aria-label={`${theme} ${mockupData.screenLabels[screen]} OpenGym preview with sample data`}>
       <div className={`replica-canvas replica-canvas--${screen}`}>

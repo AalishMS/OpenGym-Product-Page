@@ -1,6 +1,6 @@
 .finale {
   position: relative;
-  height: 230svh;
+  height: 150svh;
 }
 
 .finale-scene {
@@ -16,7 +16,7 @@
 .finale .title {
   /* The last of these keeps it clear of the plates on a short screen, where the header takes a larger share. */
   --size-title: min(8.6vw, 14svh, 19svh - 2.75rem);
-  --fit: 9.7;
+  --fit: 6.9;
   padding-top: calc(var(--header) + clamp(0.5rem, 3svh, 2.5rem));
 }
 
@@ -29,10 +29,9 @@
 /* Hangs from the bar, and comes up with it. */
 .finale-hung {
   position: absolute;
-  inset: 67.5cqh 0 auto;
+  inset: 69.5cqh 0 auto;
   display: grid;
   gap: 1.5rem 4rem;
-  translate: 0 calc(var(--hang, 0) * 100cqh);
 }
 
 .finale-action {
@@ -90,11 +89,8 @@
   translate: 0 -50%;
 }
 
-/* On its own color a stamp is cut from ink. */
 .finale-summary .stamp {
   margin-left: 0.5em;
-  background: var(--ink);
-  color: var(--accent);
   font-size: 0.55em;
   vertical-align: 0.3em;
 }
@@ -127,11 +123,16 @@
 /* Seen from further round, the bar locks out higher up. */
 @media (max-aspect-ratio: 1 / 1), (max-width: 859px) and (min-height: 500px) {
   .finale-scene {
+    height: 92svh;
     min-height: 540px;
   }
 
+  .finale .title {
+    --size-title: min(13.4vw, 9svh);
+  }
+
   .finale-hung {
-    top: 58.5cqh;
+    top: 57cqh;
   }
 
   .finale .bar-still {

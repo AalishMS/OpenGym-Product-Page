@@ -1,5 +1,6 @@
 import { BAR_KG, PLATES, PLATE_COAT, PLATE_SIZE, formatKg, platesPerSide, type Plate } from './plates';
-import { SEAT, SLEEVE_END, capMesh, plateMesh, shaftMesh, sleeveMesh, type Mesh } from './mesh';
+import { CAP_RADIUS, SEAT, SHAFT_HALF, SLEEVE_END, capMesh, plateMesh, shaftMesh, sleeveMesh, type Mesh } from './mesh';
+import { Smooth, compile, uniforms, upload, type Part } from './gl';
 import {
   MAX_SHADOWS, chalkFragment, chalkVertex, floorFragment, floorVertex, partFragment, partVertex,
 } from './shaders';
@@ -52,11 +53,6 @@ interface PlateOnBar {
   alpha: number;
 }
 
-interface Part {
-  vao: WebGLVertexArrayObject;
-  count: number;
-}
-
 const linear = (hex: string): Rgb => {
   const value = Number.parseInt(hex.slice(1), 16);
   return [16, 8, 0].map((shift) => {
@@ -67,11 +63,15 @@ const linear = (hex: string): Rgb => {
 const mix = (a: Rgb, b: Rgb, t: number): Rgb =>
   [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const DEG = Math.PI / 180;
+/** Half the straight stretch between the hands; outside it the shaft bows. The shaders bend it by the same numbers. */
+const GRIP = 0.2;
 
 const STAMP = 512;
 const STAMP_COLUMNS = 4;
 const STAMP_ROWS = 2;
 const GRAINS = 260;
+/** The heaviest of the page's own typeface, which the plates are lettered in. */
+export const LETTERS = '900 60px Archivo';
 /** How far the bar bows at the shoulder per kilogram, drawn a little livelier than steel. */
 const SAG_PER_KG = 0.000095;
 /** From the floor to lockout, in metres. */
@@ -83,6 +83,16 @@ const DROP = 0.4;
 /** The fastest it lands, in metres per second, which is how hard it rings. */
 const LANDING = 4;
 
+interface Options {
+  onImpact?: (impact: Impact) => void;
+  onDraw?: (stage: Barbell) => void;
+}
+type Programs = Record<'part' | 'floor' | 'chalk', WebGLProgram>;
+
+/** Worked out for the first bar and kept for the next one. */
+let shapes: { plates: Mesh[]; shaft: Mesh; sleeve: Mesh; cap: Mesh } | undefined;
+let lettering: { sheet: HTMLCanvasElement; final: boolean } | undefined;
+
 /**
  * A barbell on a photographer's sweep. Plates slide on with real weight, the
  * shaft bows and rings under them, and nothing is drawn while nothing moves.
@@ -91,17 +101,19 @@ export class Barbell {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private readonly onImpact?: (impact: Impact) => void;
-  private readonly onDraw?: (shaft: number, lockout: number) => void;
-  private readonly programs: Record<'part' | 'floor' | 'chalk', WebGLProgram>;
-  private readonly uniforms = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  private readonly onDraw?: (stage: Barbell) => void;
+  private readonly programs: Programs;
+  private readonly at: ReturnType<typeof uniforms>;
+  private readonly smooth: Smooth;
   private readonly plates = new Map<Plate, Part>();
   private readonly shaft: Part;
   private readonly sleeve: Part;
-  private readonly cap: Part;
+  private readonly end: Part;
   private readonly floor: WebGLVertexArrayObject;
   private readonly chalkArray: WebGLVertexArrayObject;
   private readonly chalkBuffer: WebGLBuffer;
   private readonly stamps: WebGLTexture;
+  private lettered = false;
 
   private readonly view = new Float32Array(16);
   private readonly eye = new Float32Array(3);
@@ -128,10 +140,11 @@ export class Barbell {
 
   readonly camera: Camera = { yaw: 38, pitch: 9, distance: 3.6, x: 0.1, y: 0, fov: 26, left: 0, up: 0 };
   private readonly target: Camera = { ...this.camera };
-  /** How quickly the camera closes on its target, per second. */
+  private readonly moving: Camera = { yaw: 0, pitch: 0, distance: 0, x: 0, y: 0, fov: 0, left: 0, up: 0 };
+  /** How quickly the camera closes on its target, per second. It never swings past it. */
   private pace = 9;
-  /** 1 fills the frame with the end cap. */
-  private dive = 0;
+  /** How far the bar's end has opened onto what lies behind it. */
+  private open = 0;
   private floorY = -0.42;
   private strength = 0.62;
 
@@ -147,33 +160,41 @@ export class Barbell {
   private lost = false;
 
   /**
-   * `onDraw` hears where on the canvas the middle of the bar was just drawn,
-   * and where it will be at lockout, as shares of the height from the top.
+   * Sets the bar up on a canvas, or fails where it cannot be drawn. `onDraw`
+   * hears of every frame, once it is on the canvas.
    */
-  constructor(canvas: HTMLCanvasElement, options: {
-    onImpact?: (impact: Impact) => void;
-    onDraw?: (shaft: number, lockout: number) => void;
-  } = {}) {
+  static async create(canvas: HTMLCanvasElement, options: Options = {}) {
     const gl = canvas.getContext('webgl2', {
-      alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance',
+      alpha: true, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: 'high-performance',
     });
     if (!gl) throw new Error('WebGL2 is not available');
+    const programs = await compile(gl, {
+      part: [partVertex, partFragment],
+      floor: [floorVertex, floorFragment],
+      chalk: [chalkVertex, chalkFragment],
+    });
+    if (gl.isContextLost()) throw new Error('The graphics card went away');
+    return new Barbell(canvas, gl, programs, options);
+  }
+
+  private constructor(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, programs: Programs, options: Options) {
     this.canvas = canvas;
     this.gl = gl;
+    this.programs = programs;
+    this.at = uniforms(gl);
+    this.smooth = new Smooth(gl);
     this.onImpact = options.onImpact;
     this.onDraw = options.onDraw;
-    this.programs = {
-      part: this.program(partVertex, partFragment),
-      floor: this.program(floorVertex, floorFragment),
-      chalk: this.program(chalkVertex, chalkFragment),
+    shapes ??= {
+      plates: PLATES.map((plate) => plateMesh(PLATE_SIZE[plate].radius, PLATE_SIZE[plate].width, plate >= 10)),
+      shaft: shaftMesh(),
+      sleeve: sleeveMesh(),
+      cap: capMesh(),
     };
-    for (const plate of PLATES) {
-      const { radius, width } = PLATE_SIZE[plate];
-      this.plates.set(plate, this.part(plateMesh(radius, width, plate >= 10)));
-    }
-    this.shaft = this.part(shaftMesh());
-    this.sleeve = this.part(sleeveMesh());
-    this.cap = this.part(capMesh());
+    PLATES.forEach((plate, i) => this.plates.set(plate, upload(gl, shapes!.plates[i])));
+    this.shaft = upload(gl, shapes.shaft);
+    this.sleeve = upload(gl, shapes.sleeve);
+    this.end = upload(gl, shapes.cap);
 
     this.floor = gl.createVertexArray()!;
     gl.bindVertexArray(this.floor);
@@ -252,20 +273,19 @@ export class Barbell {
   look(camera: Partial<Camera>, { cut = false, pace }: { cut?: boolean; pace?: number } = {}) {
     Object.assign(this.target, camera);
     if (pace) this.pace = pace;
-    if (cut || this.still) Object.assign(this.camera, this.target);
+    if (cut || this.still) this.cut();
     this.wake();
+  }
+
+  private cut() {
+    Object.assign(this.camera, this.target);
+    for (const key of Object.keys(this.moving) as (keyof Camera)[]) this.moving[key] = 0;
   }
 
   /** Steps the camera back, so that it closes in on its target from there. */
   arrive(from: number) {
     this.camera.distance = this.target.distance * from;
-    this.pace = 2.4;
-    this.wake();
-  }
-
-  setDive(value: number) {
-    if (value === this.dive) return;
-    this.dive = value;
+    this.pace = 4.4;
     this.wake();
   }
 
@@ -327,7 +347,7 @@ export class Barbell {
     if (still) {
       this.bar = this.bar.filter((p) => !p.leaving);
       for (const p of this.bar) Object.assign(p, { x: p.seat, v: 0, wait: 0, alpha: 1, spinV: 0 });
-      Object.assign(this.camera, this.target);
+      this.cut();
       this.height = this.heightV = this.tilt = this.tiltV = this.sagV = 0;
       this.falling = false;
       this.sag = this.restingSag();
@@ -346,6 +366,7 @@ export class Barbell {
 
   /** Redraws the lettering, for when the page's typeface arrives after the bar does. */
   restamp() {
+    if (this.lettered) return;
     this.stampPlates();
     this.wake();
   }
@@ -427,14 +448,20 @@ export class Barbell {
     const h = dt / steps;
     for (let s = 0; s < steps; s++) moving = this.stepBar(h) || moving;
 
-    const ease = 1 - Math.exp(-this.pace * dt);
+    // A critically damped spring, solved exactly, so a slow frame lands where many quick ones would.
+    const fade = Math.exp(-this.pace * dt);
     for (const key of Object.keys(this.target) as (keyof Camera)[]) {
-      const gap = this.target[key] - this.camera[key];
+      const zoom = key === 'distance';
       // Zooming is judged by proportion: a millimetre matters inside the cap and nowhere else.
-      const enough = key === 'distance' ? this.target.distance * 0.0004 : 0.00035;
-      if (Math.abs(gap) < enough) this.camera[key] = this.target[key];
-      else {
-        this.camera[key] += gap * ease;
+      const gap = zoom ? Math.log(this.camera.distance / this.target.distance) : this.camera[key] - this.target[key];
+      const push = (this.moving[key] + this.pace * gap) * dt;
+      this.moving[key] = (this.moving[key] - this.pace * push) * fade;
+      const left = (gap + push) * fade;
+      if (Math.abs(left) < 0.00035 && Math.abs(this.moving[key]) < 0.004) {
+        this.camera[key] = this.target[key];
+        this.moving[key] = 0;
+      } else {
+        this.camera[key] = zoom ? this.target.distance * Math.exp(left) : this.target[key] + left;
         moving = true;
       }
     }
@@ -533,6 +560,47 @@ export class Barbell {
     return this.bar.reduce((r, p) => Math.max(r, p.leaving ? 0 : PLATE_SIZE[p.plate].radius), 0.03);
   }
 
+  /** How far below the shaft's middle the bar's end hangs once it is at rest. */
+  capHeight() {
+    return this.endOf(this.restingSag()).y;
+  }
+
+  /** The middle of the bar's end, drooping along the line the shaft leaves the shoulder on. */
+  private endOf(sag: number) {
+    const slope = -2 / (SHAFT_HALF - GRIP);
+    const lean = Math.atan(sag * slope);
+    const out = SLEEVE_END - SHAFT_HALF;
+    return { x: SHAFT_HALF + out * Math.cos(lean), y: -sag + out * Math.sin(lean) };
+  }
+
+  /** How far the bar droops beneath a plate at `x`: the shader's own curve. */
+  private flexAt(x: number) {
+    return -this.sag * (1 + (2 * Math.max(0, x - SHAFT_HALF)) / (SHAFT_HALF - GRIP));
+  }
+
+  /** Where the cap was just drawn, in shares of the canvas's height: its middle from the top left, and its radius. */
+  cap() {
+    const { view, camera } = this;
+    const { x, y } = this.endOf(this.sag);
+    const at = (row: number) => view[row] * x + view[4 + row] * (y + this.height) + view[12 + row];
+    const depth = at(3);
+    const aspect = this.canvas.width / this.canvas.height;
+    const radius = depth > 0 ? CAP_RADIUS / Math.tan((camera.fov * DEG) / 2) / depth / 2 : 0;
+    return {
+      x: ((at(0) / depth + camera.left + 1) / 2) * aspect,
+      y: (1 - at(1) / depth - camera.up) / 2,
+      radius,
+      /** How far its mark has made way for what lies behind it, from 0 to 1. */
+      open: Math.min(1, Math.max(0, (radius - 0.16) / 0.2)),
+    };
+  }
+
+  /** Where the lifted bar was just drawn and where it locks out, in shares of the canvas's height from the top. */
+  hang() {
+    const floor = this.floorY + this.biggest();
+    return { shaft: this.onCanvas(floor + this.pulled()), lockout: this.onCanvas(floor + LIFT) };
+  }
+
   private pulled() {
     return (this.lift ?? 0) * LIFT;
   }
@@ -574,18 +642,17 @@ export class Barbell {
     const { gl, canvas } = this;
     if (this.lost || !canvas.width) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.smooth.begin();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.aim();
+    this.open = this.cap().open;
     const barY = this.lift === null ? this.height : this.floorY + this.biggest() + this.pulled();
     this.drawFloor(barY);
     this.drawParts(barY);
     if (this.grainsAlive) this.drawChalk();
-    if (this.onDraw && this.lift !== null) {
-      this.onDraw(this.onCanvas(barY), this.onCanvas(barY - this.pulled() + LIFT));
-    }
+    this.smooth.end();
+    this.onDraw?.(this);
   }
 
   private aim() {
@@ -649,7 +716,7 @@ export class Barbell {
     gl.uniform4fv(this.at(program, 'uCast'), this.casts);
     gl.uniform1i(this.at(program, 'uCasts'), count);
     gl.uniform3fv(this.at(program, 'uShade'), mix(this.accent, this.ink, 0.86).map((c) => c ** (1 / 2.2)));
-    gl.uniform1f(this.at(program, 'uStrength'), this.strength * (1 - this.dive));
+    gl.uniform1f(this.at(program, 'uStrength'), this.strength * (1 - this.open));
     gl.uniform1f(this.at(program, 'uFloor'), this.floorY);
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(this.floor);
@@ -669,7 +736,7 @@ export class Barbell {
     gl.uniform3fv(this.at(program, 'uAccent'), this.accent as unknown as Float32List);
     gl.uniform3fv(this.at(program, 'uPaper'), this.paper as unknown as Float32List);
     gl.uniform3fv(this.at(program, 'uInk'), this.ink as unknown as Float32List);
-    gl.uniform1f(this.at(program, 'uDive'), this.dive);
+    gl.uniform1f(this.at(program, 'uDive'), this.open);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.stamps);
     gl.uniform1i(this.at(program, 'uStamps'), 0);
@@ -698,7 +765,7 @@ export class Barbell {
       gl.uniform1f(stackEnd, end);
       this.face(side);
       this.drawPart(this.sleeve);
-      this.drawPart(this.cap);
+      this.drawPart(this.end);
     }
 
     gl.uniform1f(rigid, 1);
@@ -707,7 +774,7 @@ export class Barbell {
     // go last, so what is behind them is already drawn.
     const near = (p: PlateOnBar) => Math.abs(this.eye[0] - p.side * p.x);
     solid.sort((a, b) => Number(a.alpha < 1) - Number(b.alpha < 1) || near(a) - near(b));
-    for (const p of solid) this.drawPlate(p, solid);
+    for (const p of solid) this.drawPlate(p, solid, barY);
     gl.disable(gl.CULL_FACE);
   }
 
@@ -716,28 +783,32 @@ export class Barbell {
     this.gl.frontFace(side > 0 ? this.gl.CCW : this.gl.CW);
   }
 
-  private drawPlate(p: PlateOnBar, all: readonly PlateOnBar[]) {
+  private drawPlate(p: PlateOnBar, all: readonly PlateOnBar[], barY: number) {
     const { gl } = this;
     const program = this.programs.part;
     const { radius, width } = PLATE_SIZE[p.plate];
     const [coat, print] = PLATE_COAT[p.plate];
     const index = PLATES.indexOf(p.plate);
-    let outer = 0;
-    let inner = p.x - width / 2 < SEAT + 0.01 ? 0.037 : 0;
+    // The shoulder counts as something the first plate stands against.
+    const first = p.x - width / 2 < SEAT + 0.01;
+    let [outer, outerWidth, inner, innerWidth] = [0, 0, first ? 0.037 : 0, first ? SEAT - SHAFT_HALF : 0];
     for (const other of all) {
       if (other === p || other.side !== p.side) continue;
       const gap = other.x - p.x;
       const reach = (width + PLATE_SIZE[other.plate].width) / 2 + 0.012;
       if (Math.abs(gap) > reach) continue;
-      if (gap > 0) outer = PLATE_SIZE[other.plate].radius;
-      else inner = PLATE_SIZE[other.plate].radius;
+      const next = PLATE_SIZE[other.plate];
+      if (gap > 0) [outer, outerWidth] = [next.radius, next.width];
+      else [inner, innerWidth] = [next.radius, next.width];
     }
     const paint = (name: 'ink' | 'accent' | 'paper'): Rgb =>
       name === 'ink' ? mix(this.ink, this.accent, 0.02) : name === 'accent' ? this.accent : this.paper;
     gl.uniform3f(this.at(program, 'uPlace'), p.side * p.x, p.y, 0);
     gl.uniform2f(this.at(program, 'uTurn'), p.side, p.spin);
     gl.uniform1f(this.at(program, 'uRadius'), radius);
-    gl.uniform2f(this.at(program, 'uTouching'), outer, inner);
+    gl.uniform4f(this.at(program, 'uTouching'), outer, inner, outerWidth, innerWidth);
+    gl.uniform1f(this.at(program, 'uReach'), Math.max(0, SLEEVE_END - p.x - width / 2));
+    gl.uniform2f(this.at(program, 'uHub'), barY + p.y + this.flexAt(p.x), 0);
     gl.uniform1f(this.at(program, 'uAlpha'), Math.min(1, p.alpha));
     gl.uniform4f(this.at(program, 'uCell'),
       index % STAMP_COLUMNS, Math.floor(index / STAMP_COLUMNS), 1 / STAMP_COLUMNS, 1 / STAMP_ROWS);
@@ -768,99 +839,14 @@ export class Barbell {
 
   // ─── Setup ───
 
-  private part(mesh: Mesh): Part {
-    const { gl } = this;
-    const vao = gl.createVertexArray()!;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-    [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([index, size, offset]) => {
-      gl.enableVertexAttribArray(index);
-      gl.vertexAttribPointer(index, size, gl.FLOAT, false, 32, offset);
-    });
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    return { vao, count: mesh.indices.length };
-  }
-
-  private program(vertex: string, fragment: string) {
-    const { gl } = this;
-    const program = gl.createProgram()!;
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const logs = gl.getAttachedShaders(program)?.map((shader) => gl.getShaderInfoLog(shader)).join('\n');
-      throw new Error(`The barbell's shaders did not compile: ${gl.getProgramInfoLog(program)}\n${logs}`);
-    }
-    return program;
-  }
-
-  private at(program: WebGLProgram, name: string) {
-    let known = this.uniforms.get(program);
-    if (!known) this.uniforms.set(program, (known = new Map()));
-    let location = known.get(name);
-    if (location === undefined) known.set(name, (location = this.gl.getUniformLocation(program, name)));
-    return location;
-  }
-
-  /** Letters each plate: its weight left and right, the name above and below. */
   private stampPlates() {
     const { gl } = this;
-    const sheet = document.createElement('canvas');
-    sheet.width = STAMP * STAMP_COLUMNS;
-    sheet.height = STAMP * STAMP_ROWS;
-    const ink = sheet.getContext('2d')!;
-    ink.fillStyle = '#000';
-    ink.fillRect(0, 0, sheet.width, sheet.height);
-    ink.fillStyle = '#fff';
-    ink.textAlign = 'center';
-    ink.textBaseline = 'middle';
-
-    PLATES.forEach((plate, i) => {
-      const big = plate >= 10;
-      const R = STAMP / 2;
-      ink.save();
-      ink.translate((i % STAMP_COLUMNS) * STAMP + R, Math.floor(i / STAMP_COLUMNS) * STAMP + R);
-      const { radius } = PLATE_SIZE[plate];
-      const hub = big ? 0.062 / radius : Math.min(0.046, radius * 0.5) / radius;
-      const ring = R * (hub + (big ? 0.86 : 0.84)) * 0.5;
-      const band = R * ((big ? 0.86 : 0.84) - hub);
-      const along = (text: string, size: number, middle: number, weight: number) => {
-        ink.font = `${weight} ${size}px Archivo, Manrope, sans-serif`;
-        const widths = [...text].map((letter) => ink.measureText(letter).width + size * 0.03);
-        let angle = middle - widths.reduce((a, b) => a + b, 0) / ring / 2;
-        [...text].forEach((letter, k) => {
-          angle += widths[k] / ring / 2;
-          ink.save();
-          ink.rotate(angle);
-          ink.translate(0, -ring);
-          ink.fillText(letter, 0, size * 0.04);
-          ink.restore();
-          angle += widths[k] / ring / 2;
-        });
-      };
-      const kilograms = formatKg(plate);
-      if (big) {
-        along('OpenGym', band * 0.3, 0, 800);
-        along('OpenGym', band * 0.3, Math.PI, 800);
-        along(kilograms, band * 0.66, Math.PI / 2, 900);
-        along(kilograms, band * 0.66, -Math.PI / 2, 900);
-      } else {
-        along(kilograms, band * 0.72, 0, 900);
-        along(kilograms, band * 0.72, Math.PI, 900);
-      }
-      ink.restore();
-    });
-
+    // Lettering drawn in a stand-in typeface is only good until the page's own arrives.
+    if (!lettering?.final) lettering = { sheet: letterPlates(), final: document.fonts.check(LETTERS) };
+    this.lettered = lettering.final;
     gl.bindTexture(gl.TEXTURE_2D, this.stamps);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, sheet);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, lettering.sheet);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -868,4 +854,54 @@ export class Barbell {
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
     if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
+}
+
+/** Letters each plate: its weight left and right, the name above and below. */
+function letterPlates() {
+  const sheet = document.createElement('canvas');
+  sheet.width = STAMP * STAMP_COLUMNS;
+  sheet.height = STAMP * STAMP_ROWS;
+  const ink = sheet.getContext('2d')!;
+  ink.fillStyle = '#000';
+  ink.fillRect(0, 0, sheet.width, sheet.height);
+  ink.fillStyle = '#fff';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+
+  PLATES.forEach((plate, i) => {
+    const big = plate >= 10;
+    const R = STAMP / 2;
+    ink.save();
+    ink.translate((i % STAMP_COLUMNS) * STAMP + R, Math.floor(i / STAMP_COLUMNS) * STAMP + R);
+    const { radius } = PLATE_SIZE[plate];
+    const hub = big ? 0.062 / radius : Math.min(0.046, radius * 0.5) / radius;
+    const ring = R * (hub + (big ? 0.86 : 0.84)) * 0.5;
+    const band = R * ((big ? 0.86 : 0.84) - hub);
+    const along = (text: string, size: number, middle: number, weight: number) => {
+      ink.font = `${weight} ${size}px Archivo, Manrope, sans-serif`;
+      const widths = [...text].map((letter) => ink.measureText(letter).width + size * 0.03);
+      let angle = middle - widths.reduce((a, b) => a + b, 0) / ring / 2;
+      [...text].forEach((letter, k) => {
+        angle += widths[k] / ring / 2;
+        ink.save();
+        ink.rotate(angle);
+        ink.translate(0, -ring);
+        ink.fillText(letter, 0, size * 0.04);
+        ink.restore();
+        angle += widths[k] / ring / 2;
+      });
+    };
+    const kilograms = formatKg(plate);
+    if (big) {
+      along('OpenGym', band * 0.3, 0, 800);
+      along('OpenGym', band * 0.3, Math.PI, 800);
+      along(kilograms, band * 0.66, Math.PI / 2, 900);
+      along(kilograms, band * 0.66, -Math.PI / 2, 900);
+    } else {
+      along(kilograms, band * 0.72, 0, 900);
+      along(kilograms, band * 0.72, Math.PI, 900);
+    }
+    ink.restore();
+  });
+  return sheet;
 }

@@ -1,14 +1,18 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
-import { animate, motion, useInView, useMotionTemplate, useMotionValue, useSpring, useTransform, type MotionStyle } from 'framer-motion';
+import { animate, motion, useInView, useMotionValue, useMotionValueEvent, useSpring, useTransform, type MotionStyle } from 'framer-motion';
 import { config, mockupData } from '../config';
 import { useAccent, type Accent, type Appearance } from '../accentContext';
 import { flood } from '../flood';
 import { useReducedMotion } from '../useReducedMotion';
 import { AppMockup, type MockScreen } from './AppMockup';
-import { Device } from './Device';
+import { Device, type DeviceHandle } from './Device';
+import { Title } from './Title';
 import './Personalization.css';
 
 const copy = config.personalization;
+
+/** How the phone stands when nobody is pointing at it. */
+const STANDS = { rx: 7, ry: -19, rz: 2 };
 
 /** An accent as a plate, seen face on. The chosen one is on the bar, whose end shows through the hole. */
 function Disc({ accent, order, chosen, arrived, onPick }: {
@@ -34,7 +38,7 @@ function Disc({ accent, order, chosen, arrived, onPick }: {
       x.jump(-window.innerWidth * 1.1);
       return;
     }
-    const roll = animate(x, 0, { type: 'spring', stiffness: 46, damping: 10.5, mass: 1, delay: (config.appAccents.length - 1 - order) * 0.075 });
+    const roll = animate(x, 0, { type: 'spring', stiffness: 84, damping: 14, mass: 1, delay: (3 - order) * 0.055 });
     return () => roll.stop();
   }, [arrived, reduced, order, x]);
 
@@ -98,18 +102,19 @@ export function Personalization() {
   const [shown, setShown] = useState<MockScreen>('plan');
   const reduced = useReducedMotion();
   const rack = useRef<HTMLDivElement>(null);
-  const arrived = useInView(rack, { once: true, amount: 0.3 });
+  // As the first of the rack shows, so that nobody scrolls past names without plates.
+  const arrived = useInView(rack, { once: true, amount: 0.05 });
 
   // The phone leans towards the pointer and spins round to show another screen.
   const spin = useMotionValue(0);
   const lean = { stiffness: 90, damping: 16 };
   const leanX = useSpring(0, lean);
   const leanY = useSpring(0, lean);
-  const rotateY = useTransform([spin, leanY], ([turn, across]: number[]) => -17 + turn + across);
-  const rotateX = useTransform(leanX, (down) => 7 + down);
-  const transform = useMotionTemplate`rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(2deg)`;
-  const sheen = useTransform(rotateY, (yaw) => Math.sin((yaw * Math.PI) / 180));
-  const pose: MotionStyle = reduced ? { rotateY: -10, rotateX: 4 } : { transform };
+  const device = useRef<DeviceHandle>(null);
+  const stand = () => device.current?.pose({ rx: STANDS.rx + leanX.get(), ry: STANDS.ry + spin.get() + leanY.get(), rz: STANDS.rz });
+  useMotionValueEvent(spin, 'change', stand);
+  useMotionValueEvent(leanX, 'change', stand);
+  useMotionValueEvent(leanY, 'change', stand);
 
   const follow = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse' || reduced) return;
@@ -137,9 +142,7 @@ export function Personalization() {
     <section id="personalization" className="yours" data-ground="accent" aria-labelledby="yours-title" onPointerMove={follow}>
       <div className="yours-layout wrap">
         <div className="yours-text">
-          <h2 id="yours-title" className="title title--loads">
-            {copy.headline.map((line) => <span key={line}>{line}</span>)}
-          </h2>
+          <Title id="yours-title" lines={copy.headline} />
           <p className="lede">{copy.description}</p>
         </div>
 
@@ -167,7 +170,7 @@ export function Personalization() {
 
         <div className="yours-stage">
           <div className="yours-phone">
-            <Device solid pose={pose} sheen={sheen}>
+            <Device pose={STANDS} ref={device}>
               <AppMockup screen={shown} />
             </Device>
           </div>

@@ -108,6 +108,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.header-get {
+  display: none;
+}
+
 .header-toggle {
   display: none;
   position: relative;
@@ -146,8 +150,37 @@
     --header: 64px;
   }
 
+  .header-bar {
+    gap: 0.625rem;
+  }
+
   .header-toggle {
     display: block;
+  }
+
+  .header-get {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 0.95rem;
+    border-radius: 11px;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-0.5rem);
+    transition: opacity 180ms, transform 260ms var(--settle), visibility 0s 260ms, background-color 240ms, color 240ms;
+  }
+
+  .header-get[data-shown] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 180ms, transform 260ms var(--settle), background-color 240ms, color 240ms;
   }
 
   .header-nav {
@@ -208,6 +241,11 @@
 
 /* The footer holds the same links, for the few who cannot open this one. */
 @media (scripting: none) {
+  /* Nothing would tell it what color it is on, so it stays at the top of the page. */
+  .header {
+    position: absolute;
+  }
+
   .header-toggle {
     display: none;
   }

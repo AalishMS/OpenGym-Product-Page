@@ -1,7 +1,12 @@
 .hero {
   position: relative;
-  /* The first screen, the facts, and the run-up into the end of the bar. */
-  height: 360svh;
+  /*
+   * The first screen, the facts, and the dive into the end of the bar, which
+   * opens onto the next section. The last screen of it lies underneath that
+   * section: a page can scroll faster than it is drawn, and then the bar is
+   * still there behind the opening instead of nothing. Hero.tsx knows it as UNDER.
+   */
+  height: 335svh;
   overflow: clip;
 }
 
@@ -118,14 +123,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── The facts, passing behind the bar as it turns ─── */
+/* ─── The facts: they come to rest beside the bar while it turns, and go before its plates reach them ─── */
 
 .hero-facts {
-  position: relative;
+  position: sticky;
+  top: 27svh;
   display: grid;
-  align-content: center;
-  gap: clamp(2rem, 7vh, 4.5rem);
-  min-height: 100svh;
+  gap: clamp(1.75rem, 5svh, 3.25rem);
+  padding-top: 6svh;
   pointer-events: none;
 }
 
@@ -161,11 +166,22 @@
       animation-timeline: auto, scroll();
       animation-range: normal, 4svh 26svh;
     }
+
+    /* Read by now, and gone before a plate would cut through the words. */
+    .hero:not([data-still], [data-lost]) .hero-facts {
+      animation: facts-leave linear forwards;
+      animation-timeline: scroll();
+      animation-range: 84svh 100svh;
+    }
   }
 }
 
 @keyframes load-arrives {
   from { opacity: 0; }
+}
+
+@keyframes facts-leave {
+  to { opacity: 0; }
 }
 
 @keyframes load-leaves {
@@ -194,6 +210,8 @@
 }
 
 .hero[data-still] .hero-facts {
+  position: relative;
+  top: auto;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 2rem 3rem;
   min-height: 0;
@@ -225,6 +243,8 @@
   }
 
   .hero-facts {
+    position: relative;
+    top: auto;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: 2rem 3rem;
     min-height: 0;
@@ -288,6 +308,27 @@
   }
 }
 
+/* No room beside the bar: it goes up the screen, and the facts stop below it. Must match BESIDE in stage/shots.ts. */
+@media (max-aspect-ratio: 1 / 1) and (max-width: 659px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .hero:not([data-still]) .hero-facts {
+    top: 58svh;
+    gap: clamp(1rem, 2.6svh, 1.5rem);
+    padding-top: 2svh;
+  }
+
+  .hero:not([data-still]) .hero-facts li {
+    gap: 0.35rem;
+  }
+
+  .hero:not([data-still]) .hero-facts strong {
+    font-size: min(1.75rem, 7vw);
+  }
+
+  .hero:not([data-still]) .hero-facts span {
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 559px) {
   .hero-pitch .lede {
     font-size: 1rem;
@@ -319,6 +360,27 @@
 /* ─── A phone on its side: the words keep left, the bar keeps right ─── */
 
 @media (max-height: 499px) and (min-aspect-ratio: 1 / 1) {
+  /* All three at once, and clear of the plates. */
+  .hero:not([data-still]) .hero-facts {
+    top: calc(var(--header) + 0.25rem);
+    gap: 0.9rem;
+    padding-top: 0;
+  }
+
+  .hero:not([data-still]) .hero-facts li {
+    gap: 0.3rem;
+    max-width: 40vw;
+  }
+
+  .hero:not([data-still]) .hero-facts strong {
+    font-size: 1.625rem;
+  }
+
+  .hero:not([data-still]) .hero-facts span {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
   .hero-first {
     min-height: 340px;
     padding-top: calc(var(--header) - 6px);

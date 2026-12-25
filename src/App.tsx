@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Releases } from './components/Releases';
 import { Header } from './components/Header';
@@ -44,6 +44,8 @@ function jump(event: MouseEvent) {
 
 function App({ path }: { path: string }) {
   const isReleases = isReleasesPath(path);
+  /** The section the hero's bar opens onto. */
+  const beyondRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const navigate = () => {
       // Preserve bookmarks to the old hash-based release page.
@@ -57,6 +59,9 @@ function App({ path }: { path: string }) {
   }, []);
   useEffect(() => {
     if (!window.location.hash) return;
+    // Back, forward and reload return people to where they were, not to where the link once took them.
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (visit?.type === 'reload' || visit?.type === 'back_forward') return;
     // The browser went there before the page knew how tall it is; go again once it does.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
@@ -80,14 +85,14 @@ function App({ path }: { path: string }) {
           <Releases />
         ) : (
           <>
-            <Hero />
-            <Story />
+            <Hero beyondRef={beyondRef} />
+            <Story ref={beyondRef} />
             <Demo />
             <Progress />
             <Offline />
+            <Personalization />
             <History />
             <Changelog />
-            <Personalization />
             <Installation />
             <FAQ />
             <Finale />

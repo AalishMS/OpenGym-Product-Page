@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { animate, inView as whenInView, useInView, useMotionValue, useMotionValueEvent, type AnimationPlaybackControls } from 'framer-motion';
 import { config } from '../config';
+import { whenCalm } from '../follow';
 import { historyEnd, historyMilestones, historyStart } from '../history';
 import { useReleaseData } from '../releaseContext';
 import { useMedia } from '../useMedia';
 import { useReducedMotion } from '../useReducedMotion';
-import { AnimatedNumber } from './AnimatedNumber';
 import { RollingFigure } from './RollingFigure';
+import { Title } from './Title';
 import './History.css';
 
 const copy = config.history;
@@ -15,8 +16,14 @@ const start = Date.parse(historyStart);
 const span = Date.parse(historyEnd) - start;
 const position = (date: string) => ((Date.parse(date) - start) / span) * 100;
 const dayNumber = (date: string) => Math.round((Date.parse(date) - start) / DAY);
-const formatDate = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
+/** Made once: a formatter takes longer to build than all else a new version changes here. */
+const dates = (options: Intl.DateTimeFormatOptions) => {
+  const { format } = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' });
+  return (date: string) => format(new Date(date));
+};
+const longDate = dates({ month: 'long', day: 'numeric' });
+const shortDate = dates({ month: 'short', day: 'numeric' });
+const monthName = dates({ month: 'short' });
 
 const last = historyMilestones.length - 1;
 const mostCode = Math.max(...historyMilestones.map((item) => item.linesOfCode));
@@ -43,6 +50,7 @@ const SCRUB_SLOP = 8;
  * down from the viewer's side.
  */
 function stand(card: HTMLElement, ahead: number) {
+  const shade = card.lastElementChild as HTMLElement;
   const hidden = ahead >= 1 || ahead <= -DEEP;
   card.style.visibility = hidden ? 'hidden' : '';
   if (hidden) return;
@@ -50,13 +58,34 @@ function stand(card: HTMLElement, ahead: number) {
     const away = ahead ** 1.4;
     card.style.transform = `translate3d(0, ${away * 64}%, ${away * 460}px) rotateX(${away * -40}deg)`;
     card.style.opacity = String(1 - clamp((ahead - 0.4) / 0.5));
-    card.style.setProperty('--shade', '0');
+    shade.style.opacity = '0';
   } else {
     const back = -ahead;
     card.style.transform = `translate3d(0, ${back * -4.6}%, ${back * -190}px)`;
     card.style.opacity = String(clamp(DEEP - back));
-    card.style.setProperty('--shade', String(clamp(back * 0.19, 0, 0.86)));
+    shade.style.opacity = String(clamp(back * 0.19, 0, 0.86));
   }
+}
+
+/**
+ * Waits until the scrolling slows, and then for the first few pictures if they
+ * come soon. Returns how to call it off.
+ */
+function whenReady(stage: HTMLElement, then: () => void) {
+  let off = false;
+  const stop = whenCalm(async () => {
+    const first = [...stage.querySelectorAll('img')].slice(0, 8);
+    const loaded = first.map((image) => {
+      image.loading = 'eager';
+      return image.decode().catch(() => {});
+    });
+    await Promise.race([Promise.all(loaded), new Promise((resolve) => window.setTimeout(resolve, 1200))]);
+    if (!off) then();
+  });
+  return () => {
+    off = true;
+    stop();
+  };
 }
 
 function Chevron({ back = false }: { back?: boolean }) {
@@ -77,6 +106,10 @@ export function History() {
   const stage = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLElement | null)[]>([]);
+  /** The walked part of the bar, what carries the thumb along it, and the date over the thumb. */
+  const walked = useRef<HTMLElement>(null);
+  const walk = useRef<HTMLDivElement>(null);
+  const date = useRef<HTMLSpanElement>(null);
   const drag = useRef<{ x: number; touch: boolean; moved: boolean } | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const motion = useRef<AnimationPlaybackControls | null>(null);
@@ -93,7 +126,11 @@ export function History() {
     cards.current.forEach((card, i) => card && stand(card, i - now));
     const from = Math.min(last - 1, Math.max(0, Math.floor(now)));
     const [a, b] = [position(historyMilestones[from].date), position(historyMilestones[from + 1].date)];
-    track.current?.style.setProperty('--at', `${a + (b - a) * (now - from)}%`);
+    const at = a + (b - a) * (now - from);
+    walked.current!.style.transform = `translateX(${at - 100}%)`;
+    walk.current!.style.transform = `translateX(${at}%)`;
+    date.current!.style.transform = `translateX(${-at}%)`;
+    stage.current!.dataset.arranged = '';
   }, []);
 
   useMotionValueEvent(front, 'change', (now) => {
@@ -109,8 +146,8 @@ export function History() {
     front.jump(0);
     setChosen(0);
     motion.current = animate(front, last, {
-      duration: 5.4,
-      delay: 0.7,
+      duration: 4.6,
+      delay: 0.25,
       ease: [0.45, 0.05, 0.35, 1],
       onComplete: () => {
         playingNow.current = false;
@@ -130,12 +167,21 @@ export function History() {
     else motion.current = animate(front, to, { type: 'spring', stiffness: 190, damping: 27, mass: 0.9 });
   };
 
-  // Seen for the first time, it plays forward, unless someone has already picked a version.
+  // Seen for the first time by someone who stops there, it plays forward, unless they have already picked a version.
   useEffect(() => {
     if (started) return;
     front.jump(plays ? 0 : last);
     arrange(front.get());
-    if (plays) return whenInView(stage.current!, () => play(), { amount: 0.6 });
+    if (!plays) return;
+    let callOff = () => {};
+    const stop = whenInView(stage.current!, () => {
+      callOff = whenReady(stage.current!, play);
+      return () => callOff();
+    }, { amount: 0.35 });
+    return () => {
+      stop();
+      callOff();
+    };
   }, [plays, started, front, arrange, play]);
   useEffect(() => () => motion.current?.stop(), []);
 
@@ -146,13 +192,27 @@ export function History() {
     else motion.current?.pause();
   }, [onScreen]);
 
-  // Versions go by too fast to load on the way, so have them ready before then.
+  // Versions go by too fast to load on the way, so have them ready before then:
+  // in the order they play, a few at a time and not in the middle of a fling, as all of that holds up the scroll.
   useEffect(() => {
     if (!near) return;
-    stage.current!.querySelectorAll('img').forEach((image) => {
-      image.loading = 'eager';
-      image.decode().catch(() => {});
+    const images = stage.current!.querySelectorAll('img');
+    let next = 0;
+    let gone = false;
+    const load = async () => {
+      while (!gone && next < images.length) {
+        const image = images[next++];
+        image.loading = 'eager';
+        await image.decode().catch(() => {});
+      }
+    };
+    const stop = whenCalm(() => {
+      for (let line = 0; line < 4; line++) void load();
     });
+    return () => {
+      gone = true;
+      stop();
+    };
   }, [near]);
 
   // Left and right step through versions while the section is on screen, no focus needed.
@@ -235,32 +295,25 @@ export function History() {
 
   return (
     <section id="history" ref={section} className="history" data-ground="night" aria-labelledby="history-title">
-      <div className="history-head wrap">
-        <h2 id="history-title" className="title title--loads">
-          {copy.headline.map((line) => <span key={line}>{line}</span>)}
-        </h2>
-        <p className="lede">
-          {copy.description}{' '}
-          <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
-          <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
-        </p>
-      </div>
-
       <div className="history-room wrap">
+        <div className="history-head">
+          <Title id="history-title" lines={copy.headline} />
+          <p className="lede">
+            {copy.description}{' '}
+            <span className="history-hint history-hint--pointer">{copy.hint.pointer}</span>
+            <span className="history-hint history-hint--touch">{copy.hint.touch}</span>
+          </p>
+        </div>
+
         <div className="history-now" aria-live={playing ? 'off' : 'polite'}>
           <p className="history-day">
             <span aria-hidden="true">{copy.dayLabel}</span>
             <RollingFigure value={String(day)} axes={axes} />
             <span className="sr-only">{copy.dayLabel} {day}</span>
           </p>
-          <p className="history-date">{formatDate(milestone.date, { month: 'long', day: 'numeric' })}, {milestone.version}</p>
+          <p className="history-date">{longDate(milestone.date)}, {milestone.version}</p>
           <h3>{milestone.title}</h3>
           <p className="history-summary">{milestone.summary}</p>
-          <dl className="history-stats">
-            <div><dt>{copy.stats.commits}</dt><dd className="figure"><AnimatedNumber value={milestone.commits} /></dd></div>
-            <div><dt>{copy.stats.contributors}</dt><dd className="figure"><AnimatedNumber value={milestone.contributors} /></dd></div>
-            <div><dt>{copy.stats.linesOfCode}</dt><dd className="figure"><AnimatedNumber value={milestone.linesOfCode} /></dd></div>
-          </dl>
         </div>
 
         <div
@@ -296,6 +349,7 @@ export function History() {
                   <p className="history-blank"><b>$ flutter run</b></p>
                 </>
               )}
+              <i className="history-shade" />
             </div>
           ))}
         </div>
@@ -312,7 +366,7 @@ export function History() {
           aria-valuemin={0}
           aria-valuemax={last}
           aria-valuenow={active}
-          aria-valuetext={`${formatDate(milestone.date, { month: 'long', day: 'numeric' })}, ${milestone.version}: ${milestone.title}`}
+          aria-valuetext={`${longDate(milestone.date)}, ${milestone.version}: ${milestone.title}`}
           onKeyDown={onTrackKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -321,6 +375,7 @@ export function History() {
         >
           {/* A plate on the bar for every release, as tall as the list of things it changed. */}
           <div className="history-rail" aria-hidden="true">
+            <div className="history-line"><i ref={walked} /></div>
             {releases.filter(({ date }) => position(date) <= 100).map(({ version, date, changes }) => (
               <i
                 key={version}
@@ -329,11 +384,11 @@ export function History() {
                 style={{ left: `${position(date)}%`, '--changes': changes.length } as CSSProperties}
               />
             ))}
-            <i className="history-thumb"><span>{formatDate(milestone.date, { month: 'short', day: 'numeric' })}</span></i>
+            <div className="history-walk" ref={walk}><i className="history-thumb"><span ref={date}>{shortDate(milestone.date)}</span></i></div>
           </div>
           <div className="history-months" aria-hidden="true">
             {months.map((date) => (
-              <span key={date} style={{ left: `${position(date)}%` }}>{formatDate(date, { month: 'short' })}</span>
+              <span key={date} style={{ left: `${position(date)}%` }}>{monthName(date)}</span>
             ))}
           </div>
         </div>

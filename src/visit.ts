@@ -1,3 +1,4 @@
+import { follow } from './follow';
 import { useSyncExternalStore } from 'react';
 import type { LoggedSet } from './records';
 
@@ -42,13 +43,11 @@ let travelled = 0;
 
 /** Counts how far the page has been scrolled, in metres, until the returned function is called. */
 export function trackScrolling() {
-  let last = window.scrollY;
-  const onScroll = () => {
-    travelled += Math.abs(window.scrollY - last) * METRES_PER_PIXEL;
-    last = window.scrollY;
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  return () => window.removeEventListener('scroll', onScroll);
+  let last: number | null = null;
+  return follow(document.body, ({ top }) => {
+    if (last !== null) travelled += Math.abs(top - last) * METRES_PER_PIXEL;
+    last = top;
+  });
 }
 
 export const metresScrolled = () => travelled;
