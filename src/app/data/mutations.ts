@@ -80,10 +80,20 @@ export class WorkoutChanged extends UserError {
   }
 }
 
+/** The server's limits on what an account stores, by what it says when a save goes over one. */
+const STORAGE_LIMITS: Record<string, string> = {
+  'This row is too large to sync':
+    'This was not saved: it is larger than the 1 MB one plan or workout can hold. Shorten its notes or remove some sets, then save again.',
+  'This account has no room for more training data':
+    'This was not saved: your account has no room for more training data. What is there still opens, and can be edited, made shorter and exported.',
+};
+
 /** What to show for a failed write. */
 export function messageOf(error: unknown): string {
   if (error instanceof UserError) return error.message;
   if (error instanceof RequestError) {
+    const limit = error.code === '23514' ? STORAGE_LIMITS[error.message] : undefined;
+    if (limit) return limit;
     if (error.code === 'PT426') return 'Update OpenGym to keep using this account here.';
     if (error.code === '23505') return 'That name is already in use.';
     if (error.code === '23514' || error.code === 'P0001' || error.code === 'PT409') return error.message;

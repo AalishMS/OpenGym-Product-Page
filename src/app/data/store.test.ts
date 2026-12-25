@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyRows, getState, merge, openAccount, type AccountData } from './store';
+import { applyRows, getState, merge, openAccount, RequestError, type AccountData } from './store';
+import { messageOf } from './mutations';
 import type { PlanRow } from './types';
 
 // Nothing here needs a server, so nothing may reach one, a late retry included.
@@ -33,5 +34,21 @@ describe('rows the server sends', () => {
     expect(getState().data.plans).toEqual({});
     applyRows('workout_plans', [plan('Mine', newer)]);
     expect(getState().data.plans.plan.name).toBe('Mine');
+  });
+});
+
+describe('what a refused save says', () => {
+  const refusal = (code: string, message: string) => messageOf(new RequestError({ code, message }));
+
+  it('names the limit it went over, in plain words', () => {
+    const row = refusal('23514', 'This row is too large to sync');
+    expect(row).toMatch(/not saved.*1 MB/);
+    const account = refusal('23514', 'This account has no room for more training data');
+    expect(account).toMatch(/not saved.*no room/);
+    for (const text of [row, account]) expect(text).not.toMatch(/\brow\b|sync/);
+  });
+
+  it('keeps the server’s own words for its other rules', () => {
+    expect(refusal('23514', 'You can have up to 5 splits.')).toBe('You can have up to 5 splits.');
   });
 });

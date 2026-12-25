@@ -14,6 +14,7 @@ import {
   deleteSplit,
   duplicatePlan,
   mergeExercise,
+  messageOf,
   renameExercise,
   renameSplit,
   reorderBlocks,
@@ -256,6 +257,18 @@ describe.skipIf(!reachable)('an account on a real server', () => {
 
     await updatePlan(push.id, { name: push.name, color: null, exercises: before.exercises });
     expectValidGraph(data());
+  });
+
+  it('says plainly when a plan is larger than the server stores, and leaves the stored one alone', async () => {
+    const [push] = plansOf(data(), activeSplitId(data())!);
+    const [bench] = push.data.exercises;
+    const error = await updatePlan(push.id, { name: push.name, color: null, exercises: [{ ...bench, note: 'x'.repeat(1_100_000) }] }).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(messageOf(error)).toMatch(/^This was not saved: it is larger than the 1 MB/);
+    await refresh();
+    expect(data().plans[push.id].data).toEqual(push.data);
   });
 
   it('manages blocks within the rules the server enforces', async () => {
