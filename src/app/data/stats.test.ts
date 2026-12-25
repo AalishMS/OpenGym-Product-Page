@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { unitToKilograms } from '../lib/format';
 import { Catalog } from './catalog';
-import { estimatedOneRepMax, exerciseProgress, recordEvents, sessionStatistics, weekStreak } from './stats';
-import type { LoggedSet, SessionRow } from './types';
+import { plannedWeeks } from './selectors';
+import {
+  blockStatistics,
+  estimatedOneRepMax,
+  exerciseProgress,
+  recordEvents,
+  sessionStatistics,
+  weeklyTraining,
+  weekStreak,
+} from './stats';
+import type { AccountData } from './store';
+import type { BlockRow, LoggedSet, SessionRow } from './types';
 
 /**
- * The same cases as the Android app's `test/statistics_analytics_test.dart`,
- * so both read one history the same way.
+ * The same cases as the Android app's `test/statistics_analytics_test.dart`
+ * and `test/unified_records_test.dart`, so both read one history the same way.
  */
 
 const catalog = new Catalog([]);
@@ -112,6 +123,59 @@ describe('record events', () => {
       session('third', local(2026, 8, 15), [set(90, 8)]),
     ]);
     expect(events.map((event) => event.session.id)).toEqual(['third', 'second']);
+  });
+});
+
+describe('no record without a real gain', () => {
+  const after = (sets: LoggedSet[], name = 'Bench Press', exerciseId = bench) =>
+    recordEvents(
+      catalog,
+      sets.map((logged, index) => {
+        const row = session(`w${index}`, local(2026, 8, index + 1), [logged]);
+        row.data.exercises = [{ name, exerciseId, sets: [logged], note: null }];
+        return row;
+      }),
+    ).flatMap((event) => event.achievements);
+
+  it('the same weight typed and worked out', () => {
+    const typed = unitToKilograms(225, 'lbs');
+    const suggested = unitToKilograms(220, 'lbs') + unitToKilograms(5, 'lbs');
+    expect(typed).not.toBe(suggested);
+    expect(after([set(typed, 5), set(suggested, 5)])).toEqual([]);
+    expect(after([set(suggested, 5), set(typed, 5)])).toEqual([]);
+  });
+
+  it('two sets with the same estimated max', () => {
+    const types = after([set(80, 10), set(100, 2)]).map((record) => record.type);
+    expect(types).not.toContain('estimatedOneRepMax');
+    expect(types).toContain('heaviestWeight');
+  });
+
+  it('unassisted reps done before any assistance', () => {
+    const pullUps = (...sets: LoggedSet[]) => after(sets, 'Pull-ups', 'builtin:pull-ups');
+    expect(pullUps(set(0, 5), set(-20, 8), set(0, 5))).toEqual([]);
+    expect(pullUps(set(10, 5), set(-20, 8), set(0, 5))).toEqual([]);
+    // Reps never done without help before are still one.
+    expect(pullUps(set(0, 5), set(-20, 8), set(0, 8))).toContainEqual(
+      expect.objectContaining({ type: 'repBest', value: 0, previousValue: -20 }),
+    );
+  });
+});
+
+describe('a damaged row', () => {
+  it('dated in the wrong century does not draw a bar for every week since', () => {
+    const now = local(2026, 12, 10);
+    const weeks = weeklyTraining(catalog, [session('old', local(26 + 1000, 1, 5), [set(60, 5)]), session('new', local(2026, 12, 1), [set(60, 5)])], 1, { now });
+    expect(weeks).toHaveLength(2);
+    expect(weeks[0].workouts).toBe(1);
+  });
+
+  it('with an endless block stops at the longest block the app reads', () => {
+    const block = { id: 'block', split_id: 'active', planned_week_count: 5_000_000, deleted_at: null } as BlockRow;
+    const data = { weeks: {} } as unknown as AccountData;
+    expect(plannedWeeks(data, block)).toHaveLength(520);
+    const [stats] = blockStatistics(catalog, data, [], [block], () => [], []);
+    expect(stats.weeks).toHaveLength(520);
   });
 });
 

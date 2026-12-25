@@ -1,6 +1,6 @@
 import { startOfWeek } from '../lib/time';
 import type { Catalog } from './catalog';
-import { sessionDate } from './selectors';
+import { lastPlannedWeek, sessionDate } from './selectors';
 import type { AccountData } from './store';
 import type { BlockRow, LoggedSet, SessionRow, WeekRow } from './types';
 
@@ -154,8 +154,10 @@ export function weeklyTraining(
     entry.workouts++;
     totals.set(week.getTime(), entry);
   }
+  // A workout dated in the wrong century gets no bar, and neither does every week since.
+  const earliest = new Date(current.getFullYear() - 100, 0, 1);
   let first = current;
-  for (const entry of totals.values()) if (entry.weekStart < first) first = entry.weekStart;
+  for (const { weekStart: week } of totals.values()) if (week > earliest && week < first) first = week;
   if (options.weeks != null) {
     first = new Date(current.getFullYear(), current.getMonth(), current.getDate() - (options.weeks - 1) * 7);
   }
@@ -219,11 +221,24 @@ const achievement = (
   setIndex: set.setIndex,
 });
 
+/**
+ * A weight converted from pounds or worked out by a progression can differ
+ * from the same weight typed by hand in its last decimals. Only a gain above
+ * this many kilograms is one.
+ */
+const kSmallestGain = 0.001;
+const beats = (value: number, previous: number) => value > previous + kSmallestGain;
+
 class RecordState {
   heaviestWeight: number | null = null;
   bestSetVolume: number | null = null;
   estimatedOneRepMax: number | null = null;
   repBests = new Map<number, number>();
+  /**
+   * The least assisted weight for each rep count: from assisted sets and, once
+   * there are any, from every unassisted set the lift ever had, so going
+   * unassisted beats any assistance the first time only.
+   */
   assistedRepBests = new Map<number, number>();
   mostReps: number | null = null;
   longestHold: number | null = null;
@@ -247,7 +262,7 @@ class RecordState {
       );
       if (matched) return;
       const previous = RecordState.bestForAtLeast(bests, set.reps);
-      if (previous !== null && set.weight > previous) result.push(set);
+      if (previous !== null && beats(set.weight, previous)) result.push(set);
     });
     return result.sort((a, b) => a.reps - b.reps);
   }
@@ -264,18 +279,18 @@ class RecordState {
     const assisted = lift.sets.filter((set) => set.weight < 0);
     if (weighted.length > 0) {
       const heaviest = top(weighted, (set) => set.weight);
-      if (this.heaviestWeight !== null && heaviest.weight > this.heaviestWeight) {
+      if (this.heaviestWeight !== null && beats(heaviest.weight, this.heaviestWeight)) {
         result.push(achievement(heaviest, 'heaviestWeight', heaviest.weight, this.heaviestWeight));
       }
       const strongest = top(weighted, recordOneRepMax);
-      if (this.estimatedOneRepMax !== null && recordOneRepMax(strongest) > this.estimatedOneRepMax) {
+      if (this.estimatedOneRepMax !== null && beats(recordOneRepMax(strongest), this.estimatedOneRepMax)) {
         result.push(achievement(strongest, 'estimatedOneRepMax', recordOneRepMax(strongest), this.estimatedOneRepMax));
       }
       for (const set of RecordState.repBestSets(weighted, this.repBests)) {
         result.push(achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.repBests, set.reps)!, set.reps));
       }
       const biggest = top(weighted, volumeOf);
-      if (this.bestSetVolume !== null && volumeOf(biggest) > this.bestSetVolume) {
+      if (this.bestSetVolume !== null && beats(volumeOf(biggest), this.bestSetVolume)) {
         result.push(achievement(biggest, 'setVolume', volumeOf(biggest), this.bestSetVolume));
       }
     }
@@ -300,7 +315,6 @@ class RecordState {
       for (const set of lift.sets) if (set.reps > (this.longestHold ?? 0)) this.longestHold = set.reps;
       return;
     }
-    const assisted = lift.sets.filter((set) => set.weight < 0);
     for (const set of lift.sets.filter((entry) => entry.weight > 0)) {
       if (set.weight > (this.heaviestWeight ?? 0)) this.heaviestWeight = set.weight;
       if (volumeOf(set) > (this.bestSetVolume ?? 0)) this.bestSetVolume = volumeOf(set);
@@ -308,17 +322,19 @@ class RecordState {
       if (e1rm > 0 && e1rm > (this.estimatedOneRepMax ?? 0)) this.estimatedOneRepMax = e1rm;
       if (set.weight > (this.repBests.get(set.reps) ?? -Infinity)) this.repBests.set(set.reps, set.weight);
     }
-    // Judged before the assisted sets are added, so a first assisted workout doesn't pull its own bodyweight sets in.
-    const seesAssistance = this.assistedRepBests.size > 0 || assisted.length > 0;
-    for (const set of assisted) {
+    for (const set of lift.sets.filter((entry) => entry.weight < 0)) {
       if (set.weight > (this.assistedRepBests.get(set.reps) ?? -Infinity)) this.assistedRepBests.set(set.reps, set.weight);
       this.heaviestWeight ??= 0;
     }
     for (const set of lift.sets.filter((entry) => entry.weight === 0)) {
-      if (seesAssistance && 0 > (this.assistedRepBests.get(set.reps) ?? -Infinity)) this.assistedRepBests.set(set.reps, 0);
       if (set.reps > (this.mostReps ?? 0)) this.mostReps = set.reps;
       // Bodyweight sets are a heaviest-weight baseline of zero: the first added load after them is a record.
       this.heaviestWeight ??= 0;
+    }
+    if (this.assistedRepBests.size > 0) {
+      // No help at all for this many reps, whenever it was: any best for fewer reps follows from it.
+      const unassisted = Math.max(this.mostReps ?? 0, ...this.repBests.keys());
+      if (unassisted > 0) this.assistedRepBests.set(unassisted, 0);
     }
   }
 }
@@ -582,7 +598,7 @@ export function blockStatistics(
       weekStats.push({ weekId: week.id, number: week.number, workouts: own.length, sets, volume });
     }
     const last = weeks.length === 0 ? 0 : weeks[weeks.length - 1].number;
-    for (let number = last + 1; number <= (block.planned_week_count ?? 0); number++) {
+    for (let number = last + 1; number <= lastPlannedWeek(block); number++) {
       weekStats.push({ weekId: null, number, workouts: 0, sets: 0, volume: 0 });
     }
     weekStats.sort((a, b) => a.number - b.number);
