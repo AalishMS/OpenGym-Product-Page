@@ -1,10 +1,12 @@
 import { ChartLine, Ellipsis, Merge, Pencil, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ExerciseDefinition } from '../data/catalog';
+import type { ExerciseDefinitionRow } from '../data/types';
 import { createCustomExercise, exerciseNameError, mergeExercise, messageOf, renameExercise } from '../data/mutations';
 import { useTraining } from '../data/hooks';
 import { countOf } from '../lib/format';
 import { navigate } from '../lib/router';
+import { saveAsking } from '../ui/conflict';
 import { toast } from '../ui/feedback';
 import { Button, Dialog, EmptyState, Field, Menu, PageHeader, Select, TextInput } from '../ui/kit';
 
@@ -17,7 +19,7 @@ export function Exercises() {
   const [category, setCategory] = useState('');
   const [onlyUsed, setOnlyUsed] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [renaming, setRenaming] = useState<ExerciseDefinition | null>(null);
+  const [renaming, setRenaming] = useState<(ExerciseDefinition & { row: ExerciseDefinitionRow | null }) | null>(null);
   const [merging, setMerging] = useState<ExerciseDefinition | null>(null);
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
@@ -55,7 +57,8 @@ export function Exercises() {
     setBusy(true);
     setProblem(null);
     try {
-      await work();
+      // Null: the person was asked about another device's version, and kept editing.
+      if ((await work()) === null) return;
       close();
       toast(done);
     } catch (error) {
@@ -75,7 +78,16 @@ export function Exercises() {
         setProblem('Another exercise already goes by that name. Use Merge to combine them.');
         return;
       }
-      void run(() => renameExercise(renaming.id, name), 'Exercise renamed');
+      const rename = () =>
+        saveAsking(
+          renaming.row,
+          (over) => renameExercise(renaming.id, name, over),
+          (stored) => ({
+            title: 'Exercise renamed on another device',
+            body: `It is now called ${stored?.data.name}. Saving yours replaces that name.`,
+          }),
+        );
+      void run(rename, 'Exercise renamed');
     } else {
       if (catalog.findByName(name)) {
         setProblem('An exercise already goes by that name.');
@@ -115,7 +127,7 @@ export function Exercises() {
                     label: 'Rename',
                     icon: <Pencil size={16} />,
                     onSelect: () => {
-                      setRenaming(entry);
+                      setRenaming({ ...entry, row: data.exercises[entry.id] ?? null });
                       setName(entry.name);
                     },
                   },

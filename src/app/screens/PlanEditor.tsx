@@ -3,14 +3,26 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { planColorNames, planColors, planSlotOf } from '../../components/previewTone';
 import type { Catalog } from '../data/catalog';
 import { useTraining } from '../data/hooks';
-import { createPlan, defaultStartingWeek, deletePlan, messageOf, planError, updatePlan, type PlanDraft } from '../data/mutations';
-import { draftOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
+import {
+  ChangedElsewhere,
+  createPlan,
+  defaultStartingWeek,
+  deletePlan,
+  editedPlan,
+  messageOf,
+  planError,
+  updatePlan,
+  type PlanDraft,
+} from '../data/mutations';
+import { canonical, draftOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
 import { plannedWeeks, sessionDate } from '../data/selectors';
 import { estimatedOneRepMax } from '../data/stats';
 import type { SessionRow } from '../data/types';
 import { formatDay, formatEntryWeight, formatEstimate, kilogramsFromEntry, type WeightUnit } from '../lib/format';
+import { newId } from '../lib/ids';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
+import { NEWER_VERSION, saveAsking } from '../ui/conflict';
 import { confirm, toast } from '../ui/feedback';
 import { Button, EmptyState, IconButton, NumberField, PageHeader, Select } from '../ui/kit';
 import { Link } from '../ui/Link';
@@ -146,7 +158,10 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const plan = planId ? data.plans[planId] : undefined;
   const isNew = planId === null;
   const [draft, setDraft] = useState<Draft>(() => draftOf(plan));
-  const [loadedAt, setLoadedAt] = useState(plan?.updated_at ?? null);
+  // The version this editor shows and edits. A save is refused when another one is stored by then.
+  const [opened, setOpened] = useState(plan);
+  // The ID of the plan a save creates, kept so that a second try cannot make a second plan.
+  const [createdId] = useState(newId);
   const firstStart = useMemo(() => defaultStartingWeek(data, splitId), [data, splitId]);
   const [start, setStart] = useState(firstStart);
   const [saved, setSaved] = useState(() => signature(draftOf(plan), JSON.stringify(firstStart)));
@@ -159,8 +174,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const dirty = signature(draft, JSON.stringify(start)) !== saved;
 
   // A plan changed on another device while this one is open and untouched simply shows the new version.
-  const changedElsewhere = !isNew && plan !== undefined && plan.updated_at !== loadedAt;
-  if (changedElsewhere && !dirty && !busy) {
+  const deletedElsewhere = !isNew && (!plan || plan.deleted_at !== null);
+  const changedElsewhere = useMemo(
+    () => plan !== undefined && opened !== undefined && plan !== opened && canonical(editedPlan(plan)) !== canonical(editedPlan(opened)),
+    [plan, opened],
+  );
+  if (plan && plan !== opened && !deletedElsewhere && !dirty && !busy) {
     const fresh = draftOf(plan);
     const freshSignature = signature(fresh, JSON.stringify(start));
     // Our own save comes back as the same plan: keep the rows as they are.
@@ -168,7 +187,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
       setDraft(fresh);
       setSaved(freshSignature);
     }
-    setLoadedAt(plan.updated_at);
+    setOpened(plan);
+  }
+  // Another split became the active one: a new plan goes there, so it starts there.
+  if (isNew && start && !blocks.some((block) => block.id === start.blockId)) {
+    setStart(firstStart);
+    if (!dirty) setSaved(signature(draft, JSON.stringify(firstStart)));
   }
 
   useEffect(() => {
@@ -183,7 +207,19 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const drag = useDragReorder(exerciseIds, reorder);
   const taken = useMemo(() => new Set(draft.exercises.map((exercise) => catalog.identity(exercise.name, exercise.exerciseId))), [draft.exercises, catalog]);
 
+  const saving = useRef(false);
   const save = async () => {
+    // The question about another device's version is part of the save.
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+  const saveOnce = async () => {
     const value: PlanDraft = { name: draft.name, color: draft.color, exercises: templatesOf(draft) };
     const invalid = planError(value);
     setProblem(invalid);
@@ -194,19 +230,49 @@ export function PlanEditor({ planId }: { planId: string | null }) {
     setBusy(true);
     try {
       if (isNew) {
-        const id = await createPlan(splitId, value, start);
-        setLeaveGuard(null);
-        toast('Plan saved');
-        void navigate(`/plans/${id}`, { replace: true, force: true });
+        await create(splitId, value, start);
         return;
       }
-      await updatePlan(planId, value);
+      const result = await saveAsking(
+        opened!,
+        (over) => {
+          setBusy(true);
+          return updatePlan(planId, value, over).finally(() => setBusy(false));
+        },
+        () => ({ title: 'Plan changed on another device', body: NEWER_VERSION }),
+      );
+      if (!result) return;
+      setOpened(result.saved);
       setSaved(signature(draft, JSON.stringify(start)));
       toast('Plan saved');
     } catch (error) {
-      setProblem(messageOf(error));
+      if (!(error instanceof ChangedElsewhere)) {
+        setProblem(messageOf(error));
+        return;
+      }
+      // A deletion stands on every device, so what is saved now is another plan.
+      setBusy(false);
+      const again = await confirm({
+        title: 'Plan deleted on another device',
+        body: 'You can still save your version as a new plan.',
+        cancel: 'Keep editing',
+        confirm: 'Save as new plan',
+      });
+      if (!again) return;
+      setBusy(true);
+      try {
+        const home = opened && data.splits[opened.split_id]?.deleted_at === null ? opened.split_id : splitId;
+        await create(home, value, null, opened?.data.blockPrograms ?? null);
+      } catch (failed) {
+        setProblem(messageOf(failed));
+      }
     }
-    setBusy(false);
+  };
+  const create = async (home: string, value: PlanDraft, at: typeof start, programs: unknown = null) => {
+    await createPlan(home, value, at, programs, createdId);
+    setLeaveGuard(null);
+    toast('Plan saved');
+    void navigate(`/plans/${createdId}`, { replace: true, force: true });
   };
 
   // Save from anywhere in the editor with the shortcut people already know.
@@ -227,7 +293,8 @@ export function PlanEditor({ planId }: { planId: string | null }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!isNew && (!plan || plan.deleted_at !== null)) {
+  // What was typed stays, and can be saved as a new plan.
+  if (deletedElsewhere && !dirty) {
     return (
       <div className="og-page">
         <PageHeader title="Plans" />
@@ -325,7 +392,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
         detail={dirty ? 'Unsaved changes' : isNew ? undefined : 'Saved. Your phone gets it the next time the app syncs.'}
         actions={
           <>
-            {!isNew && (
+            {!isNew && !deletedElsewhere && (
               <IconButton label="Delete plan" tone="danger" onClick={() => void remove()} disabled={busy}>
                 <Trash2 size={18} />
               </IconButton>
@@ -399,9 +466,11 @@ export function PlanEditor({ planId }: { planId: string | null }) {
             </div>
           </div>
 
-          {changedElsewhere && dirty && (
+          {dirty && (deletedElsewhere || changedElsewhere) && (
             <div className="og-banner og-editor__notice" role="status">
-              This plan was changed on another device while you were editing. Saving replaces that version with yours.
+              {deletedElsewhere
+                ? 'This plan was deleted on another device. You can still save your version as a new plan.'
+                : 'This plan was changed on another device while you were editing. Save asks before it replaces that version.'}
             </div>
           )}
           {problem && (

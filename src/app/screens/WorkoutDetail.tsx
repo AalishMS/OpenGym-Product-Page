@@ -1,14 +1,16 @@
 import { ArrowLeft, Check, Pencil, Plus, Trash2, Trophy, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useRecords, useTraining } from '../data/hooks';
-import { deleteSession, messageOf, updateSession } from '../data/mutations';
+import { ChangedElsewhere, deleteSession, editedSession, messageOf, updateSession } from '../data/mutations';
+import { canonical } from '../data/planDraft';
 import { sessionDate, sessionPlace } from '../data/selectors';
 import { withAddedSet } from '../data/sessionDraft';
 import { recordTitle, sessionStatistics, type RecordAchievement } from '../data/stats';
-import type { LoggedExercise, LoggedSet } from '../data/types';
+import type { LoggedExercise, LoggedSet, SessionRow } from '../data/types';
 import { countOf, formatEntryWeight, formatFullDay, formatLoad, formatMinutes, formatTime, kilogramsFromEntry } from '../lib/format';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, rpeColor, useDark } from '../lib/theme';
+import { NEWER_VERSION, saveAsking } from '../ui/conflict';
 import { confirm, toast } from '../ui/feedback';
 import { Button, EmptyState, Field, IconButton, NumberField, PageHeader, TextInput } from '../ui/kit';
 import { Link } from '../ui/Link';
@@ -19,6 +21,8 @@ const pad = (value: number) => String(value).padStart(2, '0');
 const dateValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 interface Draft {
+  /** The workout as it was when Edit was pressed: what the corrections were made to. */
+  opened: SessionRow;
   exercises: LoggedExercise[];
   date: string;
   time: string;
@@ -48,13 +52,20 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
   }, [records, sessionId]);
 
   const editing = draft !== null;
+  const opened = draft?.opened;
+  const changedElsewhere = useMemo(
+    () => opened !== undefined && session !== undefined && session !== opened && canonical(editedSession(session)) !== canonical(editedSession(opened)),
+    [session, opened],
+  );
   useEffect(() => {
     if (!editing) return;
     setLeaveGuard(() => confirm({ title: 'Discard changes?', body: 'Your corrections to this workout have not been saved.', confirm: 'Discard', destructive: true }));
     return () => setLeaveGuard(null);
   }, [editing]);
 
-  if (!session || session.deleted_at !== null) {
+  const deleted = !session || session.deleted_at !== null;
+  // Corrections stay on screen when the workout is deleted elsewhere: they cannot be saved, but they can be read.
+  if (!session || (deleted && !editing)) {
     return (
       <div className="og-page og-page--narrow">
         <EmptyState
@@ -78,13 +89,17 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
   const inProgress = session.data.isCompleted === false;
   const color = planColor(session.plan_id ? data.plans[session.plan_id]?.plan_color : null, dark);
 
-  const begin = () =>
+  const begin = () => {
+    // The newest workout opens without being chosen. Editing chooses it, so another one that syncs in does not take its place.
+    if (embedded) void navigate(`/history/${session.id}`, { replace: true });
     setDraft({
+      opened: session,
       exercises: (session.data.exercises ?? []).map((exercise) => ({ ...exercise, sets: exercise.sets.map((set) => ({ ...set })) })),
       date: dateValue(date),
       time: formatTime(date),
       minutes: duration === null ? null : Math.round(duration / 60),
     });
+  };
 
   const patchExercise = (index: number, change: (exercise: LoggedExercise) => LoggedExercise) =>
     setDraft((current) => current && { ...current, exercises: current.exercises.map((exercise, at) => (at === index ? change(exercise) : exercise)) });
@@ -104,20 +119,29 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
       return;
     }
     // Untouched fields keep their exact stored values, seconds included.
-    const sameMoment = draft.date === dateValue(date) && draft.time === formatTime(date);
-    const sameLength = draft.minutes === (duration === null ? null : Math.round(duration / 60));
+    const openedDate = sessionDate(draft.opened);
+    const openedDuration = durationOf(draft.opened);
+    const sameMoment = draft.date === dateValue(openedDate) && draft.time === formatTime(openedDate);
+    const sameLength = draft.minutes === (openedDuration === null ? null : Math.round(openedDuration / 60));
+    const edit = {
+      exercises: draft.exercises,
+      date: sameMoment ? openedDate : new Date(year, month - 1, day, hour, minute, 0),
+      durationSeconds: sameLength ? openedDuration : draft.minutes === null ? null : draft.minutes * 60,
+    };
     setBusy(true);
     try {
-      await updateSession(session.id, {
-        exercises: draft.exercises,
-        date: sameMoment ? date : new Date(year, month - 1, day, hour, minute, 0),
-        durationSeconds: sameLength ? duration : draft.minutes === null ? null : draft.minutes * 60,
-      });
+      const result = await saveAsking(
+        draft.opened,
+        (over) => updateSession(session.id, edit, over),
+        () => ({ title: 'Workout changed on another device', body: NEWER_VERSION }),
+      );
+      if (!result) return;
       setLeaveGuard(null);
       setDraft(null);
       toast('Workout saved');
     } catch (error) {
-      toast(messageOf(error), 'error');
+      // The notice above the sets says a deletion for as long as they are shown.
+      if (!(error instanceof ChangedElsewhere)) toast(messageOf(error), 'error');
     } finally {
       setBusy(false);
     }
@@ -169,7 +193,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
               >
                 Cancel
               </Button>
-              <Button variant="primary" icon={<Check size={18} />} onClick={() => void save()} busy={busy}>
+              <Button variant="primary" icon={<Check size={18} />} onClick={() => void save()} busy={busy} disabled={deleted}>
                 Save
               </Button>
             </>
@@ -188,7 +212,17 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
         }
       />
 
-      {inProgress && (
+      {editing && deleted && (
+        <div className="og-banner" role="alert">
+          This workout was deleted on another device, so your corrections cannot be saved. They stay here until you leave.
+        </div>
+      )}
+      {changedElsewhere && !deleted && (
+        <div className="og-banner" role="status">
+          This workout was changed on another device while you were editing. Save asks before it replaces that version.
+        </div>
+      )}
+      {inProgress && !editing && (
         <div className="og-banner" role="status">
           This workout is still being logged on your phone. It can be corrected here once it is finished.
         </div>

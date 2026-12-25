@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authMessage, MIN_PASSWORD } from '../auth/form';
 import { defaultSplitId, initialRevision, lazyWeekId, legacyBlockId, legacyWeekId, progressId } from '../lib/ids';
 import { SCHEMA_HEADER, supabase } from '../lib/supabase';
 import {
+  ChangedElsewhere,
   createBlock,
   createCustomExercise,
   createPlan,
@@ -36,6 +37,7 @@ import {
 } from './selectors';
 import { withAddedSet } from './sessionDraft';
 import { getState, openAccount, refresh, type AccountData } from './store';
+import type { BlockRow, ExerciseDefinitionRow, PlanRow, SessionRow, SplitRow, TableName } from './types';
 
 /**
  * Runs every write against a real server: a local Supabase stack built from
@@ -383,6 +385,193 @@ describe.skipIf(!reachable)('an account on a real server', () => {
       clock.mockRestore();
     }
     expect(data().plans[push.id].name).toBe('Phone name');
+  });
+
+  describe('an editor that another device got ahead of', () => {
+    /** Another device's edit: it reaches the server, and this tab has not read it. */
+    const fromPhone = async (table: TableName, id: string, patch: Record<string, unknown>) => {
+      const { data: rows, error } = await supabase
+        .from(table)
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('id', id)
+        .select();
+      expect(error).toBeNull();
+      expect(rows).toHaveLength(1);
+    };
+    const storedRow = async (table: TableName, id: string) =>
+      (await supabase.from(table).select('*').eq('user_id', userId).eq('id', id).single()).data;
+    const refused = async (save: Promise<unknown>): Promise<ChangedElsewhere> => {
+      const error = await save.then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(error).toBeInstanceOf(ChangedElsewhere);
+      return error as ChangedElsewhere;
+    };
+    const sets = (weight: number) => [{ name: 'Bench Press', exerciseId: 'builtin:bench-press', sets: 1, setTargets: [{ reps: 5, weight, rpe: null }], note: null }];
+    let splitId = '';
+    let plan: PlanRow;
+
+    beforeEach(async () => {
+      splitId = activeSplitId(data())!;
+      const id = await createPlan(splitId, { name: 'Mine', color: null, exercises: sets(50) });
+      plan = data().plans[id];
+    });
+    afterEach(() => deletePlan(plan.id));
+
+    it('asks before it replaces a plan, and again about a later version', async () => {
+      await fromPhone('workout_plans', plan.id, { name: 'Theirs', data: { ...plan.data, name: 'Theirs', exercises: sets(60) } });
+      const draft = { name: 'Mine too', color: null, exercises: sets(70) };
+      const { stored } = await refused(updatePlan(plan.id, draft, plan));
+      expect((stored as PlanRow).name).toBe('Theirs');
+      expect((await storedRow('workout_plans', plan.id)).name).toBe('Theirs');
+
+      await fromPhone('workout_plans', plan.id, { name: 'Theirs again' });
+      const later = await refused(updatePlan(plan.id, draft, stored as PlanRow));
+      const saved = await updatePlan(plan.id, draft, later.stored as PlanRow);
+      expect(saved.name).toBe('Mine too');
+      expect(saved.data.exercises).toEqual(sets(70));
+      // The next save starts from the one just made.
+      expect((await updatePlan(plan.id, { ...draft, name: 'Mine three' }, saved)).name).toBe('Mine three');
+    });
+
+    it('keeps what a phone changed outside the edit, without a question', async () => {
+      const programs = { [blocksOf(data(), splitId)[0].id]: { weeks: { 1: { load: 0.9 } } } };
+      await fromPhone('workout_plans', plan.id, { data: { ...plan.data, position: 7, blockPrograms: programs } });
+      const saved = await updatePlan(plan.id, { name: 'Mine too', color: null, exercises: sets(70) }, plan);
+      expect(saved).toMatchObject({ name: 'Mine too', data: { position: 7, blockPrograms: programs } });
+    });
+
+    it('leaves a plan’s exercises alone when it only moves the plan', async () => {
+      await fromPhone('workout_plans', plan.id, { data: { ...plan.data, exercises: sets(60) } });
+      const order = plansOf(data(), splitId).map((entry) => entry.id);
+      await reorderPlans(splitId, [plan.id, ...order.filter((id) => id !== plan.id)]);
+      expect(data().plans[plan.id].data).toMatchObject({ position: 0, exercises: sets(60) });
+    });
+
+    it('says a plan was deleted, and saves it as one new plan however often it is tried', async () => {
+      const now = new Date().toISOString();
+      await fromPhone('workout_plans', plan.id, { deleted_at: now, data: { ...plan.data, deletedAt: now } });
+      const draft = { name: 'Kept', color: null, exercises: sets(70) };
+      expect((await refused(updatePlan(plan.id, draft, plan))).stored).toBeNull();
+      const id = crypto.randomUUID();
+      await createPlan(splitId, draft, null, null, id);
+      await createPlan(splitId, draft, null, null, id);
+      expect(plansOf(data(), splitId).filter((entry) => entry.name === 'Kept')).toHaveLength(1);
+      expectValidGraph(data());
+      await deletePlan(id);
+    });
+
+    it('does not take its own save for another device’s when the answer was lost', async () => {
+      const real = globalThis.fetch;
+      const lost = vi.fn(async (...args: Parameters<typeof fetch>) => {
+        await real(...args);
+        throw new TypeError('Failed to fetch');
+      });
+      vi.stubGlobal('fetch', lost);
+      try {
+        await expect(updatePlan(plan.id, { name: 'Sent', color: null, exercises: sets(70) }, plan)).rejects.toThrow();
+      } finally {
+        vi.stubGlobal('fetch', real);
+      }
+      expect((await storedRow('workout_plans', plan.id)).name).toBe('Sent');
+      const saved = await updatePlan(plan.id, { name: 'Sent, then changed', color: null, exercises: sets(70) }, plan);
+      expect(saved.name).toBe('Sent, then changed');
+    });
+
+    it('wins with a computer clock that is behind, once the person agreed', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 3600000);
+      try {
+        await fromPhone('workout_plans', plan.id, { name: 'Theirs' });
+        const { stored } = await refused(updatePlan(plan.id, { name: 'Mine too', color: null, exercises: sets(70) }, plan));
+        const saved = await updatePlan(plan.id, { name: 'Mine too', color: null, exercises: sets(70) }, stored as PlanRow);
+        expect(saved.name).toBe('Mine too');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('asks before it replaces a workout, and says when one was deleted', async () => {
+      const id = crypto.randomUUID();
+      const weekId = progressOf(data(), plan.id)!.active_week_id;
+      const logged = (weight: number) => [{ name: 'Bench Press', exerciseId: 'builtin:bench-press', sets: [{ reps: 5, weight, rpe: null, note: null }], note: null }];
+      const body = {
+        trainingSchemaVersion: 1, trainingWeekId: weekId, completionTransition: null, id, date: '2026-12-01T18:30:00.000', planName: 'Mine', planId: plan.id,
+        weekNumber: 1, exercises: logged(50), updatedAt: null, deletedAt: null, splitId, isCompleted: true, startedAt: null, timerStartedAt: null,
+        durationSeconds: 60, planExerciseIds: null,
+      };
+      const { error } = await supabase.from('workout_sessions').insert({
+        id, user_id: userId, split_id: splitId, plan_id: plan.id, training_week_id: weekId, plan_name: 'Mine', week_number: 1,
+        date: '2026-12-01T17:30:00.000Z', data: body, updated_at: new Date().toISOString(), deleted_at: null,
+      });
+      expect(error).toBeNull();
+      await refresh();
+      const opened = data().sessions[id];
+      const edit = { exercises: logged(70), date: new Date(2026, 11, 1, 18, 30), durationSeconds: 60 };
+
+      await fromPhone('workout_sessions', id, { data: { ...body, exercises: logged(60) } });
+      const { stored } = await refused(updateSession(id, edit, opened));
+      expect((stored as SessionRow).data.exercises[0].sets[0].weight).toBe(60);
+      expect((await storedRow('workout_sessions', id)).data.exercises[0].sets[0].weight).toBe(60);
+      const saved = await updateSession(id, edit, stored as SessionRow);
+      expect(saved.data.exercises[0].sets[0].weight).toBe(70);
+
+      const now = new Date().toISOString();
+      await fromPhone('workout_sessions', id, { deleted_at: now });
+      expect((await refused(updateSession(id, { ...edit, durationSeconds: 90 }, saved))).stored).toBeNull();
+    });
+
+    it('asks before it replaces a split’s name', async () => {
+      const opened = data().splits[splitId];
+      await fromPhone('splits', splitId, { name: 'Theirs' });
+      const { stored } = await refused(renameSplit(splitId, 'Mine', opened));
+      expect((await storedRow('splits', splitId)).name).toBe('Theirs');
+      await renameSplit(splitId, opened.name, stored as SplitRow);
+      expect(data().splits[splitId].name).toBe(opened.name);
+    });
+
+    it('asks about a block only when both changed the same thing', async () => {
+      const id = await createBlock(splitId, 'Build', 4);
+      const opened = data().blocks[id];
+      const now = new Date().toISOString();
+      await fromPhone('training_blocks', id, { planned_week_count: 6, planned_week_count_updated_at: now });
+      // Only the name was changed here: the phone's length stays.
+      await updateBlock(id, 'Build up', 4, opened);
+      expect(data().blocks[id]).toMatchObject({ name: 'Build up', planned_week_count: 6 });
+
+      const second = data().blocks[id];
+      await fromPhone('training_blocks', id, { name: 'Theirs', planned_week_count: 7, planned_week_count_updated_at: new Date().toISOString() });
+      const { stored } = await refused(updateBlock(id, 'Mine', 6, second));
+      await updateBlock(id, 'Mine', 6, second, stored as BlockRow);
+      expect(data().blocks[id]).toMatchObject({ name: 'Mine', planned_week_count: 7 });
+      await deleteBlock(id);
+    });
+
+    it('asks before it replaces an exercise’s name, stored before or not', async () => {
+      const [entry] = catalogOf(data()).active.filter((known) => known.builtIn && !known.stored);
+      const row = { id: entry.id, user_id: userId, data: { id: entry.id, name: 'Theirs', aliases: [], category: entry.category, builtIn: true, mergedIntoId: null } };
+      await supabase.from('exercise_definitions').insert({ ...row, updated_at: new Date().toISOString() });
+      const { stored } = await refused(renameExercise(entry.id, 'Mine', null));
+      await renameExercise(entry.id, 'Mine', stored as ExerciseDefinitionRow);
+      const mine = data().exercises[entry.id];
+      expect(mine.data.name).toBe('Mine');
+      expect(mine.data.aliases).toContain('Theirs');
+
+      await fromPhone('exercise_definitions', entry.id, { data: { ...mine.data, name: 'Theirs again' } });
+      await refused(renameExercise(entry.id, 'Mine once more', mine));
+      expect((await storedRow('exercise_definitions', entry.id)).data.name).toBe('Theirs again');
+      // One merged elsewhere is gone, not renamed.
+      await fromPhone('exercise_definitions', entry.id, { data: { ...mine.data, mergedIntoId: 'builtin:bench-press' } });
+      await expect(renameExercise(entry.id, 'Mine once more', mine)).rejects.toThrow('merged into another');
+    });
+
+    it('merges a movement under the name a phone just gave it', async () => {
+      const custom = await createCustomExercise('Sled Drag');
+      await fromPhone('exercise_definitions', custom.id, { data: { ...data().exercises[custom.id].data, name: 'Sled Pull' } });
+      await mergeExercise(custom.id, 'builtin:bench-press');
+      expect(data().exercises[custom.id].data).toMatchObject({ name: 'Sled Pull', mergedIntoId: 'builtin:bench-press' });
+    });
   });
 
   it('renames and merges exercises with one row each', async () => {

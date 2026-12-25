@@ -85,7 +85,7 @@ export const withTargets = (current: readonly DraftSet[], targets: readonly { re
   }));
 
 /** JSON with every object's keys in order: the server returns them in its own. */
-const canonical = (value: unknown) =>
+export const canonical = (value: unknown) =>
   JSON.stringify(value, (_, inner: unknown) =>
     inner && typeof inner === 'object' && !Array.isArray(inner)
       ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)))

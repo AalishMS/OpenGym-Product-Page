@@ -86,6 +86,10 @@ phone has.
   progression, rep ranges, and whatever a newer app adds), and the server
   replaces their exercise lists whole, so an edit copies each exercise and set
   with everything in it (`planDraft.ts`).
+  An editor's save names the version it was opened from (`updateOpened` in
+  `mutations.ts`). When another device changed or deleted that plan, workout,
+  exercise, split or block since, nothing is saved until the person chooses
+  between keeping on editing and saving theirs over it.
   Display settings (unit, week start, theme, accent) stay in the browser.
 - **Where it lives:** `app/index.html` is its own entry (`src/app/main.tsx`),
   not indexed by search engines and not prerendered. `vercel.json` sends every
