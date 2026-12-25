@@ -70,7 +70,7 @@ export function History({ selected }: { selected: string | null }) {
           )
         }
       />
-      {sessions.length === 0 ? (
+      {sessions.length === 0 && !selected ? (
         <div className="og-card">
           <EmptyState
             title="Nothing logged yet"

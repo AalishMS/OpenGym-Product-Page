@@ -1,3 +1,5 @@
+import type { Catalog } from './catalog';
+import { loadModeOf, type LoadMode } from './loadMode';
 import type { ExerciseTemplate, PlanRow, SetTemplate } from './types';
 
 /**
@@ -16,6 +18,8 @@ export interface DraftExercise {
   sets: DraftSet[];
   /** The saved exercise this row was opened from; none for one added here. */
   source?: ExerciseTemplate;
+  /** The load type taken over with a workout's weights, when it differs from the plan's. */
+  loadMode?: LoadMode;
 }
 
 export interface Draft {
@@ -69,6 +73,7 @@ function settingsFor(source: ExerciseTemplate | undefined, count: number): Parti
 export const templatesOf = (draft: Draft): ExerciseTemplate[] =>
   draft.exercises.map((exercise) => ({
     ...settingsFor(exercise.source, exercise.sets.length),
+    ...(exercise.loadMode ? { loadMode: exercise.loadMode } : {}),
     name: exercise.name,
     exerciseId: exercise.exerciseId,
     sets: exercise.sets.length,
@@ -76,16 +81,35 @@ export const templatesOf = (draft: Draft): ExerciseTemplate[] =>
     note: exercise.note.trim() || null,
   }));
 
-/** New reps and weights for an exercise's sets. Its effort targets and rep ranges stay with their places. */
-export const withTargets = (current: readonly DraftSet[], targets: readonly { reps: number; weight: number }[]): DraftSet[] =>
-  targets.map(({ reps, weight }, at) => ({
+/** What a plan's exercise says about its load type. */
+export const movementOf = ({ name, exerciseId, loadMode, source }: DraftExercise) => ({
+  name,
+  exerciseId,
+  loadMode: loadMode ?? source?.loadMode,
+});
+
+/**
+ * The reps and weights of a logged workout as an exercise's targets. Its
+ * effort targets and rep ranges stay with their places. The numbers keep the
+ * meaning they were logged with ([mode]): help stays help, and load stays load.
+ */
+export function withTargets(
+  catalog: Catalog,
+  exercise: DraftExercise,
+  targets: readonly { reps: number; weight: number }[],
+  mode: LoadMode,
+): DraftExercise {
+  const current = exercise.sets;
+  const sets = targets.map(({ reps, weight }, at) => ({
     ...(current[at] ?? { ...current[current.length - 1], rpe: null }),
     reps,
     weight,
   }));
+  return { ...exercise, sets, ...(loadModeOf(catalog, movementOf(exercise), sets) === mode ? {} : { loadMode: mode }) };
+}
 
 /** JSON with every object's keys in order: the server returns them in its own. */
-const canonical = (value: unknown) =>
+export const canonical = (value: unknown) =>
   JSON.stringify(value, (_, inner: unknown) =>
     inner && typeof inner === 'object' && !Array.isArray(inner)
       ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)))

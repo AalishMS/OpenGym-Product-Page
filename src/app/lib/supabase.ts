@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { patientFetch } from './patientFetch';
 
 /**
  * The same project the Android app syncs with. This is the app's publishable
@@ -8,7 +9,9 @@ import { createClient } from '@supabase/supabase-js';
  * A production build ignores them, so a leftover `.env.local` can never ship.
  */
 const override = import.meta.env.DEV ? import.meta.env : null;
-const url: string = override?.VITE_SUPABASE_URL || 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+/** `vercel.json` lets the pages reach this address and no other server. */
+export const PROJECT_URL = 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+const url: string = override?.VITE_SUPABASE_URL || PROJECT_URL;
 const key: string = override?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4yfbbAxihs_71KQ_GaKMlVEt';
 
 /**
@@ -26,12 +29,12 @@ export const ACCOUNT_SCHEMA = 4;
 export const SCHEMA_HEADER = 'x-opengym-training-schema';
 
 export const supabase = createClient(url, key, {
-  global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) } },
+  global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) }, fetch: patientFetch() },
   auth: {
-    // Email links carry their tokens in the URL fragment, so a reset link
-    // opened in another browser than the one that asked for it still works.
-    flowType: 'implicit',
-    detectSessionInUrl: true,
+    // Email links bring back a code that only the browser that asked for them
+    // can use, never a session. `auth/session.ts` reads it from the address.
+    flowType: 'pkce',
+    detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
     storageKey: 'opengym-web-auth',
@@ -39,7 +42,8 @@ export const supabase = createClient(url, key, {
 });
 
 /** Where auth emails send people back to: the web app's own root. */
-export const authRedirectUrl = () => new URL('/app/', window.location.origin).href;
+export const authRedirectUrlOf = (origin: string) => new URL('/app/', origin).href;
+export const authRedirectUrl = () => authRedirectUrlOf(window.location.origin);
 
 export interface ApiError {
   code?: string;

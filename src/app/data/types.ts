@@ -138,6 +138,7 @@ export interface LoggedExercise {
   exerciseId: string | null;
   sets: LoggedSet[];
   note: string | null;
+  loadMode?: string | null;
   [key: string]: unknown;
 }
 
@@ -209,6 +210,8 @@ export type TableName =
 
 export const kDefaultBlockWeeks = 4;
 export const kMaxBlockWeeks = 52;
+/** The longest block the app reads. Only a damaged row says more. */
+export const kMaxStoredBlockWeeks = 520;
 export const kMaxSplits = 5;
 export const kSplitNameMax = 24;
 export const kBlockNameMax = 40;

@@ -86,6 +86,14 @@ phone has.
   progression, rep ranges, and whatever a newer app adds), and the server
   replaces their exercise lists whole, so an edit copies each exercise and set
   with everything in it (`planDraft.ts`).
+  An editor's save names the version it was opened from (`updateOpened` in
+  `mutations.ts`). When another device changed or deleted that plan, workout,
+  exercise, split or block since, nothing is saved until the person chooses
+  between keeping on editing and saving theirs over it.
+  Deleting a plan with a workout begun in it asks first: only the phone can
+  finish one, so the choice here is to discard it or cancel (`deletePlan.ts`).
+  A request ends after 30 seconds without an answer (`patientFetch.ts`), and a
+  save over the server's size limits says which one; what was typed stays.
   Display settings (unit, week start, theme, accent) stay in the browser.
 - **Where it lives:** `app/index.html` is its own entry (`src/app/main.tsx`),
   not indexed by search engines and not prerendered. `vercel.json` sends every
@@ -94,6 +102,10 @@ phone has.
   `<site>/app/`. That URL has to be on the Supabase project's list of allowed
   redirect URLs (Authentication → URL Configuration), or the links fall back
   to the project's Site URL.
+  A link brings back a code, not a session (PKCE): it works once, within
+  5 minutes of the request, and only in the browser that asked, although the
+  email says an hour. `src/app/auth/session.ts` reads it, cleans the address
+  bar and says so when a link fails; the texts are in `src/app/auth/link.ts`.
 
 ### Working on it
 
@@ -108,8 +120,8 @@ Without `.env.local` the dev server talks to the real project, and the account
 tests (`src/app/data/account.test.ts`) are skipped: they create accounts, so
 they only ever run against `127.0.0.1`. The rules the web app shares with the
 phone (IDs, the exercise library, the starting week of a plan, block lengths,
-sets left for next time, records and estimated 1RM) are ports of the app's Dart code; when one changes in the app, change it
-in `src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
+sets left for next time, load types, records and estimated 1RM) are ports of
+the app's Dart code; when one changes in the app, change it in `src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
 product page shows it. A test keeps the page's 1RM estimate equal to the web app's.
 
 ## Tech Stack
@@ -255,3 +267,13 @@ Official guidance:
 [Google AI search optimization](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide),
 [OpenAI crawlers](https://developers.openai.com/api/docs/bots), and
 [Anthropic crawlers](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler).
+
+## Security headers
+
+`vercel.json` sends a content security policy with every page: scripts only
+from the site itself, requests only to the account server and GitHub's list of
+releases, and no other site may show a page in a frame. After editing the
+inline script of `index.html` or `app/index.html`, or adding a font, picture,
+script or request from another address, change both policies there (the second
+one is for previews, which load Vercel's toolbar). `src/headers.test.ts` prints
+the hash an edited script needs, and holds the address the site lives at.

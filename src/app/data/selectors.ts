@@ -2,7 +2,7 @@ import { lazyWeekId } from '../lib/ids';
 import { parseAppDate } from '../lib/time';
 import { Catalog } from './catalog';
 import type { AccountData } from './store';
-import type { BlockRow, PlanRow, ProgressRow, SessionRow, SplitRow, WeekRow } from './types';
+import { kMaxStoredBlockWeeks, type BlockRow, type PlanRow, type ProgressRow, type SessionRow, type SplitRow, type WeekRow } from './types';
 
 /** Views over the raw rows. Every one hides tombstones, as the app's UI reads do. */
 
@@ -48,9 +48,12 @@ export function weeksOf(data: AccountData, blockId: string): WeekRow[] {
     .sort((a, b) => a.number - b.number || byText(a.id, b.id));
 }
 
+/** The last week a block's chosen length reaches, or 0 without one. A damaged row's length stops at the longest the app reads. */
+export const lastPlannedWeek = (block: BlockRow) => Math.min(block.planned_week_count ?? 0, kMaxStoredBlockWeeks);
+
 /** How many weeks a block is meant to run: its chosen length, or the weeks it already has. */
 export function blockLength(data: AccountData, block: BlockRow): number {
-  return block.planned_week_count ?? weeksOf(data, block.id).reduce((highest, week) => Math.max(highest, week.number), 1);
+  return lastPlannedWeek(block) || weeksOf(data, block.id).reduce((highest, week) => Math.max(highest, week.number), 1);
 }
 
 export interface PlannedWeek {
@@ -66,7 +69,7 @@ export function plannedWeeks(data: AccountData, block: BlockRow): PlannedWeek[] 
   for (const week of weeksOf(data, block.id)) {
     if (!byNumber.has(week.number)) byNumber.set(week.number, { id: week.id, number: week.number, stored: true });
   }
-  for (let number = 1; number <= (block.planned_week_count ?? 1); number++) {
+  for (let number = 1; number <= (lastPlannedWeek(block) || 1); number++) {
     if (!byNumber.has(number)) {
       byNumber.set(number, { id: lazyWeekId(block.split_id, block.id, number), number, stored: false });
     }
@@ -113,6 +116,25 @@ export function openDrafts(data: AccountData, splitId: string): SessionRow[] {
       session.split_id === splitId &&
       !isCompleted(session) &&
       session.data.startedAt != null,
+  );
+}
+
+/** A set that counts once its workout is logged: marked done, or saved before sets were marked. */
+export const setsDone = (session: SessionRow) =>
+  (session.data.exercises ?? []).flatMap((exercise) => exercise.sets).filter((set) => set.done !== false && set.reps > 0).length;
+
+/**
+ * A plan's workouts begun and never finished: the timer ran, or a set was
+ * marked done. A week that was only opened on a phone is not one. The app's
+ * rule (`UnfinishedWorkouts.ofPlan`).
+ */
+export function unfinishedWorkouts(data: AccountData, planId: string): SessionRow[] {
+  return Object.values(data.sessions).filter(
+    (session) =>
+      session.deleted_at === null &&
+      session.plan_id === planId &&
+      !isCompleted(session) &&
+      (session.data.startedAt != null || (session.data.exercises ?? []).some((exercise) => exercise.sets.some((set) => set.done === true))),
   );
 }
 

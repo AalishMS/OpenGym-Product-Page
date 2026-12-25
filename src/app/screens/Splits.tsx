@@ -18,6 +18,7 @@ import {
 import { blockLength, liveSplits, minimumBlockLength, plansOf } from '../data/selectors';
 import { kBlockNameMax, kDefaultBlockWeeks, kMaxBlockWeeks, kMaxSplits, kSplitNameMax, type BlockRow, type SplitRow } from '../data/types';
 import { countOf } from '../lib/format';
+import { saveAsking } from '../ui/conflict';
 import { confirm, toast } from '../ui/feedback';
 import { Button, Dialog, Field, Menu, NumberField, PageHeader, TextInput } from '../ui/kit';
 import { moveBy, useDragReorder } from '../ui/reorder';
@@ -51,7 +52,8 @@ export function Splits() {
     setBusy(true);
     setProblem(null);
     try {
-      await work();
+      // Null: the person was asked about another device's version, and kept editing.
+      if ((await work()) === null) return;
       setSplitForm(null);
       setBlockForm(null);
       toast(done);
@@ -104,7 +106,16 @@ export function Splits() {
       return;
     }
     const target = splitForm.split;
-    void submit(() => (target ? renameSplit(target.id, splitForm.name) : createSplit(splitForm.name)), target ? 'Split renamed' : 'Split created');
+    const rename = (from: SplitRow) =>
+      saveAsking(
+        from,
+        (over) => renameSplit(from.id, splitForm.name, over),
+        (stored) => ({
+          title: 'Split renamed on another device',
+          body: `It is now called ${stored.name}. Saving yours replaces that name.`,
+        }),
+      );
+    void submit(() => (target ? rename(target) : createSplit(splitForm.name)), target ? 'Split renamed' : 'Split created');
   };
   const floor = blockForm?.block ? minimumBlockLength(data, blockForm.block) : 1;
   const submitBlock = () => {
@@ -115,8 +126,17 @@ export function Splits() {
       return;
     }
     const target = blockForm.block;
+    const save = (from: BlockRow) =>
+      saveAsking(
+        from,
+        (over) => updateBlock(from.id, blockForm.name, blockForm.weeks, from, over),
+        (stored) => ({
+          title: 'Block changed on another device',
+          body: `It is now ${stored.name}, ${countOf(blockLength(data, stored), 'week')}. Saving yours replaces what you changed.`,
+        }),
+      );
     void submit(
-      () => (target ? updateBlock(target.id, blockForm.name, blockForm.weeks) : createBlock(splitId, blockForm.name, blockForm.weeks)),
+      () => (target ? save(target) : createBlock(splitId, blockForm.name, blockForm.weeks)),
       target ? 'Block saved' : 'Block added',
     );
   };

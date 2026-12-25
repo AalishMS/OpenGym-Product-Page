@@ -14,7 +14,7 @@ import './app.css';
 import './board.css';
 import { config } from '../config';
 import { AuthScreen } from './auth/AuthScreen';
-import { signOut, useAuth } from './auth/session';
+import { clearLinkError, signOut, useAuth } from './auth/session';
 import { openAccount, refresh, startAutoRefresh, useStore } from './data/store';
 import { navigate, usePath } from './lib/router';
 import { useAppTheme } from './lib/theme';
@@ -157,6 +157,20 @@ function Screen({ path }: { path: string }) {
   }
 }
 
+/** An email link that did not work, for someone who is signed in anyway. */
+function LinkNotice() {
+  const { linkError } = useAuth();
+  if (!linkError) return null;
+  return (
+    <div className="og-banner og-banner--link" role="alert">
+      <span>{linkError}</span>
+      <Button variant="text" onClick={clearLinkError}>
+        Dismiss
+      </Button>
+    </div>
+  );
+}
+
 function Shell() {
   const path = usePath();
   useEffect(() => startAutoRefresh(), []);
@@ -187,6 +201,7 @@ function Shell() {
         </div>
       </nav>
       <main className="og-main">
+        <LinkNotice />
         <Screen path={path} />
       </main>
     </div>

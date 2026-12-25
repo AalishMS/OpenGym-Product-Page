@@ -170,6 +170,26 @@ html[data-og-app] {
   padding: 0 var(--og-gutter) 64px;
 }
 
+/* Something to know about the page as a whole. */
+.og-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: var(--og-r-button);
+  background: var(--og-control);
+  font-weight: 600;
+}
+
+.og-banner > svg {
+  flex: none;
+}
+
+.og-banner--link {
+  justify-content: space-between;
+  margin: 16px var(--og-gutter) 0;
+}
+
 .og-page--narrow > :not(.og-page-header) {
   width: 100%;
   max-width: 760px;

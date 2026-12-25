@@ -42,6 +42,7 @@ export function authMessage(error: unknown): string {
   if (candidate?.code === 'user_already_exists') return 'An account already uses this email. Sign in instead.';
   if (candidate?.code === 'over_email_send_rate_limit') return 'Too many emails were requested. Wait a minute and try again.';
   if (candidate?.code === 'same_password') return 'Choose a password different from your current one.';
+  if (candidate?.name === 'AuthSessionMissingError') return 'You were signed out. Sign in, or ask for a new reset link.';
   if (candidate?.code === 'weak_password') return weakPassword(candidate.reasons ?? [], candidate.message ?? '');
   return candidate?.message || 'Something went wrong. Try again.';
 }

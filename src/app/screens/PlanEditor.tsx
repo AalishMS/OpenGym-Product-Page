@@ -3,14 +3,27 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { planColorNames, planColors, planSlotOf } from '../../components/previewTone';
 import type { Catalog } from '../data/catalog';
 import { useTraining } from '../data/hooks';
-import { createPlan, defaultStartingWeek, deletePlan, messageOf, planError, updatePlan, type PlanDraft } from '../data/mutations';
-import { draftOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
+import {
+  ChangedElsewhere,
+  createPlan,
+  defaultStartingWeek,
+  editedPlan,
+  messageOf,
+  planError,
+  updatePlan,
+  type PlanDraft,
+} from '../data/mutations';
+import { entryModeOf, loadModeOf, shownEntry, storedEntry, type LoadMode } from '../data/loadMode';
+import { canonical, draftOf, movementOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
 import { plannedWeeks, sessionDate } from '../data/selectors';
 import { estimatedOneRepMax } from '../data/stats';
 import type { SessionRow } from '../data/types';
-import { formatDay, formatEntryWeight, formatEstimate, kilogramsFromEntry, type WeightUnit } from '../lib/format';
+import { formatDay, formatEntryWeight, formatEstimate, type WeightUnit } from '../lib/format';
+import { newId } from '../lib/ids';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
+import { NEWER_VERSION, saveAsking } from '../ui/conflict';
+import { deletePlanAsking } from '../ui/deletePlan';
 import { confirm, toast } from '../ui/feedback';
 import { Button, EmptyState, IconButton, NumberField, PageHeader, Select } from '../ui/kit';
 import { Link } from '../ui/Link';
@@ -20,6 +33,13 @@ import { ExercisePicker } from './ExercisePicker';
 import { PlanList } from './Plans';
 
 type Field = 'weight' | 'reps' | 'rpe';
+
+const entryHint = (mode: LoadMode, unit: WeightUnit) =>
+  mode === 'assisted'
+    ? `${unit} of assistance × reps`
+    : mode === 'added'
+      ? `Reps, plus added ${unit} (minus for assistance)`
+      : `${unit} × reps`;
 
 /**
  * Moves through the grid as a spreadsheet does: up and down to the same field
@@ -50,16 +70,22 @@ function ContextPane({
   sessions: readonly SessionRow[];
   catalog: Catalog;
   unit: WeightUnit;
-  onUseSets: (sets: DraftSet[]) => void;
+  onUseSets: (sets: DraftSet[], mode: LoadMode) => void;
 }) {
   const id = exercise ? catalog.identity(exercise.name, exercise.exerciseId) : null;
   const logged = useMemo(() => {
     if (!id) return [];
-    const found: { session: SessionRow; sets: DraftSet[] }[] = [];
+    const found: { session: SessionRow; sets: DraftSet[]; mode: LoadMode }[] = [];
     for (const session of sessions) {
       const match = session.data.exercises.find((entry) => catalog.identity(entry.name, entry.exerciseId) === id);
       const sets = match?.sets.filter((set) => set.reps > 0) ?? [];
-      if (sets.length > 0) found.push({ session, sets: sets.map((set) => ({ reps: set.reps, weight: set.weight, rpe: null })) });
+      if (match && sets.length > 0) {
+        found.push({
+          session,
+          sets: sets.map((set) => ({ reps: set.reps, weight: set.weight, rpe: null })),
+          mode: loadModeOf(catalog, match, match.sets),
+        });
+      }
     }
     return found;
   }, [id, sessions, catalog]);
@@ -79,8 +105,8 @@ function ContextPane({
   const bestEstimate = Math.max(0, ...all.map((set) => estimatedOneRepMax(set)));
   const heaviest = all.reduce<DraftSet | null>((best, set) => (!best || set.weight > best.weight ? set : best), null);
   const longest = Math.max(0, ...all.map((set) => set.reps));
-  const describe = (set: DraftSet) =>
-    timed ? formatHold(set.reps) : set.weight === 0 ? `BW × ${set.reps}` : `${formatEntryWeight(set.weight, unit)} × ${set.reps}`;
+  const weight = (kg: number) => (kg === 0 ? 'BW' : kg < 0 ? `${formatEntryWeight(-kg, unit)} assist` : formatEntryWeight(kg, unit));
+  const describe = (set: DraftSet) => (timed ? formatHold(set.reps) : `${weight(set.weight)} × ${set.reps}`);
   const label = catalog.label(exercise.name, exercise.exerciseId);
 
   return (
@@ -114,7 +140,7 @@ function ContextPane({
                 <strong>{timed ? logged.length : heaviest ? describe(heaviest) : '–'}</strong>
               </div>
             </div>
-            {logged.slice(0, 4).map(({ session, sets }, index) => (
+            {logged.slice(0, 4).map(({ session, sets, mode }, index) => (
               <section className="og-context__session" key={session.id}>
                 <header>
                   {formatDay(sessionDate(session))}
@@ -126,7 +152,7 @@ function ContextPane({
                   ))}
                 </div>
                 {index === 0 && (
-                  <Button size="sm" variant="tonal" icon={<History size={15} />} onClick={() => onUseSets(sets)}>
+                  <Button size="sm" variant="tonal" icon={<History size={15} />} onClick={() => onUseSets(sets, mode)}>
                     Use these as targets
                   </Button>
                 )}
@@ -146,7 +172,10 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const plan = planId ? data.plans[planId] : undefined;
   const isNew = planId === null;
   const [draft, setDraft] = useState<Draft>(() => draftOf(plan));
-  const [loadedAt, setLoadedAt] = useState(plan?.updated_at ?? null);
+  // The version this editor shows and edits. A save is refused when another one is stored by then.
+  const [opened, setOpened] = useState(plan);
+  // The ID of the plan a save creates, kept so that a second try cannot make a second plan.
+  const [createdId] = useState(newId);
   const firstStart = useMemo(() => defaultStartingWeek(data, splitId), [data, splitId]);
   const [start, setStart] = useState(firstStart);
   const [saved, setSaved] = useState(() => signature(draftOf(plan), JSON.stringify(firstStart)));
@@ -159,8 +188,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const dirty = signature(draft, JSON.stringify(start)) !== saved;
 
   // A plan changed on another device while this one is open and untouched simply shows the new version.
-  const changedElsewhere = !isNew && plan !== undefined && plan.updated_at !== loadedAt;
-  if (changedElsewhere && !dirty && !busy) {
+  const deletedElsewhere = !isNew && (!plan || plan.deleted_at !== null);
+  const changedElsewhere = useMemo(
+    () => plan !== undefined && opened !== undefined && plan !== opened && canonical(editedPlan(plan)) !== canonical(editedPlan(opened)),
+    [plan, opened],
+  );
+  if (plan && plan !== opened && !deletedElsewhere && !dirty && !busy) {
     const fresh = draftOf(plan);
     const freshSignature = signature(fresh, JSON.stringify(start));
     // Our own save comes back as the same plan: keep the rows as they are.
@@ -168,7 +201,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
       setDraft(fresh);
       setSaved(freshSignature);
     }
-    setLoadedAt(plan.updated_at);
+    setOpened(plan);
+  }
+  // Another split became the active one: a new plan goes there, so it starts there.
+  if (isNew && start && !blocks.some((block) => block.id === start.blockId)) {
+    setStart(firstStart);
+    if (!dirty) setSaved(signature(draft, JSON.stringify(firstStart)));
   }
 
   useEffect(() => {
@@ -183,7 +221,19 @@ export function PlanEditor({ planId }: { planId: string | null }) {
   const drag = useDragReorder(exerciseIds, reorder);
   const taken = useMemo(() => new Set(draft.exercises.map((exercise) => catalog.identity(exercise.name, exercise.exerciseId))), [draft.exercises, catalog]);
 
+  const saving = useRef(false);
   const save = async () => {
+    // The question about another device's version is part of the save.
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+  const saveOnce = async () => {
     const value: PlanDraft = { name: draft.name, color: draft.color, exercises: templatesOf(draft) };
     const invalid = planError(value);
     setProblem(invalid);
@@ -194,19 +244,49 @@ export function PlanEditor({ planId }: { planId: string | null }) {
     setBusy(true);
     try {
       if (isNew) {
-        const id = await createPlan(splitId, value, start);
-        setLeaveGuard(null);
-        toast('Plan saved');
-        void navigate(`/plans/${id}`, { replace: true, force: true });
+        await create(splitId, value, start);
         return;
       }
-      await updatePlan(planId, value);
+      const result = await saveAsking(
+        opened!,
+        (over) => {
+          setBusy(true);
+          return updatePlan(planId, value, over).finally(() => setBusy(false));
+        },
+        () => ({ title: 'Plan changed on another device', body: NEWER_VERSION }),
+      );
+      if (!result) return;
+      setOpened(result.saved);
       setSaved(signature(draft, JSON.stringify(start)));
       toast('Plan saved');
     } catch (error) {
-      setProblem(messageOf(error));
+      if (!(error instanceof ChangedElsewhere)) {
+        setProblem(messageOf(error));
+        return;
+      }
+      // A deletion stands on every device, so what is saved now is another plan.
+      setBusy(false);
+      const again = await confirm({
+        title: 'Plan deleted on another device',
+        body: 'You can still save your version as a new plan.',
+        cancel: 'Keep editing',
+        confirm: 'Save as new plan',
+      });
+      if (!again) return;
+      setBusy(true);
+      try {
+        const home = opened && data.splits[opened.split_id]?.deleted_at === null ? opened.split_id : splitId;
+        await create(home, value, null, opened?.data.blockPrograms ?? null);
+      } catch (failed) {
+        setProblem(messageOf(failed));
+      }
     }
-    setBusy(false);
+  };
+  const create = async (home: string, value: PlanDraft, at: typeof start, programs: unknown = null) => {
+    await createPlan(home, value, at, programs, createdId);
+    setLeaveGuard(null);
+    toast('Plan saved');
+    void navigate(`/plans/${createdId}`, { replace: true, force: true });
   };
 
   // Save from anywhere in the editor with the shortcut people already know.
@@ -227,7 +307,8 @@ export function PlanEditor({ planId }: { planId: string | null }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!isNew && (!plan || plan.deleted_at !== null)) {
+  // What was typed stays, and can be saved as a new plan.
+  if (deletedElsewhere && !dirty) {
     return (
       <div className="og-page">
         <PageHeader title="Plans" />
@@ -270,16 +351,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
 
   const remove = async () => {
     if (!plan) return;
-    const agreed = await confirm({
-      title: `Delete ${plan.name}?`,
-      body: 'The plan is removed from this split on every device. Workouts already logged with it stay in History.',
-      confirm: 'Delete',
-      destructive: true,
-    });
-    if (!agreed) return;
     setBusy(true);
     try {
-      await deletePlan(plan.id);
+      if (!(await deletePlanAsking(plan))) {
+        setBusy(false);
+        return;
+      }
       setLeaveGuard(null);
       toast('Plan deleted');
       void navigate('/plans', { force: true });
@@ -325,7 +402,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
         detail={dirty ? 'Unsaved changes' : isNew ? undefined : 'Saved. Your phone gets it the next time the app syncs.'}
         actions={
           <>
-            {!isNew && (
+            {!isNew && !deletedElsewhere && (
               <IconButton label="Delete plan" tone="danger" onClick={() => void remove()} disabled={busy}>
                 <Trash2 size={18} />
               </IconButton>
@@ -399,9 +476,11 @@ export function PlanEditor({ planId }: { planId: string | null }) {
             </div>
           </div>
 
-          {changedElsewhere && dirty && (
+          {dirty && (deletedElsewhere || changedElsewhere) && (
             <div className="og-banner og-editor__notice" role="status">
-              This plan was changed on another device while you were editing. Saving replaces that version with yours.
+              {deletedElsewhere
+                ? 'This plan was deleted on another device. You can still save your version as a new plan.'
+                : 'This plan was changed on another device while you were editing. Save asks before it replaces that version.'}
             </div>
           )}
           {problem && (
@@ -437,7 +516,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                   </div>
                   {draft.exercises.map((exercise, row) => {
                     const timed = catalog.isTimed(exercise.name, exercise.exerciseId);
-                    const bodyweight = catalog.kindOf(exercise.name, exercise.exerciseId) === 'bodyweight';
+                    const mode = entryModeOf(catalog, movementOf(exercise), exercise.sets);
                     const label = catalog.label(exercise.name, exercise.exerciseId);
                     const cellInput = (at: number, field: Field) => ({
                       'data-row': row,
@@ -465,7 +544,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                             <span title={label}>{label}</span>
                           </span>
                           <span className="og-grid__kind">
-                            {timed ? 'Seconds per set' : bodyweight ? `Reps, plus added ${unit} (minus for assistance)` : `${unit} × reps`}
+                            {timed ? 'Seconds per set' : entryHint(mode, unit)}
                           </span>
                           <input
                             className="og-grid__note"
@@ -482,12 +561,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                           return (
                             <div className="og-cell" role="cell" key={at}>
                               <NumberField
-                                label={`${label} set ${at + 1} ${bodyweight ? 'added weight' : 'weight'} in ${unit}`}
+                                label={`${label} set ${at + 1} ${mode === 'assisted' ? 'assistance' : mode === 'added' ? 'added weight' : 'weight'} in ${unit}`}
                                 decimals
-                                negative={bodyweight}
-                                value={Number(formatEntryWeight(set.weight, unit))}
+                                negative={mode === 'added'}
+                                value={shownEntry(mode, set.weight, unit)}
                                 placeholder="0"
-                                onCommit={(value) => patchSet(exercise.key, at, { weight: kilogramsFromEntry(value ?? 0, unit, set.weight) })}
+                                onCommit={(value) => patchSet(exercise.key, at, { weight: storedEntry(mode, value ?? 0, unit, set.weight) })}
                                 inputProps={cellInput(at, 'weight')}
                               />
                               <span className="og-cell__times" aria-hidden="true">
@@ -576,7 +655,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
           sessions={sessions}
           catalog={catalog}
           unit={unit}
-          onUseSets={(sets) => focused && patchExercise(focused.key, (entry) => ({ ...entry, sets: withTargets(entry.sets, sets) }))}
+          onUseSets={(sets, mode) => focused && patchExercise(focused.key, (entry) => withTargets(catalog, entry, sets, mode))}
         />
       </div>
 
