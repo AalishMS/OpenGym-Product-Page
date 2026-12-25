@@ -23,6 +23,7 @@ import {
   updatePlan,
   updateSession,
   UserError,
+  WorkoutChanged,
 } from './mutations';
 import { draftOf, templatesOf } from './planDraft';
 import {
@@ -33,6 +34,8 @@ import {
   liveSplits,
   plansOf,
   progressOf,
+  setsDone,
+  unfinishedWorkouts,
   weeksOf,
 } from './selectors';
 import { withAddedSet } from './sessionDraft';
@@ -571,6 +574,114 @@ describe.skipIf(!reachable)('an account on a real server', () => {
       await fromPhone('exercise_definitions', custom.id, { data: { ...data().exercises[custom.id].data, name: 'Sled Pull' } });
       await mergeExercise(custom.id, 'builtin:bench-press');
       expect(data().exercises[custom.id].data).toMatchObject({ name: 'Sled Pull', mergedIntoId: 'builtin:bench-press' });
+    });
+  });
+
+  describe('deleting a plan with a workout begun in it', () => {
+    let splitId = '';
+    let plan: PlanRow;
+    const row = (done: number, { completed = false, started = true } = {}) => {
+      const id = crypto.randomUUID();
+      const weekId = progressOf(data(), plan.id)!.active_week_id;
+      return {
+        id,
+        user_id: userId,
+        split_id: splitId,
+        plan_id: plan.id,
+        training_week_id: weekId,
+        plan_name: plan.name,
+        week_number: 1,
+        date: '2026-12-01T17:30:00.000Z',
+        data: {
+          trainingSchemaVersion: 1,
+          trainingWeekId: weekId,
+          completionTransition: null,
+          id,
+          date: '2026-12-01T18:30:00.000',
+          planName: plan.name,
+          planId: plan.id,
+          weekNumber: 1,
+          exercises: [
+            {
+              name: 'Bench Press',
+              exerciseId: 'builtin:bench-press',
+              sets: [0, 1, 2].map((at) => ({ reps: 5, weight: 70, rpe: null, note: null, done: at < done })),
+              note: null,
+            },
+          ],
+          updatedAt: '2026-12-01T18:30:00.000',
+          deletedAt: null,
+          splitId,
+          isCompleted: completed,
+          startedAt: started ? '2026-12-01T18:30:00.000' : null,
+          timerStartedAt: null,
+          durationSeconds: null,
+          planExerciseIds: ['builtin:bench-press'],
+        },
+        updated_at: '2026-12-01T17:30:00.000Z',
+        deleted_at: null,
+      };
+    };
+    const onPhone = async (...rows: ReturnType<typeof row>[]) => {
+      for (const one of rows) expect((await supabase.from('workout_sessions').upsert(one)).error).toBeNull();
+    };
+    const stored = async (id: string) =>
+      (await supabase.from('workout_sessions').select('*').eq('user_id', userId).eq('id', id).single()).data as SessionRow;
+
+    beforeEach(async () => {
+      splitId = activeSplitId(data())!;
+      const id = await createPlan(splitId, {
+        name: 'Doomed',
+        color: null,
+        exercises: [{ name: 'Bench Press', exerciseId: 'builtin:bench-press', sets: 3, setTargets: null, note: null }],
+      });
+      plan = data().plans[id];
+    });
+    afterEach(async () => {
+      await deletePlan(plan.id, unfinishedWorkouts(data(), plan.id));
+    });
+
+    it('discards the ones the person agreed to, and keeps what was logged', async () => {
+      const [open, logged, onlyOpened] = [row(2), row(3, { completed: true }), row(0, { started: false })];
+      await onPhone(open, logged, onlyOpened);
+      await refresh();
+      const asked = unfinishedWorkouts(data(), plan.id);
+      expect(asked.map((session) => session.id)).toEqual([open.id]);
+      expect(setsDone(asked[0])).toBe(2);
+
+      await deletePlan(plan.id, asked);
+      expect(data().plans[plan.id].deleted_at).not.toBeNull();
+      expect((await stored(open.id)).deleted_at).not.toBeNull();
+      expect((await stored(logged.id)).deleted_at).toBeNull();
+      expect((await stored(onlyOpened.id)).deleted_at).toBeNull();
+    });
+
+    it('stops when a workout was begun or logged further since the question', async () => {
+      const open = row(1);
+      await onPhone(open);
+      // Begun on the phone, and not read here yet.
+      await expect(deletePlan(plan.id, unfinishedWorkouts(data(), plan.id))).rejects.toBeInstanceOf(WorkoutChanged);
+      const asked = unfinishedWorkouts(data(), plan.id);
+      expect(asked).toHaveLength(1);
+
+      await onPhone({ ...open, data: { ...open.data, exercises: row(2).data.exercises }, updated_at: new Date().toISOString() });
+      await expect(deletePlan(plan.id, asked)).rejects.toBeInstanceOf(WorkoutChanged);
+      expect((await stored(open.id)).deleted_at).toBeNull();
+      expect(data().plans[plan.id].deleted_at).toBeNull();
+      expect(setsDone(unfinishedWorkouts(data(), plan.id)[0])).toBe(2);
+    });
+
+    it('keeps a workout the phone finished while the question was open', async () => {
+      const open = row(2);
+      await onPhone(open);
+      await refresh();
+      const asked = unfinishedWorkouts(data(), plan.id);
+      await onPhone({ ...open, data: { ...open.data, isCompleted: true }, updated_at: new Date().toISOString() });
+      await deletePlan(plan.id, asked);
+      expect(data().plans[plan.id].deleted_at).not.toBeNull();
+      expect((await stored(open.id)).deleted_at).toBeNull();
+      await refresh();
+      await deleteSession(open.id);
     });
   });
 

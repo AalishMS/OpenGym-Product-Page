@@ -13,6 +13,7 @@ import {
   plannedWeeks,
   plansOf,
   progressOf,
+  unfinishedWorkouts,
 } from './selectors';
 import { applyRows, getState, refresh, RequestError, unwrap, type AccountData } from './store';
 import {
@@ -68,6 +69,14 @@ export class ChangedElsewhere extends UserError {
     super(`This ${what} was ${stored ? 'changed' : 'deleted'} on another device.`);
     this.name = 'ChangedElsewhere';
     this.stored = stored;
+  }
+}
+
+/** An unfinished workout is not the one the person was asked about: begun or logged further since. */
+export class WorkoutChanged extends UserError {
+  constructor() {
+    super('This plan’s unfinished workout changed on your phone. Check it and try again.');
+    this.name = 'WorkoutChanged';
   }
 }
 
@@ -839,11 +848,55 @@ export async function duplicatePlan(planId: string): Promise<string> {
   return id;
 }
 
-/** Deletes a plan. Its logged workouts stay in History. */
-export async function deletePlan(planId: string) {
+/**
+ * Discards the unfinished workouts of a plan about to be deleted. [asked] are
+ * those the person agreed to lose, as they saw them; throws [WorkoutChanged]
+ * for any other. One finished meanwhile is a logged workout and is kept.
+ */
+async function discardUnfinished(planId: string, asked: readonly SessionRow[]) {
+  const { userId } = account();
+  // A phone may be logging right now, and what this tab holds is up to a minute old:
+  // read the ones open there, and those still open here, which it may have finished.
+  const known = unfinishedWorkouts(account().data, planId).map((session) => JSON.stringify(session.id));
+  applyRows(
+    'workout_sessions',
+    unwrap<SessionRow[]>(
+      await supabase
+        .from('workout_sessions')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('plan_id', planId)
+        .or(['data->>isCompleted.eq.false', ...(known.length > 0 ? [`id.in.(${known.join(',')})`] : [])].join(',')),
+    ),
+  );
+  const seen = new Map(asked.map((session) => [session.id, canonical(session.data.exercises)]));
+  const open = unfinishedWorkouts(account().data, planId);
+  if (open.some((session) => seen.get(session.id) !== canonical(session.data.exercises))) throw new WorkoutChanged();
+  for (const session of open) {
+    const now = stamp(serverNow());
+    const rows = unwrap<SessionRow[]>(
+      await supabase
+        .from('workout_sessions')
+        .update({ data: { deletedAt: now, updatedAt: now }, deleted_at: now, updated_at: now })
+        .eq('user_id', userId)
+        .eq('id', session.id)
+        .eq('server_seq', session.server_seq)
+        .select(),
+    );
+    if (rows.length === 0) throw new WorkoutChanged();
+    applyRows('workout_sessions', rows);
+  }
+}
+
+/**
+ * Deletes a plan. Its logged workouts stay in History; [unfinished] are the
+ * ones begun and never finished, which the person agreed to discard.
+ */
+export async function deletePlan(planId: string, unfinished: readonly SessionRow[] = []) {
   const { data } = account();
   const plan = data.plans[planId];
   if (!plan || plan.deleted_at !== null) return;
+  await discardUnfinished(planId, unfinished);
   const now = stamp(serverNow());
   await updateRow<PlanRow>('workout_plans', planId, {
     data: { deletedAt: now, updatedAt: now },

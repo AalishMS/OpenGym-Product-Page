@@ -2,13 +2,14 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Ellipsis, GripVertical
 import { useState } from 'react';
 import type { Catalog } from '../data/catalog';
 import { useTraining } from '../data/hooks';
-import { deletePlan, duplicatePlan, messageOf, reorderPlans } from '../data/mutations';
+import { duplicatePlan, messageOf, reorderPlans } from '../data/mutations';
 import { sessionDate } from '../data/selectors';
 import type { ExerciseTemplate, PlanRow } from '../data/types';
 import { formatDaysAgo, formatEntryWeight, type WeightUnit } from '../lib/format';
 import { navigate } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
-import { confirm, toast } from '../ui/feedback';
+import { deletePlanAsking } from '../ui/deletePlan';
+import { toast } from '../ui/feedback';
 import { Button, EmptyState, Menu, PageHeader } from '../ui/kit';
 import { Link } from '../ui/Link';
 import { moveBy, useDragReorder } from '../ui/reorder';
@@ -32,20 +33,10 @@ function usePlanActions() {
     }
   };
   const remove = async (plan: PlanRow) => {
-    const agreed = await confirm({
-      title: `Delete ${plan.name}?`,
-      body: 'The plan is removed from this split on every device. Workouts already logged with it stay in History.',
-      confirm: 'Delete',
-      destructive: true,
-    });
-    if (!agreed) return false;
     try {
-      await deletePlan(plan.id);
-      toast('Plan deleted');
-      return true;
+      if (await deletePlanAsking(plan)) toast('Plan deleted');
     } catch (error) {
       toast(messageOf(error), 'error');
-      return false;
     }
   };
   const duplicate = async (id: string) => {
@@ -74,7 +65,7 @@ function usePlanActions() {
     },
     { label: 'Delete', icon: <Trash2 size={16} />, danger: true, divided: true, onSelect: () => void remove(plan) },
   ];
-  return { ordered, ids, reorder, remove, menu };
+  return { ordered, ids, reorder, menu };
 }
 
 /** What an exercise asks for, read at a glance: `4 × 6`, and the heaviest target. */

@@ -7,7 +7,6 @@ import {
   ChangedElsewhere,
   createPlan,
   defaultStartingWeek,
-  deletePlan,
   editedPlan,
   messageOf,
   planError,
@@ -24,6 +23,7 @@ import { newId } from '../lib/ids';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
 import { NEWER_VERSION, saveAsking } from '../ui/conflict';
+import { deletePlanAsking } from '../ui/deletePlan';
 import { confirm, toast } from '../ui/feedback';
 import { Button, EmptyState, IconButton, NumberField, PageHeader, Select } from '../ui/kit';
 import { Link } from '../ui/Link';
@@ -351,16 +351,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
 
   const remove = async () => {
     if (!plan) return;
-    const agreed = await confirm({
-      title: `Delete ${plan.name}?`,
-      body: 'The plan is removed from this split on every device. Workouts already logged with it stay in History.',
-      confirm: 'Delete',
-      destructive: true,
-    });
-    if (!agreed) return;
     setBusy(true);
     try {
-      await deletePlan(plan.id);
+      if (!(await deletePlanAsking(plan))) {
+        setBusy(false);
+        return;
+      }
       setLeaveGuard(null);
       toast('Plan deleted');
       void navigate('/plans', { force: true });

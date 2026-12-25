@@ -119,6 +119,25 @@ export function openDrafts(data: AccountData, splitId: string): SessionRow[] {
   );
 }
 
+/** A set that counts once its workout is logged: marked done, or saved before sets were marked. */
+export const setsDone = (session: SessionRow) =>
+  (session.data.exercises ?? []).flatMap((exercise) => exercise.sets).filter((set) => set.done !== false && set.reps > 0).length;
+
+/**
+ * A plan's workouts begun and never finished: the timer ran, or a set was
+ * marked done. A week that was only opened on a phone is not one. The app's
+ * rule (`UnfinishedWorkouts.ofPlan`).
+ */
+export function unfinishedWorkouts(data: AccountData, planId: string): SessionRow[] {
+  return Object.values(data.sessions).filter(
+    (session) =>
+      session.deleted_at === null &&
+      session.plan_id === planId &&
+      !isCompleted(session) &&
+      (session.data.startedAt != null || (session.data.exercises ?? []).some((exercise) => exercise.sets.some((set) => set.done === true))),
+  );
+}
+
 let cachedCatalog: { source: AccountData['exercises']; catalog: Catalog } | null = null;
 export function catalogOf(data: AccountData): Catalog {
   if (cachedCatalog?.source !== data.exercises) {
