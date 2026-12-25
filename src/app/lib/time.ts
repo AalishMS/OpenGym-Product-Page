@@ -68,6 +68,15 @@ export function parseAppDate(value: string | null | undefined): Date | null {
   return new Date(utc);
 }
 
+/** Whether [a] is a later instant than [b], to the microsecond, as the server writes them. */
+export function isLater(a: string, b: string): boolean {
+  const left = parseAppDate(a)?.getTime() ?? 0;
+  const right = parseAppDate(b)?.getTime() ?? 0;
+  if (left !== right) return left > right;
+  const fraction = (value: string) => (/[.,](\d+)/.exec(value)?.[1] ?? '').padEnd(9, '0');
+  return fraction(a) > fraction(b);
+}
+
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 export const addDays = (date: Date, days: number) =>

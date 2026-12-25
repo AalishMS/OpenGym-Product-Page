@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { patientFetch } from './patientFetch';
 
 /**
  * The same project the Android app syncs with. This is the app's publishable
@@ -26,7 +27,7 @@ export const ACCOUNT_SCHEMA = 4;
 export const SCHEMA_HEADER = 'x-opengym-training-schema';
 
 export const supabase = createClient(url, key, {
-  global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) } },
+  global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) }, fetch: patientFetch() },
   auth: {
     // Email links bring back a code that only the browser that asked for them
     // can use, never a session. `auth/session.ts` reads it from the address.

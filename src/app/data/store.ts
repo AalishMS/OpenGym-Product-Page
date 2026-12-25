@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { defaultSplitId, legacyBlockId, legacyWeekId } from '../lib/ids';
 import { ACCOUNT_SCHEMA, isUpgradeRequired, SCHEMA_HEADER, supabase, type ApiError } from '../lib/supabase';
-import { EPOCH, measureServerClock, parseAppDate, serverNow, stamp } from '../lib/time';
+import { EPOCH, isLater, measureServerClock, serverNow, stamp } from '../lib/time';
 import type {
   BlockRow,
   ExerciseDefinitionRow,
@@ -105,6 +105,9 @@ export class RequestError extends Error {
   }
 }
 
+/** Why a read failed, or null when the server never said: then it is the connection. */
+const reasonOf = (error: unknown) => (error instanceof Error && !(error instanceof RequestError && !error.code) ? error.message : null);
+
 /** Unwraps a Supabase answer, turning an "update required" into the app-wide state. */
 export function unwrap<T>(result: { data: T | null; error: ApiError | null }): T {
   if (result.error) {
@@ -141,7 +144,37 @@ async function readTable(table: TableName, userId: string, since?: string): Prom
   }
 }
 
-function merge(data: AccountData, table: TableName, rows: readonly AnyRow[]): AccountData {
+/**
+ * [data] with the rows the server sent. A read and a write can answer out of
+ * order, so a version older than the one held is dropped. The last row read is
+ * sent again with every read; one held already changes nothing, and the same
+ * object comes back, which spares every screen from working it all out again.
+ */
+export function merge(data: AccountData, table: TableName, sent: readonly AnyRow[]): AccountData {
+  const held = (row: AnyRow): AnyRow | null | undefined => {
+    switch (table) {
+      case 'splits':
+        return data.splits[row.id!];
+      case 'split_preferences':
+        return data.preference;
+      case 'exercise_definitions':
+        return data.exercises[row.id!];
+      case 'training_blocks':
+        return data.blocks[row.id!];
+      case 'training_weeks':
+        return data.weeks[row.id!];
+      case 'workout_plans':
+        return data.plans[row.id!];
+      case 'workout_progress':
+        return data.progress[row.id!];
+      case 'workout_sessions':
+        return data.sessions[row.id!];
+    }
+  };
+  const rows = sent.filter((row) => {
+    const own = held(row);
+    return !own || isLater(row.server_seq, own.server_seq);
+  });
   if (rows.length === 0) return data;
   const put = <R extends { id: string }>(current: Record<string, R>) => {
     const next = { ...current };
@@ -172,15 +205,16 @@ function advance(table: TableName, rows: readonly AnyRow[]) {
   for (const row of rows) {
     const current = cursors[table];
     // Compared as instants: the first cursor is this client's own stamp, in another notation.
-    if (!current || (parseAppDate(row.server_seq)?.getTime() ?? 0) >= (parseAppDate(current)?.getTime() ?? 0)) {
-      cursors[table] = row.server_seq;
-    }
+    if (!current || isLater(row.server_seq, current)) cursors[table] = row.server_seq;
   }
 }
 
 /** Puts rows the server answered a write with into the store. */
 export function applyRows(table: TableName, rows: readonly unknown[]) {
-  setState({ data: merge(state.data, table, rows as AnyRow[]) });
+  // An answer that arrives after the account changed belongs to the last one.
+  const own = (rows as AnyRow[]).filter((row) => row.user_id === state.userId);
+  const data = merge(state.data, table, own);
+  if (data !== state.data) setState({ data });
 }
 
 async function countOf(table: TableName, userId: string) {
@@ -296,7 +330,7 @@ export async function openAccount(userId: string, email: string | null) {
     setState({ phase: 'ready' });
   } catch (error) {
     if (run !== generation || state.phase === 'upgrade-required') return;
-    setState({ phase: 'error', error: error instanceof Error ? error.message : 'Could not load your account.' });
+    setState({ phase: 'error', error: reasonOf(error) });
   }
 }
 
@@ -306,16 +340,16 @@ export function closeAccount() {
   setState({ ...initial });
 }
 
-let refreshInFlight: Promise<void> | null = null;
+let refreshInFlight: { run: number; done: Promise<void> } | null = null;
 
 /** Reads what changed on the server since the last read. Calls made meanwhile share one request. */
 export function refresh(): Promise<void> {
   if (state.phase !== 'ready' || !state.userId) return Promise.resolve();
-  if (refreshInFlight) return refreshInFlight;
   const run = generation;
+  if (refreshInFlight?.run === run) return refreshInFlight.done;
   const userId = state.userId;
   setState({ refreshing: true });
-  refreshInFlight = (async () => {
+  const done = (async () => {
     try {
       const results = await Promise.all(TABLES.map((table) => readTable(table, userId, cursors[table])));
       if (run !== generation) return;
@@ -327,12 +361,13 @@ export function refresh(): Promise<void> {
       setState({ data, syncedAt: Date.now(), refreshing: false, error: null });
     } catch (error) {
       if (run !== generation) return;
-      setState({ refreshing: false, error: error instanceof Error ? error.message : 'Could not reach the server.' });
+      setState({ refreshing: false, error: reasonOf(error) ?? 'Could not reach the server.' });
     } finally {
-      refreshInFlight = null;
+      if (refreshInFlight?.run === run) refreshInFlight = null;
     }
   })();
-  return refreshInFlight;
+  refreshInFlight = { run, done };
+  return done;
 }
 
 /** Keeps the data current while the tab is open: on return to the tab and once a minute. */
