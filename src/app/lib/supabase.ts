@@ -9,7 +9,9 @@ import { patientFetch } from './patientFetch';
  * A production build ignores them, so a leftover `.env.local` can never ship.
  */
 const override = import.meta.env.DEV ? import.meta.env : null;
-const url: string = override?.VITE_SUPABASE_URL || 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+/** `vercel.json` lets the pages reach this address and no other server. */
+export const PROJECT_URL = 'https://uhvemfdgxlhpalmkulnv.supabase.co';
+const url: string = override?.VITE_SUPABASE_URL || PROJECT_URL;
 const key: string = override?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_E31uJl-4yfbbAxihs_71KQ_GaKMlVEt';
 
 /**

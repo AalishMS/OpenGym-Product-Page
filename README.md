@@ -263,3 +263,13 @@ Official guidance:
 [Google AI search optimization](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide),
 [OpenAI crawlers](https://developers.openai.com/api/docs/bots), and
 [Anthropic crawlers](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler).
+
+## Security headers
+
+`vercel.json` sends a content security policy with every page: scripts only
+from the site itself, requests only to the account server and GitHub's list of
+releases, and no other site may show a page in a frame. After editing the
+inline script of `index.html` or `app/index.html`, or adding a font, picture,
+script or request from another address, change both policies there (the second
+one is for previews, which load Vercel's toolbar). `src/headers.test.ts` prints
+the hash an edited script needs, and holds the address the site lives at.
