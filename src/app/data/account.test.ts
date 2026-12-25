@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { authMessage, MIN_PASSWORD } from '../auth/form';
 import { defaultSplitId, initialRevision, lazyWeekId, legacyBlockId, legacyWeekId, progressId } from '../lib/ids';
 import { SCHEMA_HEADER, supabase } from '../lib/supabase';
 import {
@@ -53,6 +54,7 @@ const reachable =
     () => false,
   ));
 
+const PASSWORD = 'correct-horse-battery';
 const data = () => getState().data;
 const live = <R extends { deleted_at: string | null }>(rows: Record<string, R>) =>
   Object.values(rows).filter((row) => row.deleted_at === null);
@@ -101,7 +103,7 @@ describe.skipIf(!reachable)('an account on a real server', () => {
   const email = `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 
   beforeAll(async () => {
-    const { data: signUp, error } = await supabase.auth.signUp({ email, password: 'correct-horse-battery' });
+    const { data: signUp, error } = await supabase.auth.signUp({ email, password: PASSWORD });
     if (error || !signUp.session) throw error ?? new Error('Sign-up needs email confirmation turned off locally.');
     userId = signUp.session.user.id;
     await openAccount(userId, email);
@@ -118,6 +120,14 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     expect(weeksOf(data(), block.id).map((week) => week.id)).toEqual([legacyWeekId(splits[0].id, 1)]);
     expect(activeSplitId(data())).toBe(splits[0].id);
     expectValidGraph(data());
+  });
+
+  it('asks for the password length the server does, and says so when it refuses one', async () => {
+    const { error } = await supabase.auth.updateUser({ password: 'a1-'.padEnd(MIN_PASSWORD - 1, 'x') });
+    expect(authMessage(error)).toBe(`Use at least ${MIN_PASSWORD} characters.`);
+    const { error: longer } = await supabase.auth.updateUser({ password: 'a1-'.padEnd(MIN_PASSWORD, 'x') });
+    expect(longer).toBeNull();
+    await supabase.auth.updateUser({ password: PASSWORD });
   });
 
   it('opens the same account again without changing it', async () => {

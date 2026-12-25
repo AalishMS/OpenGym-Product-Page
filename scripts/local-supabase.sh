@@ -51,6 +51,7 @@ port = 54824
 site_url = "http://127.0.0.1:5173/app/"
 additional_redirect_urls = ["http://127.0.0.1:5173/app/", "http://localhost:5173/app/", "http://127.0.0.1:4173/app/", "http://localhost:4173/app/"]
 enable_signup = true
+minimum_password_length = 8
 
 [auth.email]
 enable_signup = true
