@@ -138,6 +138,7 @@ export interface LoggedExercise {
   exerciseId: string | null;
   sets: LoggedSet[];
   note: string | null;
+  loadMode?: string | null;
   [key: string]: unknown;
 }
 

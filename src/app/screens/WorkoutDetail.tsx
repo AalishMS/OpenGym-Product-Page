@@ -2,12 +2,13 @@ import { ArrowLeft, Check, Pencil, Plus, Trash2, Trophy, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react';
 import { useRecords, useTraining } from '../data/hooks';
 import { ChangedElsewhere, deleteSession, editedSession, messageOf, updateSession } from '../data/mutations';
+import { entryModeOf, shownEntry, storedEntry } from '../data/loadMode';
 import { canonical } from '../data/planDraft';
 import { sessionDate, sessionPlace } from '../data/selectors';
 import { withAddedSet } from '../data/sessionDraft';
 import { recordTitle, sessionStatistics, type RecordAchievement } from '../data/stats';
 import type { LoggedExercise, LoggedSet, SessionRow } from '../data/types';
-import { countOf, formatEntryWeight, formatFullDay, formatLoad, formatMinutes, formatTime, kilogramsFromEntry } from '../lib/format';
+import { countOf, formatFullDay, formatLoad, formatMinutes, formatTime } from '../lib/format';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, rpeColor, useDark } from '../lib/theme';
 import { NEWER_VERSION, saveAsking } from '../ui/conflict';
@@ -269,7 +270,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
 
       {exercises.map((exercise, index) => {
         const timed = catalog.isTimed(exercise.name, exercise.exerciseId);
-        const bodyweight = catalog.kindOf(exercise.name, exercise.exerciseId) === 'bodyweight';
+        const mode = entryModeOf(catalog, exercise, exercise.sets);
         const label = catalog.label(exercise.name, exercise.exerciseId);
         const id = catalog.identity(exercise.name, exercise.exerciseId);
         return (
@@ -292,7 +293,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                 <div className="og-sets og-sets--logged" role="table" aria-label={`Sets of ${label}`}>
                   <div className="og-sets__row og-sets__row--head" role="row">
                     <span role="columnheader">Set</span>
-                    <span role="columnheader">{bodyweight ? `Added ${unit}` : `Weight (${unit})`}</span>
+                    <span role="columnheader">{mode === 'assisted' ? `Assist (${unit})` : mode === 'added' ? `Added ${unit}` : `Weight (${unit})`}</span>
                     <span role="columnheader">{timed ? 'Seconds' : 'Reps'}</span>
                     <span role="columnheader">RPE</span>
                     <span role="columnheader">Note</span>
@@ -304,12 +305,12 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                         {at + 1}
                       </span>
                       <NumberField
-                        label={`Set ${at + 1} weight in ${unit}`}
+                        label={`Set ${at + 1} ${mode === 'assisted' ? 'assistance' : 'weight'} in ${unit}`}
                         decimals
-                        negative={bodyweight || set.weight < 0}
-                        value={Number(formatEntryWeight(set.weight, unit))}
+                        negative={mode === 'added'}
+                        value={shownEntry(mode, set.weight, unit)}
                         placeholder="0"
-                        onCommit={(value) => patchSet(index, at, { weight: kilogramsFromEntry(value ?? 0, unit, set.weight) })}
+                        onCommit={(value) => patchSet(index, at, { weight: storedEntry(mode, value ?? 0, unit, set.weight) })}
                       />
                       <NumberField
                         label={`Set ${at + 1} ${timed ? 'seconds' : 'reps'}`}
@@ -344,7 +345,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                   >
                     Add set
                   </Button>
-                  {bodyweight && <span className="og-secondary og-exercise__hint">A negative weight is assistance.</span>}
+                  {mode === 'added' && <span className="og-secondary og-exercise__hint">A negative weight is assistance.</span>}
                 </div>
                 <TextInput
                   className="og-exercise__note"

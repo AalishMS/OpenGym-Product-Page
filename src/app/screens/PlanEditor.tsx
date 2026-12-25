@@ -14,11 +14,12 @@ import {
   updatePlan,
   type PlanDraft,
 } from '../data/mutations';
-import { canonical, draftOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
+import { entryModeOf, loadModeOf, shownEntry, storedEntry, type LoadMode } from '../data/loadMode';
+import { canonical, draftOf, movementOf, newKey, signature, templatesOf, withTargets, type Draft, type DraftExercise, type DraftSet } from '../data/planDraft';
 import { plannedWeeks, sessionDate } from '../data/selectors';
 import { estimatedOneRepMax } from '../data/stats';
 import type { SessionRow } from '../data/types';
-import { formatDay, formatEntryWeight, formatEstimate, kilogramsFromEntry, type WeightUnit } from '../lib/format';
+import { formatDay, formatEntryWeight, formatEstimate, type WeightUnit } from '../lib/format';
 import { newId } from '../lib/ids';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, planVars, useDark } from '../lib/theme';
@@ -32,6 +33,13 @@ import { ExercisePicker } from './ExercisePicker';
 import { PlanList } from './Plans';
 
 type Field = 'weight' | 'reps' | 'rpe';
+
+const entryHint = (mode: LoadMode, unit: WeightUnit) =>
+  mode === 'assisted'
+    ? `${unit} of assistance × reps`
+    : mode === 'added'
+      ? `Reps, plus added ${unit} (minus for assistance)`
+      : `${unit} × reps`;
 
 /**
  * Moves through the grid as a spreadsheet does: up and down to the same field
@@ -62,16 +70,22 @@ function ContextPane({
   sessions: readonly SessionRow[];
   catalog: Catalog;
   unit: WeightUnit;
-  onUseSets: (sets: DraftSet[]) => void;
+  onUseSets: (sets: DraftSet[], mode: LoadMode) => void;
 }) {
   const id = exercise ? catalog.identity(exercise.name, exercise.exerciseId) : null;
   const logged = useMemo(() => {
     if (!id) return [];
-    const found: { session: SessionRow; sets: DraftSet[] }[] = [];
+    const found: { session: SessionRow; sets: DraftSet[]; mode: LoadMode }[] = [];
     for (const session of sessions) {
       const match = session.data.exercises.find((entry) => catalog.identity(entry.name, entry.exerciseId) === id);
       const sets = match?.sets.filter((set) => set.reps > 0) ?? [];
-      if (sets.length > 0) found.push({ session, sets: sets.map((set) => ({ reps: set.reps, weight: set.weight, rpe: null })) });
+      if (match && sets.length > 0) {
+        found.push({
+          session,
+          sets: sets.map((set) => ({ reps: set.reps, weight: set.weight, rpe: null })),
+          mode: loadModeOf(catalog, match, match.sets),
+        });
+      }
     }
     return found;
   }, [id, sessions, catalog]);
@@ -91,8 +105,8 @@ function ContextPane({
   const bestEstimate = Math.max(0, ...all.map((set) => estimatedOneRepMax(set)));
   const heaviest = all.reduce<DraftSet | null>((best, set) => (!best || set.weight > best.weight ? set : best), null);
   const longest = Math.max(0, ...all.map((set) => set.reps));
-  const describe = (set: DraftSet) =>
-    timed ? formatHold(set.reps) : set.weight === 0 ? `BW × ${set.reps}` : `${formatEntryWeight(set.weight, unit)} × ${set.reps}`;
+  const weight = (kg: number) => (kg === 0 ? 'BW' : kg < 0 ? `${formatEntryWeight(-kg, unit)} assist` : formatEntryWeight(kg, unit));
+  const describe = (set: DraftSet) => (timed ? formatHold(set.reps) : `${weight(set.weight)} × ${set.reps}`);
   const label = catalog.label(exercise.name, exercise.exerciseId);
 
   return (
@@ -126,7 +140,7 @@ function ContextPane({
                 <strong>{timed ? logged.length : heaviest ? describe(heaviest) : '–'}</strong>
               </div>
             </div>
-            {logged.slice(0, 4).map(({ session, sets }, index) => (
+            {logged.slice(0, 4).map(({ session, sets, mode }, index) => (
               <section className="og-context__session" key={session.id}>
                 <header>
                   {formatDay(sessionDate(session))}
@@ -138,7 +152,7 @@ function ContextPane({
                   ))}
                 </div>
                 {index === 0 && (
-                  <Button size="sm" variant="tonal" icon={<History size={15} />} onClick={() => onUseSets(sets)}>
+                  <Button size="sm" variant="tonal" icon={<History size={15} />} onClick={() => onUseSets(sets, mode)}>
                     Use these as targets
                   </Button>
                 )}
@@ -506,7 +520,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                   </div>
                   {draft.exercises.map((exercise, row) => {
                     const timed = catalog.isTimed(exercise.name, exercise.exerciseId);
-                    const bodyweight = catalog.kindOf(exercise.name, exercise.exerciseId) === 'bodyweight';
+                    const mode = entryModeOf(catalog, movementOf(exercise), exercise.sets);
                     const label = catalog.label(exercise.name, exercise.exerciseId);
                     const cellInput = (at: number, field: Field) => ({
                       'data-row': row,
@@ -534,7 +548,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                             <span title={label}>{label}</span>
                           </span>
                           <span className="og-grid__kind">
-                            {timed ? 'Seconds per set' : bodyweight ? `Reps, plus added ${unit} (minus for assistance)` : `${unit} × reps`}
+                            {timed ? 'Seconds per set' : entryHint(mode, unit)}
                           </span>
                           <input
                             className="og-grid__note"
@@ -551,12 +565,12 @@ export function PlanEditor({ planId }: { planId: string | null }) {
                           return (
                             <div className="og-cell" role="cell" key={at}>
                               <NumberField
-                                label={`${label} set ${at + 1} ${bodyweight ? 'added weight' : 'weight'} in ${unit}`}
+                                label={`${label} set ${at + 1} ${mode === 'assisted' ? 'assistance' : mode === 'added' ? 'added weight' : 'weight'} in ${unit}`}
                                 decimals
-                                negative={bodyweight}
-                                value={Number(formatEntryWeight(set.weight, unit))}
+                                negative={mode === 'added'}
+                                value={shownEntry(mode, set.weight, unit)}
                                 placeholder="0"
-                                onCommit={(value) => patchSet(exercise.key, at, { weight: kilogramsFromEntry(value ?? 0, unit, set.weight) })}
+                                onCommit={(value) => patchSet(exercise.key, at, { weight: storedEntry(mode, value ?? 0, unit, set.weight) })}
                                 inputProps={cellInput(at, 'weight')}
                               />
                               <span className="og-cell__times" aria-hidden="true">
@@ -645,7 +659,7 @@ export function PlanEditor({ planId }: { planId: string | null }) {
           sessions={sessions}
           catalog={catalog}
           unit={unit}
-          onUseSets={(sets) => focused && patchExercise(focused.key, (entry) => ({ ...entry, sets: withTargets(entry.sets, sets) }))}
+          onUseSets={(sets, mode) => focused && patchExercise(focused.key, (entry) => withTargets(catalog, entry, sets, mode))}
         />
       </div>
 
