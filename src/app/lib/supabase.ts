@@ -28,10 +28,10 @@ export const SCHEMA_HEADER = 'x-opengym-training-schema';
 export const supabase = createClient(url, key, {
   global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) } },
   auth: {
-    // Email links carry their tokens in the URL fragment, so a reset link
-    // opened in another browser than the one that asked for it still works.
-    flowType: 'implicit',
-    detectSessionInUrl: true,
+    // Email links bring back a code that only the browser that asked for them
+    // can use, never a session. `auth/session.ts` reads it from the address.
+    flowType: 'pkce',
+    detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
     storageKey: 'opengym-web-auth',
@@ -39,7 +39,8 @@ export const supabase = createClient(url, key, {
 });
 
 /** Where auth emails send people back to: the web app's own root. */
-export const authRedirectUrl = () => new URL('/app/', window.location.origin).href;
+export const authRedirectUrlOf = (origin: string) => new URL('/app/', origin).href;
+export const authRedirectUrl = () => authRedirectUrlOf(window.location.origin);
 
 export interface ApiError {
   code?: string;

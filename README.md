@@ -94,6 +94,10 @@ phone has.
   `<site>/app/`. That URL has to be on the Supabase project's list of allowed
   redirect URLs (Authentication → URL Configuration), or the links fall back
   to the project's Site URL.
+  A link brings back a code, not a session (PKCE): it works once, within
+  5 minutes of the request, and only in the browser that asked, although the
+  email says an hour. `src/app/auth/session.ts` reads it, cleans the address
+  bar and says so when a link fails; the texts are in `src/app/auth/link.ts`.
 
 ### Working on it
 

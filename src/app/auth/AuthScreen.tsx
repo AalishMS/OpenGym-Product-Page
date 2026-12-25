@@ -4,7 +4,8 @@ import { config } from '../../config';
 import { authRedirectUrl, supabase } from '../lib/supabase';
 import { Button, Field, IconButton, TextInput } from '../ui/kit';
 import { authMessage, formProblem, type Mode } from './form';
-import { clearLinkError, endRecovery, signOut, useAuth } from './session';
+import { RESET_SENT } from './link';
+import { clearLinkError, endRecovery, saveNewPassword, signOut, useAuth } from './session';
 
 const TITLE: Record<Mode, string> = {
   signIn: 'Sign in',
@@ -60,6 +61,9 @@ export function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  // The link decides the account, so the form says which one it is.
+  const lede = mode === 'newPassword' && auth.email ? `For ${auth.email}` : LEDE[mode];
+
   const change = (next: Mode) => {
     setMode(next);
     setError(null);
@@ -76,6 +80,7 @@ export function AuthScreen() {
     setError(problem);
     setMessage(null);
     if (problem) return;
+    clearLinkError();
     setBusy(true);
     try {
       if (mode === 'signIn') {
@@ -100,11 +105,9 @@ export function AuthScreen() {
       } else if (mode === 'resetEmail') {
         const { error: failed } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl() });
         if (failed) throw failed;
-        setMessage('If an account uses this email, you will receive a reset link. Open it to choose a new password.');
+        setMessage(RESET_SENT);
       } else {
-        const { error: failed } = await supabase.auth.updateUser({ password });
-        if (failed) throw failed;
-        endRecovery();
+        await saveNewPassword(password);
       }
     } catch (failed) {
       setError(authMessage(failed));
@@ -143,12 +146,12 @@ export function AuthScreen() {
           <div className="og-auth__body" key={mode}>
             <div className="og-auth__heading">
               <h1>{TITLE[mode]}</h1>
-              {LEDE[mode] && <p className="og-auth__lede">{LEDE[mode]}</p>}
+              {lede && <p className="og-auth__lede">{lede}</p>}
             </div>
 
             {auth.linkError && mode === 'signIn' && !error && !message && (
               <p className="og-auth__error" role="alert">
-                That link can no longer be used. Ask for a new one, or sign in.
+                {auth.linkError}
               </p>
             )}
 
