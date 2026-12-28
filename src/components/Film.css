@@ -1,0 +1,179 @@
+/*
+ * The film fills the width of the page, or the height of the screen, whichever
+ * comes first. It begins and ends on the night ground it stands on, so it has
+ * no edges to hide.
+ */
+.film {
+  display: grid;
+  justify-items: center;
+  overflow: clip;
+}
+
+/* The film's own black, a shade under the page's: on a wide screen they stand side by side. */
+.film[data-ground] {
+  background: #0a0a0a;
+}
+
+.film-frame {
+  --shape: calc(16 / 9);
+  position: relative;
+  width: min(100%, 100svh * var(--shape));
+  aspect-ratio: var(--shape);
+  overflow: clip;
+}
+
+.film-frame img,
+.film-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The picture stays until there is a frame of the film to take its place. */
+.film-frame video {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.film-frame:not([data-phase='waiting']) video {
+  opacity: 1;
+  transition: opacity 280ms;
+}
+
+/* ─── Controls: ink of their own, since every color goes by behind them ─── */
+
+.film-controls {
+  position: absolute;
+  right: max(var(--gutter), env(safe-area-inset-right));
+  bottom: clamp(1.25rem, 3.2vw, 2.75rem);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: max-content;
+  transition: opacity 300ms;
+}
+
+.film-watch,
+.film-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--control);
+  color: var(--text);
+  font: 700 1rem/1 var(--font-body);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: transform 180ms var(--settle), background-color 180ms;
+}
+
+.film-watch {
+  padding: 0 1.4rem 0 1.1rem;
+}
+
+.film-round {
+  width: 52px;
+}
+
+.film-watch:hover,
+.film-round:hover {
+  background: color-mix(in srgb, var(--text) 14%, var(--control));
+}
+
+.film-watch:active,
+.film-round:active {
+  transform: scale(0.95);
+  transition-duration: 60ms;
+}
+
+.film-controls svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.film-frame:focus-within {
+  outline: none;
+}
+
+/* Until it runs there is one thing to do, and it is in the middle. */
+.film-frame:is([data-phase='waiting'], [data-phase='ended']) .film-controls {
+  right: 50%;
+  translate: 50% 0;
+}
+
+.film-frame:is([data-phase='waiting'], [data-phase='ended']) .film-watch {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.film-line {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--paper);
+  mix-blend-mode: difference;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: opacity 300ms;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .film-line {
+    /* The film says where it is about four times a second. */
+    transition: transform 260ms linear, opacity 300ms;
+  }
+}
+
+/* Nobody has touched anything for a while, and someone is watching. */
+.film-frame[data-quiet]:not(:has(:focus-visible)) {
+  cursor: none;
+
+  video {
+    cursor: none;
+  }
+
+  .film-controls,
+  .film-line {
+    opacity: 0;
+  }
+}
+
+/* ─── The upright cut. Must match `film.tall.media` in config.ts ─── */
+
+@media (max-aspect-ratio: 3 / 4) {
+  .film-frame {
+    --shape: calc(9 / 16);
+  }
+
+  .film-frame .film-controls {
+    right: 50%;
+    bottom: clamp(1.25rem, 4svh, 2.25rem);
+    translate: 50% 0;
+  }
+}
+
+/* ─── Without scripts ─── */
+
+.film-plain {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100svh;
+}
+
+@media (scripting: none) {
+  .film-frame {
+    display: none;
+  }
+
+  .film noscript {
+    display: block;
+    width: 100%;
+  }
+}

@@ -8,6 +8,7 @@ export function Footer() {
       <div className="footer-row wrap">
         <a href="/" className="footer-logo"><span aria-hidden="true">&gt;</span> OpenGym</a>
         <nav aria-label="Footer">
+          <a className="link" href="/#film">Film</a>
           <a className="link" href="/#features">Features</a>
           <a className="link" href="/#history">History</a>
           <a className="link" href="/releases/">Releases</a>

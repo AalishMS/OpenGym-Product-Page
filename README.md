@@ -35,6 +35,7 @@ stretching; long web captures trim empty space below the journal.
 
 - **A bar you can load:** the hero holds a live 3D barbell. Add or take off plates and they drop into place, the bar bends, and the headline gets heavier with the load. Scrolling walks round the bar and into its end cap; at the bottom of the page the same bar is lifted, with a summary of the visit hanging from it.
 - **One phone, three screens:** a phone built in depth turns from planning to logging to progress, and comes apart in layers while each chapter is read. You first see it through the end of the bar.
+- **A film:** thirty-two seconds of the app and the bar, in one cut for wide screens and one for phones. It starts without a sound for whoever stops at it, and with sound from the link in the hero. It is made of code too: `film/` holds everything it is rendered from.
 - **Set logging demo:** log three sets the way the app does, plate by plate, with last time's numbers, live volume and estimated 1RM, and a stamp for a new record, judged by the app's own rules (`src/records.ts`).
 - **Progress chart:** twelve weeks of a lift, drawn as you scroll, readable by pointer, touch and keyboard.
 - **Offline switch:** cut the signal and the sets keep saving. It also reacts when the visitor really goes offline.
@@ -56,6 +57,7 @@ behind it.
 - **The colors** are three grounds: `data-ground="accent"`, `"paper"` or `"night"` on a section sets its background, text and controls. The tokens are in `src/site.css`. `src/index.css` is only the base it shares with the web app.
 - **The phones** are two things turning as one. The screen is HTML (`AppMockup.tsx`), so it stays sharp in 3D, follows the chosen accent, and its parts can rise off the glass. The body behind it, with its steel band, buttons, cameras and glass, is drawn by a second small WebGL renderer (`phone.ts`, `phoneMesh.ts`, `phoneShaders.ts`), which loads once the opening has settled and serves every phone on the page. `Device.tsx` gives both the same angles. Until the body is there, or where it cannot be, a plain black one in CSS stands in.
 - **Scrolling** is read in one place, `src/follow.ts`, which tells a section how far it has come only while it is near the screen, and never changes how the page scrolls. The hero's camera ends inside the cap of the bar, and `Hero.tsx` cuts the next section to the shape of that cap until it fills the screen, so the story is seen through the end of the bar. The bar stays pinned under the story for one more screen, because a fast scroll can outrun the drawing, and a jump past the dive opens the story at once.
+- **The film** (`Film.tsx`) is only fetched as someone comes near it, starts once they have stopped, and pauses when they leave. Its picture stands in until then, and stays, with a play button, for reduced motion and data saving. Browsers get AV1 or H.264 from `public/film/`; `film/README.md` says how to make those files again.
 - **Without motion, scripts or WebGL** the page is complete. The server renders every section in its finished state, and a section only winds itself back to animate after hydration, and only if the visitor has not asked for reduced motion. Where the bar cannot be drawn, pictures of it from `public/stage/` stand in.
 
 Those pictures and `public/og-image.png` are taken from the renderer itself.
@@ -140,7 +142,9 @@ product page shows it. A test keeps the page's 1RM estimate equal to the web app
 ```
 OpenGym_Product_Page/
 ├── app/                  # entry of the web app
+├── film/                 # what the film is made from; not part of the build
 ├── public/
+│   ├── film/             # the film, as the page plays it
 │   ├── fonts/
 │   ├── history/          # captures for the History timeline
 │   ├── screenshots/

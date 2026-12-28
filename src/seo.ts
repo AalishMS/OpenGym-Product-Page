@@ -27,7 +27,7 @@ export function renderSeo(path: PagePath) {
       '@type': releasePage ? 'CollectionPage' : 'WebPage', '@id': pageId,
       url, name: title, description, inLanguage: 'en',
       isPartOf: { '@id': siteId }, about: { '@id': appId },
-      ...(releasePage ? {} : { hasPart: { '@id': absolute('/#faq') } }),
+      ...(releasePage ? {} : { hasPart: [{ '@id': absolute('/#faq') }, { '@id': absolute('/#film') }] }),
     },
     {
       '@type': ['SoftwareApplication', 'MobileApplication'], '@id': appId,
@@ -52,6 +52,12 @@ export function renderSeo(path: PagePath) {
       mainEntity: config.faq.map(({ q, a }) => ({
         '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a },
       })),
+    }, {
+      '@type': 'VideoObject', '@id': absolute('/#film'), isPartOf: { '@id': pageId }, about: { '@id': appId },
+      name: config.film.title, description: config.film.description, inLanguage: 'en',
+      thumbnailUrl: absolute(config.film.wide.poster), uploadDate: config.film.published, duration: config.film.duration,
+      contentUrl: absolute(config.film.wide.files[0].src),
+      width: config.film.wide.width, height: config.film.wide.height,
     }]),
   ];
   const meta = (name: string, content: string, property = false) =>

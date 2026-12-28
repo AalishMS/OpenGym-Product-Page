@@ -4,6 +4,7 @@ import { Releases } from './components/Releases';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { Story } from './components/Story';
+import { Film } from './components/Film';
 import { Demo } from './components/Demo';
 import { Progress } from './components/Progress';
 import { Offline } from './components/Offline';
@@ -87,6 +88,7 @@ function App({ path }: { path: string }) {
           <>
             <Hero beyondRef={beyondRef} />
             <Story ref={beyondRef} />
+            <Film />
             <Demo />
             <Progress />
             <Offline />

@@ -5,6 +5,7 @@ import { follow } from '../follow';
 import './Header.css';
 
 const NAV = [
+  { href: '/#film', label: 'Film' },
   { href: '/#features', label: 'Features' },
   { href: '/#personalization', label: 'Make it yours' },
   { href: '/#history', label: 'History' },
@@ -34,10 +35,11 @@ function useUnder(): Under {
       const line = 36;
       const [[opening, [start]]] = spans;
       const clear = start > -1;
+      // A scene that has the screen may begin a little below the top of it.
+      const away = [...spans].some(([section, [top, bottom]]) => section.dataset.scene === 'full' && top < 60 && bottom > line);
       for (const [section, [top, bottom]] of spans) {
         if (top > line || bottom <= line) continue;
         const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
-        const away = section.dataset.scene === 'full';
         // The opening still lies under the section it opens onto, and says so.
         const next = { ground, away, clear, first: section === opening && ground === section.dataset.ground };
         setUnder((current) => (
@@ -46,17 +48,24 @@ function useUnder(): Under {
         return;
       }
     };
+    const look = () => {
+      if (!frame) frame = requestAnimationFrame(decide);
+    };
+    // A scene can start or stop while the page stands still.
+    const scenes = new MutationObserver(look);
     const stops = [...document.querySelectorAll<HTMLElement>('main [data-ground], footer[data-ground], footer [data-ground]')]
       .filter((section) => section.dataset.nested === undefined)
       .map((section) => {
         spans.set(section, [0, 0]);
+        scenes.observe(section, { attributeFilter: ['data-scene'] });
         return follow(section, ({ top, height }) => {
           spans.set(section, [top, top + height]);
-          if (!frame) frame = requestAnimationFrame(decide);
+          look();
         });
       });
     return () => {
       cancelAnimationFrame(frame);
+      scenes.disconnect();
       stops.forEach((stop) => stop());
     };
   }, []);

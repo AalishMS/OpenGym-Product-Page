@@ -71,6 +71,44 @@ export const config = {
     ],
   },
 
+  /** The film, in two cuts. film/README.md says how to make them again. */
+  film: {
+    title: 'OpenGym in 32 seconds',
+    linkLabel: 'Watch the film',
+    playLabel: 'Play with sound',
+    pauseLabel: 'Pause the film',
+    resumeLabel: 'Carry on',
+    muteLabel: 'Turn the sound off',
+    againLabel: 'Watch again',
+    posterAlt: 'A teal 15 kilogram plate slides onto a loaded barbell in the dark. Beside it, the total: 140.',
+    /** What happens in it, for whoever cannot see it. */
+    description:
+      'Plates slide onto a bar and the total beside them gets heavier: 70, 110, 140 kilograms. The camera goes in through the end of the bar and comes out at the name, OpenGym. A finger starts a workout and marks three sets done, one tap each. For the fourth it adds 2.5 kilograms, and that is a new personal record: 80. One more tap logs the workout: 49 minutes, 17 sets, 112 reps. A line climbs from 135.7 to 164.3 kilograms over seven weeks. No account. No ads. No paywall. No signal? No problem. The app goes by in its eight colors, light and dark. The bar leaves the floor. Make every set count. OpenGym: free, open source, for Android. The app on screen is the real one, with sample data.',
+    /** ISO 8601, for search engines. */
+    duration: 'PT32S',
+    published: '2026-12-28',
+    wide: {
+      width: 1920,
+      height: 1080,
+      poster: '/film/wide.webp',
+      files: [
+        { src: '/film/wide.mp4', type: 'video/mp4' },
+        { src: '/film/wide.webm', type: 'video/webm; codecs="av01.0.09M.10, opus"' },
+      ],
+    },
+    /** For screens held upright. */
+    tall: {
+      media: '(max-aspect-ratio: 3 / 4)',
+      width: 1080,
+      height: 1920,
+      poster: '/film/tall.webp',
+      files: [
+        { src: '/film/tall.mp4', type: 'video/mp4' },
+        { src: '/film/tall.webm', type: 'video/webm; codecs="av01.0.09M.08, opus"' },
+      ],
+    },
+  },
+
   loggingDemo: {
     headline: ['Try it', 'yourself.'],
     exercise: 'Bench press',

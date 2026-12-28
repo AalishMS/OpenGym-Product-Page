@@ -279,6 +279,10 @@ export function Hero({ beyondRef }: { beyondRef: RefObject<HTMLElement | null> }
                 {copy.downloadLabel}
                 <DownloadIcon />
               </a>
+              <a className="link hero-film" href="#film">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z" /></svg>
+                {config.film.linkLabel}
+              </a>
               <a className="link hero-explore" href="#features">{copy.exploreLabel}</a>
             </div>
           </div>

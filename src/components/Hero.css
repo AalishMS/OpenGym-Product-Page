@@ -89,6 +89,31 @@
   margin-top: 1.5rem;
 }
 
+.hero-film {
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+.hero-film svg {
+  width: 1.4em;
+  height: 1.4em;
+  margin-left: -0.3em;
+}
+
+/* Beside each other, however short the lines above them are kept. */
+@media (min-width: 860px) and (min-height: 500px) {
+  .hero-actions {
+    width: max-content;
+  }
+}
+
+/* A third would reach the bar's own control. */
+@media (min-width: 860px) and (max-width: 1179px) and (min-height: 500px) {
+  .hero-explore {
+    display: none;
+  }
+}
+
 /* ─── The bar's own control ─── */
 
 .hero-load {
@@ -335,12 +360,34 @@
     line-height: 1.45;
   }
 
+  .hero-actions {
+    flex-wrap: nowrap;
+    gap: 0.625rem;
+  }
+
   .hero-actions .btn {
-    flex: 1 1 100%;
+    flex: 1;
   }
 
   .hero-explore {
     display: none;
+  }
+
+  /* No room for its words, so its sign stands beside the button. */
+  .hero-film {
+    flex: none;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--ink) 12%, var(--accent));
+    font-size: 0;
+  }
+
+  .hero-film svg {
+    width: 28px;
+    height: 28px;
+    margin: 0;
   }
 }
 
