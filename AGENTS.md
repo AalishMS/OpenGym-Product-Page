@@ -4,6 +4,8 @@
 
 This repository contains the OpenGym product and download website, built with React 19, TypeScript, and Vite. Application code lives in `src/`: `main.tsx` boots the app, `App.tsx` assembles page sections, and `config.ts` centralizes copy, links, FAQ content, sample data, and theme palettes. Keep reusable page sections in `src/components/`, pairing each component with its CSS file (for example, `Hero.tsx` and `Hero.css`). `src/stage/` is the 3D barbell, the bodies of the phones, and the plate maths. Static files belong in `public/`; app captures are stored in `public/screenshots/`. Production output is generated in `dist/` and must not be committed.
 
+`film/` makes the film on the page (`src/components/Film.tsx`, `public/film/`) and is not part of the build: it has its own `package.json` and `README.md`. What it says about the app is in `config.film`, whose description has to match what is on screen.
+
 The signed-in web app is a separate entry: `app/index.html` boots `src/app/main.tsx`, and everything under `src/app/` belongs to it (`data/` for the account's rows, the rules shared with the Android app and their tests, `screens/`, `ui/` for its controls and charts, `auth/`, `lib/`, and one stylesheet, `app.css`, scoped by `html[data-og-app]` and `.og-` class names). It shares only `src/index.css` (typefaces and reset), `src/config.ts` and `src/components/previewTone.ts` (the app's colour solver) with the marketing page, whose own tokens and styles are in `src/site.css`. It is not prerendered and must stay out of the sitemap. `README.md` has its data rules and local setup.
 
 ## Build, Test, and Development Commands

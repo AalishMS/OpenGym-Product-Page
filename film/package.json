@@ -1,0 +1,15 @@
+{
+  "name": "opengym-film",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "type": "uv run --with fonttools --with brotli --with uharfbuzz python type.py",
+    "score": "uv run score.py work/score.wav",
+    "render": "node render.mjs --crf 6 --out work/wide.mkv && node render.mjs --crf 6 --size 1080x1920 --out work/tall.mkv",
+    "encode": "./encode.sh"
+  },
+  "dependencies": {
+    "playwright-core": "^1.60.0",
+    "three": "^0.188.0"
+  }
+}

@@ -1,0 +1,892 @@
+diff -ruN a/lib/models/workout_session.dart b/lib/models/workout_session.dart
+--- a/lib/models/workout_session.dart
++++ b/lib/models/workout_session.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:hive_ce/hive_ce.dart';
+ 
+ import 'completion_transition.dart';
+@@ -98,7 +99,7 @@
+     final accumulated = durationSeconds ?? 0;
+     final runningSince = timerStartedAt;
+     if (runningSince == null) return accumulated;
+-    final delta = (now ?? DateTime.now()).difference(runningSince).inSeconds;
++    final delta = (now ?? filmNow()).difference(runningSince).inSeconds;
+     return accumulated + (delta < 0 ? 0 : delta);
+   }
+ 
+diff -ruN a/lib/providers/update_provider.dart b/lib/providers/update_provider.dart
+--- a/lib/providers/update_provider.dart
++++ b/lib/providers/update_provider.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ import 'dart:convert';
+ 
+@@ -58,7 +59,7 @@
+   UpdateProvider({
+     this._downloader = const UpdateDownloader(),
+     DateTime Function()? clock,
+-  }) : _clock = clock ?? DateTime.now;
++  }) : _clock = clock ?? filmNow;
+ 
+   final UpdateDownloader _downloader;
+   final DateTime Function() _clock;
+diff -ruN a/lib/providers/workout_controller.dart b/lib/providers/workout_controller.dart
+--- a/lib/providers/workout_controller.dart
++++ b/lib/providers/workout_controller.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ import 'dart:math' as math;
+ 
+@@ -121,7 +122,7 @@
+   int _draftRevision = 0;
+   Future<bool>? _saveFuture;
+ 
+-  final ValueNotifier<DateTime> _now = ValueNotifier(DateTime.now());
++  final ValueNotifier<DateTime> _now = ValueNotifier(filmNow());
+   Timer? _ticker;
+ 
+   /// True when replaying training progress on entry failed.
+@@ -473,7 +474,7 @@
+   void _syncTicker(WorkoutSession session) {
+     if (session.isTimerRunning) {
+       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+-        if (!_disposed) _now.value = DateTime.now();
++        if (!_disposed) _now.value = filmNow();
+       });
+     } else {
+       _ticker?.cancel();
+diff -ruN a/lib/providers/workout_controller_timer.dart b/lib/providers/workout_controller_timer.dart
+--- a/lib/providers/workout_controller_timer.dart
++++ b/lib/providers/workout_controller_timer.dart
+@@ -103,7 +103,7 @@
+       }
+     }
+ 
+-    final now = DateTime.now();
++    final now = filmNow();
+     final started = current.copyWith(
+       date: current.startedAt == null ? now : current.date,
+       startedAt: current.startedAt ?? now,
+diff -ruN a/lib/screens/dashboard_screen.dart b/lib/screens/dashboard_screen.dart
+--- a/lib/screens/dashboard_screen.dart
++++ b/lib/screens/dashboard_screen.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:flutter/material.dart';
+ import 'package:provider/provider.dart';
+ 
+@@ -127,7 +128,7 @@
+                         sessions,
+                         splitId,
+                         firstDayOfWeek,
+-                        DateUtils.dateOnly(DateTime.now()),
++                        DateUtils.dateOnly(filmNow()),
+                       ],
+                       () => HiveService.getWorkoutsThisWeek(
+                         splitId,
+diff -ruN a/lib/screens/home_screen.dart b/lib/screens/home_screen.dart
+--- a/lib/screens/home_screen.dart
++++ b/lib/screens/home_screen.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ 
+ import 'package:flutter/material.dart';
+@@ -387,7 +388,7 @@
+     ], () => PlanStat.compute(plans, sessions));
+     final statsByIndex = {for (final stat in stats) stat.planIndex: stat};
+     final nextIndex = PlanStat.nextInRotation(stats, plans.length);
+-    final today = DateTime.now();
++    final today = filmNow();
+     final firstDayOfWeek = SettingsProvider.weekStartOf(context);
+     final weekStart = startOfWeek(today, firstDay: firstDayOfWeek);
+     final trainedDays = {
+diff -ruN a/lib/screens/stats_screen.dart b/lib/screens/stats_screen.dart
+--- a/lib/screens/stats_screen.dart
++++ b/lib/screens/stats_screen.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:math' as math;
+ 
+ import 'package:flutter/foundation.dart';
+@@ -331,7 +332,7 @@
+     // the user's chosen day.
+     final firstDayOfWeek = SettingsProvider.weekStartOf(context);
+     final thisWeek = StatisticsAnalyticsService.startOfWeek(
+-      DateTime.now(),
++      filmNow(),
+       firstDay: firstDayOfWeek,
+     );
+     _hasSections = sessions.isNotEmpty;
+diff -ruN a/lib/services/backup_service.dart b/lib/services/backup_service.dart
+--- a/lib/services/backup_service.dart
++++ b/lib/services/backup_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:convert';
+ 
+ import 'package:uuid/uuid.dart';
+@@ -114,7 +115,7 @@
+         progress: progress,
+       ).ownedBy(exportOwner),
+     );
+-    final now = DateTime.now();
++    final now = filmNow();
+     final date =
+         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+     return ExportResult(
+@@ -158,7 +159,7 @@
+       if (parsed['settings'] is! Map) {
+         return ImportResult.invalid('Invalid settings data');
+       }
+-      final now = DateTime.now();
++      final now = filmNow();
+       final splits =
+           version < 3
+               ? [
+diff -ruN a/lib/services/coach/coach_context_builder.dart b/lib/services/coach/coach_context_builder.dart
+--- a/lib/services/coach/coach_context_builder.dart
++++ b/lib/services/coach/coach_context_builder.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import '../../data/exercise_library.dart';
+ import '../../models/coach_proposal.dart';
+ import '../../models/set.dart' as gym;
+@@ -110,7 +111,7 @@
+     int maxSplits = 5,
+     DateTime? now,
+   }) {
+-    final today = now ?? DateTime.now();
++    final today = now ?? filmNow();
+     final splitPlans = [
+       for (final plan in plans)
+         if (plan.deletedAt == null && plan.splitId == split.id) plan,
+@@ -174,7 +175,7 @@
+     Iterable<WorkoutSession> sessions, {
+     DateTime? now,
+   }) {
+-    final today = now ?? DateTime.now();
++    final today = now ?? filmNow();
+     final windowStart = _windowStart(today);
+     final recentStart = _daysBefore(today, windowDays ~/ 2 - 1);
+ 
+diff -ruN a/lib/services/hive_service.dart b/lib/services/hive_service.dart
+--- a/lib/services/hive_service.dart
++++ b/lib/services/hive_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:convert';
+ 
+ import 'package:flutter/foundation.dart'
+@@ -766,7 +767,7 @@
+     final prefs = await SharedPreferences.getInstance();
+ 
+     try {
+-      final now = DateTime.now();
++      final now = filmNow();
+ 
+       // Safety backup (recovery net) BEFORE we clear/re-key anything.
+       final plansBackup = _plansBox.values.map((p) => p.toJson()).toList();
+@@ -1379,7 +1380,7 @@
+     String? splitId, {
+     int firstDayOfWeek = DateTime.monday,
+   }) {
+-    final weekStart = startOfWeek(DateTime.now(), firstDay: firstDayOfWeek);
++    final weekStart = startOfWeek(filmNow(), firstDay: firstDayOfWeek);
+     return getCompletedSessions(
+       splitId: splitId,
+     ).where((s) => !s.date.isBefore(weekStart)).length;
+diff -ruN a/lib/services/live_session_index.dart b/lib/services/live_session_index.dart
+--- a/lib/services/live_session_index.dart
++++ b/lib/services/live_session_index.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ 
+ import 'package:flutter/foundation.dart';
+@@ -42,7 +43,7 @@
+   }) {
+     final running = LiveSessions.running(sessions);
+     if (running != null) return running;
+-    final cutoff = (now ?? DateTime.now()).subtract(pauseWindow);
++    final cutoff = (now ?? filmNow()).subtract(pauseWindow);
+     WorkoutSession? latest;
+     for (final session in sessions) {
+       final startedAt = session.startedAt;
+@@ -76,7 +77,7 @@
+ /// cares which workout it is rather than its timer.
+ class LiveSessionIndex extends ChangeNotifier {
+   /// `now` is the clock, replaceable so a test can move past the pause window.
+-  LiveSessionIndex(this._box, {this._now = DateTime.now, this._isStranded}) {
++  LiveSessionIndex(this._box, {this._now = filmNow, this._isStranded}) {
+     _scan();
+     _subscription = _box.watch().listen(_onEvent);
+     ref = ValueNotifier<LiveRef?>(_refOf(live));
+diff -ruN a/lib/services/recovery_ledger.dart b/lib/services/recovery_ledger.dart
+--- a/lib/services/recovery_ledger.dart
++++ b/lib/services/recovery_ledger.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ import 'dart:convert';
+ 
+@@ -157,7 +158,7 @@
+     final raw = prefs.get(storageKey);
+     final kept =
+         '${storageKey}_unreadable_'
+-        '${(now ?? DateTime.now()).toUtc().millisecondsSinceEpoch}';
++        '${(now ?? filmNow()).toUtc().millisecondsSinceEpoch}';
+     if (!await prefs.setString(kept, raw is String ? raw : jsonEncode(raw))) {
+       throw StateError('Could not keep the unreadable recovery ledger.');
+     }
+diff -ruN a/lib/services/sample_data_seeder.dart b/lib/services/sample_data_seeder.dart
+--- a/lib/services/sample_data_seeder.dart
++++ b/lib/services/sample_data_seeder.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:math';
+ 
+ import 'package:uuid/uuid.dart';
+@@ -88,28 +89,28 @@
+   /// A four-day upper/lower week: Upper A, Lower A, rest, Upper B, rest,
+   /// Lower B, rest. B days sometimes slide a day when life gets in the way.
+   static const _plans = [
+-    _PlanSpec('Upper A', 0, 18, [
++    _PlanSpec('Upper A', 5, 18, [
+       _Lift('Bench Press', 4, 5, 62.5, 2.5, 2.5),
+       _Lift('Barbell Row', 4, 6, 57.5, 2.5, 2.5),
+       _Lift('Overhead Press', 3, 6, 37.5, 1.25, 1.25),
+       _Lift('Lat Pulldown', 3, 8, 50, 2.5, 2.5),
+       _Lift('Tricep Pushdown', 3, 10, 25, 1.25, 2.5),
+     ]),
+-    _PlanSpec('Lower A', 1, 18, altDay: 2, [
++    _PlanSpec('Lower A', 0, 18, altDay: 1, [
+       _Lift('Squat', 4, 5, 80, 2.5, 2.5),
+       _Lift('Romanian Deadlift', 3, 6, 70, 2.5, 2.5),
+       _Lift('Leg Press', 3, 8, 140, 5, 5),
+       _Lift('Leg Curl', 3, 10, 35, 1.25, 2.5),
+       _Lift('Calf Raise', 4, 10, 60, 2.5, 5),
+     ]),
+-    _PlanSpec('Upper B', 3, 18, altDay: 4, [
++    _PlanSpec('Upper B', 2, 18, altDay: 3, [
+       _Lift('Incline Dumbbell Press', 4, 6, 22, 1, 2),
+       _Lift('Seated Cable Row', 3, 8, 45, 2.5, 2.5),
+       _Lift('Dumbbell Shoulder Press', 3, 8, 18, 1, 2),
+       _Lift('Lateral Raise', 3, 12, 8, 0.5, 1),
+       _Lift('Bicep Curl', 3, 8, 10, 0.75, 2),
+     ]),
+-    _PlanSpec('Lower B', 5, 10, altDay: 6, [
++    _PlanSpec('Lower B', 4, 10, [
+       _Lift('Deadlift', 3, 4, 110, 5, 2.5),
+       _Lift('Bulgarian Split Squat', 3, 8, 14, 1, 2),
+       _Lift('Hip Thrust', 3, 8, 90, 5, 5),
+@@ -121,19 +122,19 @@
+   /// Reps drop and loads jump between blocks, so estimated 1RMs rise.
+   static const _blocks = [
+     _BlockSpec('Hypertrophy', 4, 3, 0),
+-    _BlockSpec('Strength', 5, 0, 4),
++    _BlockSpec('Strength', 6, 0, 4),
+   ];
+ 
+   /// Calendar weeks, oldest first, as (block index, week number). The last
+   /// entry is the current calendar week.
+   static const _calendar = <(int, int)>[
+     (0, 1), (0, 2), (0, 3), (0, 4), //
+-    (1, 1), (1, 2), (1, 3),
++    (1, 1), (1, 2), (1, 3), (1, 4),
+   ];
+ 
+   /// Today is the first day of the current calendar week, before Upper A:
+   /// the Hypertrophy block is done and two Strength weeks are logged.
+-  static const _today = 0;
++  static const _today = 5;
+ 
+   /// Missed workouts, as (plan, block index, week). Logging is what advances a
+   /// plan, so a missed deload simply never gets logged.
+@@ -167,7 +168,7 @@
+       final sample = buildDataset(
+         splitId: splitId,
+         ownerId: owner,
+-        now: DateTime.now(),
++        now: filmNow(),
+       );
+       final graph = TrainingBlockMigration.prepareGraph(
+         rescue: TrainingBlockMigration.rescueAvailableFor(owner),
+@@ -347,7 +348,7 @@
+         WorkoutPlan(
+           id: planIds[spec.name],
+           name: spec.name,
+-          planColor: kPlanColors[position],
++          planColor: kPlanColors[const [5, 0, 2, 8][position]],
+           position: position,
+           splitId: splitId,
+           userId: ownerId,
+diff -ruN a/lib/services/statistics_analytics_service.dart b/lib/services/statistics_analytics_service.dart
+--- a/lib/services/statistics_analytics_service.dart
++++ b/lib/services/statistics_analytics_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:math' as math;
+ 
+ import '../models/exercise.dart';
+@@ -22,7 +23,7 @@
+     int firstDayOfWeek = DateTime.monday,
+   }) {
+     final current = startOfWeek(
+-      now ?? DateTime.now(),
++      now ?? filmNow(),
+       firstDay: firstDayOfWeek,
+     );
+     final end = DateTime(current.year, current.month, current.day + 7);
+@@ -193,7 +194,7 @@
+     final weeks = period.weekCount;
+     if (weeks == null) return eligible;
+     final currentWeek = startOfWeek(
+-      now ?? DateTime.now(),
++      now ?? filmNow(),
+       firstDay: firstDayOfWeek,
+     );
+     // Calendar days, not 24-hour steps: across a daylight-saving change a
+diff -ruN a/lib/services/sync_clock.dart b/lib/services/sync_clock.dart
+--- a/lib/services/sync_clock.dart
++++ b/lib/services/sync_clock.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:flutter/foundation.dart';
+ import 'package:shared_preferences/shared_preferences.dart';
+ 
+@@ -36,7 +37,7 @@
+ 
+   /// The device's clock, which the measurement also reads. Tests replace it
+   /// to model a phone whose clock is off.
+-  static DateTime Function() deviceNow = DateTime.now;
++  static DateTime Function() deviceNow = filmNow;
+ 
+   /// How far the server's clock is ahead of this device's.
+   static Duration get offset => _offset;
+@@ -86,6 +87,6 @@
+   static void reset({Duration offset = Duration.zero}) {
+     _offset = offset;
+     _last = null;
+-    deviceNow = DateTime.now;
++    deviceNow = filmNow;
+   }
+ }
+diff -ruN a/lib/services/sync_service.dart b/lib/services/sync_service.dart
+--- a/lib/services/sync_service.dart
++++ b/lib/services/sync_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ import 'dart:convert';
+ 
+@@ -842,7 +843,7 @@
+       final full =
+           requestedFull ||
+           lastFull == null ||
+-          DateTime.now().difference(lastFull) >= const Duration(hours: 24);
++          filmNow().difference(lastFull) >= const Duration(hours: 24);
+       // A server that judges edit times (20261203130000) stamps server_seq
+       // when the row changes, under the account lock, so an incremental pull
+       // cannot pass a row that commits later. An older server stamps the
+@@ -865,7 +866,7 @@
+           lastFull != null &&
+           ordered &&
+           lastWorkoutsFull != null &&
+-          DateTime.now().difference(lastWorkoutsFull) < workoutsFullPullEvery;
++          filmNow().difference(lastWorkoutsFull) < workoutsFullPullEvery;
+       if (!ordered && prefs.containsKey(orderedKey)) {
+         await _checked(prefs.remove(orderedKey), account);
+       }
+@@ -988,7 +989,7 @@
+         await _checked(
+           prefs.setString(
+             'training_full_pull_$user',
+-            DateTime.now().toUtc().toIso8601String(),
++            filmNow().toUtc().toIso8601String(),
+           ),
+           account,
+         );
+@@ -996,7 +997,7 @@
+           await _checked(
+             prefs.setString(
+               orderedKey,
+-              DateTime.now().toUtc().toIso8601String(),
++              filmNow().toUtc().toIso8601String(),
+             ),
+             account,
+           );
+diff -ruN a/lib/services/workout_completion_service.dart b/lib/services/workout_completion_service.dart
+--- a/lib/services/workout_completion_service.dart
++++ b/lib/services/workout_completion_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import '../models/statistics.dart';
+ import '../models/workout_session.dart';
+ import 'hive_service.dart';
+@@ -49,7 +50,7 @@
+       throw StateError('Start the timer before logging this workout.');
+     }
+ 
+-    final stoppedAt = now ?? DateTime.now();
++    final stoppedAt = now ?? filmNow();
+     final finalDuration = draft.elapsedSeconds(stoppedAt);
+     final baseline = List<WorkoutSession>.unmodifiable(
+       (history ?? HiveService.getCompletedSessions(splitId: draft.splitId))
+diff -ruN a/lib/services/workout_progression_service.dart b/lib/services/workout_progression_service.dart
+--- a/lib/services/workout_progression_service.dart
++++ b/lib/services/workout_progression_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:hive_ce/hive_ce.dart';
+ import 'package:uuid/uuid.dart';
+ 
+@@ -34,7 +35,7 @@
+     Future<void> Function(WorkoutProgress)? writeProgress,
+   }) : _owner = ownerId ?? (() => SupabaseService.currentUserId),
+        _clock = clock ?? SyncClock.now,
+-       _timerClock = clock ?? DateTime.now,
++       _timerClock = clock ?? filmNow,
+        _writeSession = writeSession ?? HiveService.putSessionRaw,
+        _writeProgress = writeProgress ?? HiveService.putWorkoutProgressRaw;
+ 
+diff -ruN a/lib/services/workout_session_initializer.dart b/lib/services/workout_session_initializer.dart
+--- a/lib/services/workout_session_initializer.dart
++++ b/lib/services/workout_session_initializer.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:uuid/uuid.dart';
+ 
+ import '../models/exercise.dart';
+@@ -99,7 +100,7 @@
+     ];
+     return WorkoutSession(
+       id: const Uuid().v4(),
+-      date: now ?? DateTime.now(),
++      date: now ?? filmNow(),
+       planName: plan.name,
+       planId: plan.id,
+       splitId: plan.splitId,
+diff -ruN a/lib/services/workout_timer_notification_service.dart b/lib/services/workout_timer_notification_service.dart
+--- a/lib/services/workout_timer_notification_service.dart
++++ b/lib/services/workout_timer_notification_service.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ 
+ import 'package:flutter/foundation.dart';
+@@ -40,7 +41,7 @@
+ 
+   int elapsedSeconds([DateTime? now]) {
+     if (!isRunning || runningSince == null) return accumulatedSeconds;
+-    final delta = (now ?? DateTime.now()).difference(runningSince!).inSeconds;
++    final delta = (now ?? filmNow()).difference(runningSince!).inSeconds;
+     return accumulatedSeconds + (delta < 0 ? 0 : delta);
+   }
+ 
+diff -ruN a/lib/utils/film_clock.dart b/lib/utils/film_clock.dart
+--- a/lib/utils/film_clock.dart
++++ b/lib/utils/film_clock.dart
+@@ -0,0 +1,3 @@
++/// The film's own clock: the capture moves it, one frame at a time.
++DateTime filmTime = DateTime(2026, 12, 26, 18, 4, 0);
++DateTime filmNow() => filmTime;
+diff -ruN a/lib/utils/format.dart b/lib/utils/format.dart
+--- a/lib/utils/format.dart
++++ b/lib/utils/format.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ /// Small display formatters shared across screens.
+ ///
+ /// Weights are stored as `double` but are almost always whole numbers — showing
+@@ -22,7 +23,7 @@
+ /// Sentence-case recency for interface copy: `Today`, `Yesterday`,
+ /// `3 days ago`, `2 weeks ago`, `4 months ago`.
+ String formatDaysAgo(DateTime date, {DateTime? now}) {
+-  final days = calendarDaysBetween(date, now ?? DateTime.now());
++  final days = calendarDaysBetween(date, now ?? filmNow());
+ 
+   if (days <= 0) return 'Today';
+   if (days == 1) return 'Yesterday';
+diff -ruN a/lib/widgets/home/plan_card.dart b/lib/widgets/home/plan_card.dart
+--- a/lib/widgets/home/plan_card.dart
++++ b/lib/widgets/home/plan_card.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:flutter/material.dart';
+ import 'package:lucide_icons_flutter/lucide_icons.dart';
+ 
+@@ -188,7 +189,7 @@
+   @override
+   Widget build(BuildContext context) {
+     final last = stat?.lastTrained;
+-    final today = now ?? DateTime.now();
++    final today = now ?? filmNow();
+     final doneThisWeek =
+         last != null &&
+         !last.isBefore(
+diff -ruN a/lib/widgets/home/training_snapshot.dart b/lib/widgets/home/training_snapshot.dart
+--- a/lib/widgets/home/training_snapshot.dart
++++ b/lib/widgets/home/training_snapshot.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:flutter/material.dart';
+ import 'package:lucide_icons_flutter/lucide_icons.dart';
+ 
+@@ -40,7 +41,7 @@
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final today = now ?? DateTime.now();
++    final today = now ?? filmNow();
+     final weekStart = startOfWeek(today, firstDay: firstDayOfWeek);
+     final todayIndex = calendarDaysBetween(weekStart, today);
+     final dailySets = List<int>.filled(7, 0);
+diff -ruN a/lib/widgets/statistics/workout_heatmap.dart b/lib/widgets/statistics/workout_heatmap.dart
+--- a/lib/widgets/statistics/workout_heatmap.dart
++++ b/lib/widgets/statistics/workout_heatmap.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:math' as math;
+ 
+ import 'package:flutter/material.dart';
+@@ -107,7 +108,7 @@
+     final cell = math.min(step, column) - 4;
+     final headerHeight = step + 4;
+ 
+-    final end = _calendarDate(now ?? DateTime.now());
++    final end = _calendarDate(now ?? filmNow());
+     final start = end.subtract(
+       Duration(days: (weeks - 1) * 7 + (end.weekday - firstDayOfWeek) % 7),
+     );
+diff -ruN a/lib/widgets/workout/workout_time_dialog.dart b/lib/widgets/workout/workout_time_dialog.dart
+--- a/lib/widgets/workout/workout_time_dialog.dart
++++ b/lib/widgets/workout/workout_time_dialog.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+ import 'package:lucide_icons_flutter/lucide_icons.dart';
+@@ -56,7 +57,7 @@
+   );
+   String? _error;
+ 
+-  DateTime get _now => widget.now ?? DateTime.now();
++  DateTime get _now => widget.now ?? filmNow();
+ 
+   @override
+   void dispose() {
+diff -ruN a/test/film_test.dart b/test/film_test.dart
+--- a/test/film_test.dart
++++ b/test/film_test.dart
+@@ -0,0 +1,307 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:ui' as ui;
++
++import 'package:flutter/material.dart';
++import 'package:flutter/rendering.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:gymapp/main.dart';
++import 'package:gymapp/providers/settings_provider.dart';
++import 'package:gymapp/services/adopt_local_data.dart';
++import 'package:gymapp/services/hive_service.dart';
++import 'package:gymapp/services/local_only_mode.dart';
++import 'package:gymapp/services/sample_data_seeder.dart';
++import 'package:gymapp/utils/film_clock.dart';
++import 'package:http/http.dart' as http;
++import 'package:http/testing.dart';
++import 'package:provider/provider.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
++
++import 'support/hive_test_harness.dart';
++import 'support/test_fonts.dart';
++
++const out = String.fromEnvironment('OUT', defaultValue: '/tmp/film');
++const theme = String.fromEnvironment('THEME', defaultValue: 'dark');
++const accent = int.fromEnvironment('ACCENT', defaultValue: 4);
++const take = String.fromEnvironment('TAKE', defaultValue: 'look');
++
++const size = Size(412, 916);
++const dpr = 3.0;
++const frame = Duration(microseconds: 16667);
++
++late Directory dir;
++int n = 0;
++final events = <Map<String, Object?>>[];
++
++Future<void> shot(WidgetTester t, String name) async {
++  final render = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('film')));
++  await t.runAsync(() async {
++    Future<void> keep(Future<ui.Image> from, String file) async {
++      final image = await from;
++      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
++      image.dispose();
++      await File('${dir.path}/$file.png').writeAsBytes(bytes!.buffer.asUint8List());
++    }
++    await keep(render.toImage(pixelRatio: dpr), name);
++    // ignore: invalid_use_of_protected_member
++    final layer = render.debugLayer! as OffsetLayer;
++    for (final MapEntry(key: crop, value: rect) in close.entries) {
++      await keep(layer.toImage(rect, pixelRatio: 7), '$crop-$name');
++    }
++  });
++}
++
++/// Parts of the screen also kept large enough to fill the picture.
++Map<String, Rect> close = {};
++const table = Rect.fromLTWH(0, 150, 412, 340);
++const keypad = Rect.fromLTWH(0, 576, 412, 340);
++
++/// One sixtieth of a second, kept as a picture.
++Future<void> roll(WidgetTester t, int frames) async {
++  for (var i = 0; i < frames; i++) {
++    filmTime = filmTime.add(frame);
++    await t.pump(frame);
++    await shot(t, n.toString().padLeft(4, '0'));
++    n++;
++  }
++}
++
++/// Lets time pass off camera.
++Future<void> wait(WidgetTester t, [int ms = 1500]) async {
++  for (var i = 0; i < ms ~/ 50; i++) {
++    filmTime = filmTime.add(const Duration(milliseconds: 50));
++    await t.pump(const Duration(milliseconds: 50));
++    if (i % 6 == 0) await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
++  }
++}
++
++/// Starts a clip: everything filmed from here is numbered from zero again.
++late String clipName;
++void clip(String name, [Map<String, Rect> crops = const {}]) {
++  clipName = name;
++  close = crops;
++  dir = Directory('$out/$name')..createSync(recursive: true);
++  n = 0;
++}
++
++void mark(WidgetTester t, String kind, Finder f, [String? label]) {
++  final r = t.getRect(f);
++  events.add({'clip': clipName, 'frame': n, 'kind': kind, 'label': label, 'x': r.center.dx / size.width, 'y': r.center.dy / size.height, 'w': r.width / size.width, 'h': r.height / size.height});
++}
++
++/// A finger lands on [f], stays [held] frames and lets go.
++Future<void> tap(WidgetTester t, Finder f, String label, {int held = 5}) async {
++  mark(t, 'tap', f, label);
++  final g = await t.startGesture(t.getCenter(f));
++  await roll(t, held);
++  await g.up();
++}
++
++Future<void> done() async => File('$out/$take.json').writeAsString(const JsonEncoder.withIndent(' ').convert(events));
++
++class Phone extends StatelessWidget {
++  const Phone({required this.child, super.key});
++  final Widget child;
++  @override
++  Widget build(BuildContext context) => RepaintBoundary(
++    key: const ValueKey('film'),
++    child: Directionality(
++      textDirection: TextDirection.ltr,
++      child: Stack(
++        children: [
++          Positioned.fill(child: child),
++          Positioned(left: 0, top: 0, right: 0, height: 36, child: IgnorePointer(child: CustomPaint(painter: StatusBar(ink)))),
++          Positioned(left: 0, bottom: 0, right: 0, height: 20, child: IgnorePointer(child: CustomPaint(painter: Pill(ink)))),
++        ],
++      ),
++    ),
++  );
++}
++
++Color ink = theme == 'dark' ? const Color(0xFFF2F2F1) : const Color(0xFF0D0D0D);
++
++/// What Android draws over the app: the time, the signal and the battery.
++class StatusBar extends CustomPainter {
++  const StatusBar(this.ink);
++  final Color ink;
++  @override
++  void paint(Canvas canvas, Size size) {
++    final text = TextPainter(
++      text: TextSpan(text: '6:04', style: TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700, fontSize: 14, color: ink)),
++      textDirection: TextDirection.ltr,
++    )..layout();
++    text.paint(canvas, Offset(26, 21 - text.height / 2));
++    final fill = Paint()..color = ink;
++    final line = Paint()..color = ink..style = PaintingStyle.stroke..strokeWidth = 1.2;
++    var x = size.width - 26;
++    canvas.drawRRect(RRect.fromLTRBR(x - 22, 15.6, x - 2, 26.4, const Radius.circular(3.2)), line);
++    canvas.drawRRect(RRect.fromLTRBR(x - 20.2, 17.4, x - 7, 24.6, const Radius.circular(1.8)), fill);
++    canvas.drawRRect(RRect.fromLTRBR(x - 0.8, 19, x + 0.8, 23, const Radius.circular(0.8)), fill);
++    x -= 30;
++    for (var i = 0; i < 4; i++) {
++      final h = 3.6 + i * 2.4;
++      canvas.drawRRect(RRect.fromLTRBR(x - 15 + i * 4, 26.4 - h, x - 12.2 + i * 4, 26.4, const Radius.circular(0.9)), fill);
++    }
++  }
++  @override
++  bool shouldRepaint(StatusBar old) => old.ink != ink;
++}
++
++class Pill extends CustomPainter {
++  const Pill(this.ink);
++  final Color ink;
++  @override
++  void paint(Canvas canvas, Size size) => canvas.drawRRect(
++    RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(size.width / 2, 11), width: 126, height: 4), const Radius.circular(2)),
++    Paint()..color = ink,
++  );
++  @override
++  bool shouldRepaint(Pill old) => old.ink != ink;
++}
++
++void main() {
++  final storage = HiveTestHarness();
++
++  setUpAll(() async {
++    SharedPreferences.setMockInitialValues({});
++    TestWidgetsFlutterBinding.ensureInitialized();
++    for (final name in ['com.aalishms.opengym/workout_timer_notification', 'dev.fluttercommunity.plus/package_info']) {
++      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
++        MethodChannel(name),
++        (call) async => call.method == 'requestPermission' ? true : call.method == 'getAll' ? {'appName': 'OpenGym', 'packageName': 'com.aalishms.opengym', 'version': '1.0.33', 'buildNumber': '34'} : null,
++      );
++    }
++    // Never reached: every request fails, as it does with no signal.
++    await Supabase.initialize(
++      url: 'https://example.supabase.co',
++      publishableKey: 'film',
++      httpClient: MockClient((r) async => throw http.ClientException('No connection', r.url)),
++    );
++  });
++
++  Future<void> boot(WidgetTester t, {String mode = theme, int seed = accent}) async {
++    debugDisableShadows = false;
++    clip(take);
++    t.view.devicePixelRatio = dpr;
++    t.view.physicalSize = size * dpr;
++    t.view.padding = const FakeViewPadding(top: 36 * dpr, bottom: 20 * dpr);
++    t.view.viewPadding = const FakeViewPadding(top: 36 * dpr, bottom: 20 * dpr);
++    await t.runAsync(() async {
++      await loadBundledFonts();
++      final icons = FontLoader('packages/lucide_icons_flutter/Lucide');
++      icons.addFont(rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'));
++      await icons.load();
++      final material = File('${Platform.environment['FLUTTER_ROOT'] ?? ''}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
++      if (material.existsSync()) {
++        await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(material.readAsBytesSync())))).load();
++      }
++      SharedPreferences.setMockInitialValues({
++        'theme_mode': mode == 'dark' ? 2 : 1,
++        'accent_color': seed,
++        'plan_colors_in_workouts': false,
++        'intro_pending_v1': false,
++        'guided_tour_pending_v1': false,
++        'workout_gestures_hint_v1': false,
++        'set_done_guide_v1': false,
++        'exercise_reorder_tip_v1': true,
++      });
++      await storage.open(includeSplits: true);
++      LocalOnlyMode.active.value = true;
++      await AdoptLocalData.prepareLocal();
++      await SampleDataSeeder.seedSampleData(splitId: HiveService.getSplits().first.id);
++    });
++    await t.pumpWidget(const Phone(child: MyApp()));
++    await wait(t, 1200);
++  }
++
++  testWidgets('film', (t) async {
++    await boot(t);
++    Finder setDone(int exercise) => find.byKey(ValueKey('set-done-button-$exercise')).first;
++    final running = {'look': [1, 1, 1]}.containsKey(take);
++    Future<void> film(String name, Finder f, String label, int frames, [Map<String, Rect> crops = const {}]) async {
++      clip(name, crops);
++      if (running) {
++        await t.tap(f);
++        await wait(t, 900);
++        await shot(t, 'end');
++        return;
++      }
++      await tap(t, f, label);
++      await roll(t, frames - 5);
++    }
++
++    if (take == 'home') {
++      final settings = t.element(find.byType(Scaffold).first).read<SettingsProvider>();
++      for (final mode in [ThemeMode.dark, ThemeMode.light]) {
++        ink = mode == ThemeMode.dark ? const Color(0xFFF2F2F1) : const Color(0xFF0D0D0D);
++        for (var i = 0; i < SettingsProvider.accents.length; i++) {
++          await t.runAsync(() async {
++            await settings.setThemeMode(mode);
++            await settings.setAccentColor(i);
++          });
++          await wait(t, 800);
++          clip('home');
++          await shot(t, '${mode.name}-$i');
++        }
++      }
++      await done();
++      debugDisableShadows = true;
++      return;
++    }
++    if (take == 'log' || take == 'look') {
++      await film('start', find.text('Start workout'), 'Start workout', 60);
++      await wait(t);
++      await t.tap(find.text('Start'));
++      await wait(t);
++      filmTime = filmTime.add(const Duration(minutes: 3, seconds: 41));
++      await wait(t);
++      const crops = {'table': table};
++      for (var i = 1; i <= 3; i++) {
++        await film('set$i', setDone(0), 'Set $i done', 40, crops);
++        filmTime = filmTime.add(Duration(minutes: 2, seconds: 20 + 7 * i));
++        await wait(t);
++      }
++      await film('keypad', find.text('77.5').at(3), '77.5', 40, {'keypad': keypad});
++      await wait(t);
++      await film('plus', find.text('+2.5'), '+2.5', 40, {'keypad': keypad, 'table': table});
++      await wait(t);
++      await film('record', find.byTooltip('Close keypad').evaluate().isNotEmpty ? find.byTooltip('Close keypad') : find.bySemanticsLabel('Close keypad'), 'Done', 60, crops);
++      await wait(t);
++      filmTime = filmTime.add(const Duration(minutes: 38, seconds: 12));
++      await wait(t);
++      await t.tap(find.byKey(const ValueKey('finish-workout')));
++      await wait(t);
++      if (take == 'look') await shot(t, 'dialog');
++      await film('finish', find.textContaining('Log all').evaluate().isNotEmpty ? find.textContaining('Log all') : find.text('Log workout'), 'Log', 120);
++      await wait(t);
++      await done();
++    }
++    if (take == 'stats') {
++      if (take == 'look') {
++        await t.tap(find.byKey(const ValueKey('summary-done')));
++        await wait(t);
++      }
++      await film('stats', find.text('Stats'), 'Stats', 90);
++      await wait(t);
++      await t.tap(find.text('Lifts'));
++      await wait(t);
++      await t.tap(find.text('12W'));
++      await wait(t);
++      final now = ['Bulgarian Split Squat', 'Deadlift', 'Hip Thrust', 'Bench Press'].firstWhere((name) => find.text(name).evaluate().isNotEmpty);
++      clip('picker');
++      await shot(t, 'before');
++      await t.tap(find.text(now).first);
++      await wait(t);
++      await shot(t, 'after');
++      debugPrint([for (final e in find.byType(Text).evaluate()) (e.widget as Text).data].join('|'));
++      await t.tap(find.text('Deadlift').last);
++      await wait(t);
++      clip('lifts');
++      await shot(t, '0000');
++      await done();
++    }
++    debugDisableShadows = true;
++  }, timeout: const Timeout(Duration(minutes: 20)));
++}
