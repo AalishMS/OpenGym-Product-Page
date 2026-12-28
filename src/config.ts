@@ -213,7 +213,7 @@ export const config = {
   },
 
   meta: {
-    siteUrl: 'https://open-gym-product-page.vercel.app/',
+    siteUrl: 'https://opengymapp.vercel.app/',
     releasesTitle: 'OpenGym Releases — Android APK Downloads & Changelog',
     releasesDescription: 'Every release of OpenGym, the free workout tracker for Android: download the APK and read what changed in each version.',
     features: [
