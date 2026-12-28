@@ -37,7 +37,7 @@
       "missing": [
         {
           "type": "host",
-          "value": "open-gym-product-page.vercel.app"
+          "value": "opengymapp.vercel.app"
         }
       ],
       "headers": [
