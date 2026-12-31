@@ -1243,6 +1243,12 @@ html[data-og-app] .og-menu__item:focus-visible {
   color: var(--og-accent);
 }
 
+.og-pick__closest {
+  padding: 4px 12px 8px;
+  font-size: 13px;
+  color: var(--og-text-2);
+}
+
 .og-pick__none {
   padding: 24px 12px;
   color: var(--og-text-2);

@@ -6,6 +6,10 @@ import { normalizeName } from '../lib/ids';
 import { toast } from '../ui/feedback';
 import { Button, Dialog, TextInput } from '../ui/kit';
 
+/** How many of the closest movements stand in for a search that found nothing, and how alike they must be. */
+const CLOSEST = 5;
+const CLOSEST_LIKENESS = 0.3;
+
 const KIND_LABEL = { weighted: null, bodyweight: 'Bodyweight', timed: 'Timed' } as const;
 
 /**
@@ -32,10 +36,14 @@ export function ExercisePicker({
   const [category, setCategory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const categories = useMemo(() => [...new Set(catalog.active.map((entry) => entry.category))].sort(), [catalog]);
-  const results = useMemo(
-    () => catalog.search(query).filter((entry) => category === null || entry.category === category),
-    [catalog, query, category],
-  );
+  const { results, closest } = useMemo(() => {
+    const inGroup = (entry: ExerciseDefinition) => category === null || entry.category === category;
+    const found = catalog.search(query);
+    return {
+      results: found.filter(inGroup),
+      closest: found.length > 0 ? [] : catalog.suggestions(query, CLOSEST_LIKENESS).filter(inGroup).slice(0, CLOSEST),
+    };
+  }, [catalog, query, category]);
   const name = query.trim().replace(/\s+/g, ' ');
   const known = name !== '' && catalog.findByName(name) !== undefined;
   const canCreate = name !== '' && !known && exerciseNameError(name) === null;
@@ -81,7 +89,7 @@ export function ExercisePicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && canCreate && results.length === 0) void create();
+              if (event.key === 'Enter' && canCreate && results.length === 0 && closest.length === 0) void create();
             }}
           />
         </div>
@@ -99,6 +107,8 @@ export function ExercisePicker({
           ))}
         </div>
         <div className="og-pick__list">
+          {closest.length > 0 && <p className="og-pick__closest">No exact match. Closest exercises:</p>}
+          {closest.map(row)}
           {canCreate && (
             <button type="button" className="og-pick__row og-pick__row--create" disabled={busy} onClick={() => void create()}>
               <span className="og-row__main">
@@ -109,7 +119,7 @@ export function ExercisePicker({
             </button>
           )}
           {results.map(row)}
-          {results.length === 0 && !canCreate && <p className="og-pick__none">No exercise matches.</p>}
+          {results.length === 0 && closest.length === 0 && !canCreate && <p className="og-pick__none">No exercise matches.</p>}
         </div>
       </div>
     </Dialog>
