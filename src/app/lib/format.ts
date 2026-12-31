@@ -14,23 +14,18 @@ export const roundShownWeight = (value: number, unit: WeightUnit) =>
 
 export const formatEntryValue = (value: number) => value.toFixed(2).replace(/\.?0+$/, '');
 
-const formatWeight = (weight: number) => (weight === Math.round(weight) ? weight.toFixed(0) : weight.toFixed(1));
-
-/** A weight for an input field, in the user's unit. */
+/**
+ * A weight that was lifted, or a change in one, in the user's unit and without
+ * its label: exactly as it was logged, so 43.75 kg never reads 43.8.
+ */
 export const formatEntryWeight = (kg: number, unit: WeightUnit) =>
   formatEntryValue(roundShownWeight(kilogramsToUnit(kg, unit), unit));
 
-/** A weight for reading, in the user's unit, without the unit label. */
-export const formatWeightIn = (kg: number, unit: WeightUnit) => {
-  const value = kilogramsToUnit(kg, unit);
-  return unit === 'lbs' ? formatEntryValue(roundShownWeight(value, unit)) : formatWeight(value);
-};
-
-export const formatWeightWithUnit = (kg: number, unit: WeightUnit) => `${formatWeightIn(kg, unit)} ${unit}`;
+export const formatWeightWithUnit = (kg: number, unit: WeightUnit) => `${formatEntryWeight(kg, unit)} ${unit}`;
 
 /** Assistance is stored as a negative weight and never shown with a minus sign. */
 export const formatLoad = (kg: number, unit: WeightUnit) =>
-  kg < 0 ? `${formatWeightIn(-kg, unit)} ${unit} assist` : kg === 0 ? 'Bodyweight' : formatWeightWithUnit(kg, unit);
+  kg < 0 ? `${formatWeightWithUnit(-kg, unit)} assist` : kg === 0 ? 'Bodyweight' : formatWeightWithUnit(kg, unit);
 
 /**
  * What a typed weight means in kilograms. A value that still shows the same

@@ -1,5 +1,5 @@
 import { AuthApiError, AuthPKCECodeVerifierMissingError, AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_CHANGED, LINK_ELSEWHERE, LINK_FAILED, LINK_OFFLINE, readLink, RESET_SENT } from './link';
 
 /**
@@ -14,7 +14,7 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 const store = vi.hoisted(() => ({ userId: null as string | null, phase: 'idle', openAccount: vi.fn(), closeAccount: vi.fn() }));
-vi.mock('../lib/supabase', () => ({ supabase: { auth } }));
+vi.mock('../lib/supabase', () => ({ AUTH_STORAGE_KEY: 'auth', supabase: { auth } }));
 vi.mock('../lib/router', () => ({ navigate: async () => true }));
 vi.mock('../data/store', () => ({
   getState: () => store,
@@ -23,11 +23,14 @@ vi.mock('../data/store', () => ({
 }));
 
 const APP = 'https://site.test/app/';
-const sessionOf = (id: string) => ({ user: { id, email: `${id}@example.com` } }) as unknown as Session;
+const sessionOf = (id: string, created_at = '2026-11-01T10:00:00.000000Z') =>
+  ({ user: { id, email: `${id}@example.com`, created_at } }) as unknown as Session;
 let emit: (event: string, session: Session | null) => void;
 /** What the browser holds before the page opens: who is signed in. */
 let signedIn: Session | null;
 let storage: Map<string, string>;
+/** What the browser keeps between visits, by key. */
+let kept: Map<string, string>;
 let address: string;
 
 /** Opens the page at [url], in the tab whose storage is [storage]. */
@@ -39,6 +42,10 @@ async function openPage(url: string) {
       return new URL(address);
     },
     history: { replaceState: (_state: unknown, _title: string, to: string) => (address = new URL(to, address).href) },
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+    },
     sessionStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
@@ -55,6 +62,7 @@ async function openPage(url: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   storage = new Map();
+  kept = new Map();
   signedIn = null;
   auth.onAuthStateChange.mockImplementation((listener: typeof emit) => {
     emit = (event, session) => {
@@ -196,5 +204,54 @@ describe('a confirmation link', () => {
     accept(sessionOf('ann'), null);
     const page = await openPage(`${APP}?code=abc`);
     expect(page.authState()).toMatchObject({ status: 'signed-in', email: 'ann@example.com', recovery: false, linkError: null });
+  });
+});
+
+describe('the unit and week a browser starts on', () => {
+  const MADE_SINCE = '2027-03-01T10:00:00.000000Z';
+  const settings = () => {
+    const { unit, weekStart } = JSON.parse(kept.get('opengym-web-settings') ?? '{}') as { unit?: string; weekStart?: number };
+    return { unit, weekStart };
+  };
+  beforeEach(() => void vi.stubGlobal('navigator', { languages: ['en', 'en-US', 'en-GB'] }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('come from its region for a new account, and stay when the region changes', async () => {
+    await openPage(APP);
+    // Nobody is known yet, so nothing is decided.
+    expect(kept.size).toBe(0);
+    emit('SIGNED_IN', sessionOf('ann', MADE_SINCE));
+    expect(settings()).toEqual({ unit: 'lbs', weekStart: 7 });
+
+    vi.stubGlobal('navigator', { languages: ['de-DE'] });
+    await openPage(APP);
+    expect(settings()).toEqual({ unit: 'lbs', weekStart: 7 });
+  });
+
+  it('are kilograms and Monday for a new account whose browser names no region', async () => {
+    vi.stubGlobal('navigator', { languages: ['en'] });
+    await openPage(APP);
+    emit('SIGNED_IN', sessionOf('ann', MADE_SINCE));
+    expect(settings()).toEqual({ unit: 'kg', weekStart: 1 });
+  });
+
+  it('stay as they were for someone still signed in, whatever their account', async () => {
+    kept.set('auth', 'a session');
+    signedIn = sessionOf('ann', MADE_SINCE);
+    await openPage(APP);
+    expect(settings()).toEqual({ unit: 'kg', weekStart: 1 });
+  });
+
+  it('stay as they were for someone who may have signed out here before', async () => {
+    await openPage(APP);
+    emit('SIGNED_IN', sessionOf('ann'));
+    expect(settings()).toEqual({ unit: 'kg', weekStart: 1 });
+  });
+
+  it('are never changed once stored', async () => {
+    kept.set('opengym-web-settings', JSON.stringify({ unit: 'kg', weekStart: 6, theme: 'dark', accent: 'Teal' }));
+    await openPage(APP);
+    emit('SIGNED_IN', sessionOf('ann', MADE_SINCE));
+    expect(settings()).toEqual({ unit: 'kg', weekStart: 6 });
   });
 });

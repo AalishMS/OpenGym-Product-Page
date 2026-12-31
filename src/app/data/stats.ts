@@ -491,17 +491,18 @@ export interface LiftSummary {
   progress: ExerciseProgress;
 }
 
-/** Every lift with a line to draw for [metric], most recently trained first. */
+/** Every lift with a line to draw for [metric]: the last workout's lifts first, in the order they were done in it. */
 export function liftSummaries(catalog: Catalog, sessions: readonly SessionRow[], metric: Metric): LiftSummary[] {
   const summaries: LiftSummary[] = [];
   for (const [exerciseId, exerciseName] of exerciseDirectory(catalog, sessions)) {
     const progress = exerciseProgress(catalog, sessions, exerciseId, metric);
     if (progress.points.length > 0) summaries.push({ exerciseId, exerciseName, progress });
   }
-  const last = (lift: LiftSummary) => time(lift.progress.points[lift.progress.points.length - 1].session);
-  return summaries.sort(
-    (a, b) => last(b) - last(a) || a.exerciseName.toLowerCase().localeCompare(b.exerciseName.toLowerCase()),
-  );
+  const last = (lift: LiftSummary) => lift.progress.points[lift.progress.points.length - 1].session;
+  // Where a lift comes in the workout it was last trained in.
+  const place = (lift: LiftSummary) =>
+    last(lift).data.exercises.findIndex((exercise) => catalog.identity(exercise.name, exercise.exerciseId) === lift.exerciseId);
+  return summaries.sort((a, b) => chronological(last(b), last(a)) || place(a) - place(b));
 }
 
 // ─── Blocks ───

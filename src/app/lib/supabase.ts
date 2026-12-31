@@ -28,6 +28,9 @@ export const TRAINING_SCHEMA = 5;
 export const ACCOUNT_SCHEMA = 4;
 export const SCHEMA_HEADER = 'x-opengym-training-schema';
 
+/** Where the browser keeps who is signed in. */
+export const AUTH_STORAGE_KEY = 'opengym-web-auth';
+
 export const supabase = createClient(url, key, {
   global: { headers: { [SCHEMA_HEADER]: String(TRAINING_SCHEMA) }, fetch: patientFetch() },
   auth: {
@@ -37,7 +40,7 @@ export const supabase = createClient(url, key, {
     detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
-    storageKey: 'opengym-web-auth',
+    storageKey: AUTH_STORAGE_KEY,
   },
 });
 

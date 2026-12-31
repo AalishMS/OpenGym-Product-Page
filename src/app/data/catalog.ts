@@ -1,4 +1,6 @@
 import { isUuid, legacyExerciseId, normalizeName } from '../lib/ids';
+import { likeness, matchesWords, searchWords } from './exerciseSearch';
+import { EXERCISE_SEARCH_NAMES } from './exerciseSearchNames';
 import { LIBRARY, type ExerciseKind } from './library';
 import type { ExerciseDefinitionRow } from './types';
 
@@ -14,6 +16,14 @@ export interface ExerciseDefinition {
 }
 
 const KIND_BY_ID = new Map<string, ExerciseKind>(LIBRARY.map((entry) => [entry.id, entry.kind]));
+const SEARCH_NAMES_BY_ID = new Map(LIBRARY.map((entry) => [entry.id, EXERCISE_SEARCH_NAMES[entry.name] ?? []]));
+
+/** Every name a movement is found by: its own, its aliases, and the everyday names that only search knows. */
+const searchLabels = (definition: ExerciseDefinition) => [
+  definition.name,
+  ...definition.aliases,
+  ...(SEARCH_NAMES_BY_ID.get(definition.id) ?? []),
+];
 
 /**
  * A movement is its catalog ID, never the name an occurrence carries. This
@@ -153,19 +163,41 @@ export class Catalog {
     return this.activeList;
   }
 
+  /**
+   * The movements with [query] in their name or an alias, or with every word
+   * of it in any name they are found by, however it is spaced, hyphenated,
+   * ordered or put in the plural (`exerciseSearch.ts`).
+   */
   search(query: string): ExerciseDefinition[] {
     const key = normalizeName(query);
     if (!key) return this.active;
+    const words = searchWords(query);
     const ids = new Set(
       this.all
         .filter(
           (definition) =>
             normalizeName(definition.name).includes(key) ||
-            definition.aliases.some((alias) => normalizeName(alias).includes(key)),
+            definition.aliases.some((alias) => normalizeName(alias).includes(key)) ||
+            searchLabels(definition).some((label) => matchesWords(words, label)),
         )
         .map((definition) => this.canonicalId(definition.id)),
     );
     return this.active.filter((definition) => ids.has(definition.id));
+  }
+
+  /**
+   * The movements closest to [query], each at least [least] like it, closest
+   * first. They never establish identity: the person chooses one, or creates
+   * their own.
+   */
+  suggestions(query: string, least = 0.45): ExerciseDefinition[] {
+    const words = searchWords(query);
+    if (words.length === 0) return [];
+    return this.active
+      .map((definition) => ({ definition, score: Math.max(...searchLabels(definition).map((label) => likeness(words, label))) }))
+      .filter(({ score }) => score >= least)
+      .sort((a, b) => b.score - a.score || (a.definition.name < b.definition.name ? -1 : 1))
+      .map(({ definition }) => definition);
   }
 
   /** Another movement that already goes by [name], if any: the two would be merged, not renamed. */

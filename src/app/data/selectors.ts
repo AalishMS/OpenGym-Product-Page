@@ -108,20 +108,24 @@ export function completedSessions(data: AccountData, splitId: string): SessionRo
     .sort(compareNewestFirst);
 }
 
-/** A workout being logged on a phone right now (a draft that has been started). */
+/** A set that counts once its workout is logged: marked done, or saved before sets were marked. */
+export const setsDone = (session: SessionRow) =>
+  (session.data.exercises ?? []).flatMap((exercise) => exercise.sets).filter((set) => set.done !== false && set.reps > 0).length;
+
+/**
+ * Workouts being logged on a phone right now: the timer ran, or a set is
+ * marked done, since the timer is optional. The app's rule
+ * (`WorkoutToday.isBegun`); a week that was only opened is not one.
+ */
 export function openDrafts(data: AccountData, splitId: string): SessionRow[] {
   return Object.values(data.sessions).filter(
     (session) =>
       session.deleted_at === null &&
       session.split_id === splitId &&
       !isCompleted(session) &&
-      session.data.startedAt != null,
+      (session.data.startedAt != null || setsDone(session) > 0),
   );
 }
-
-/** A set that counts once its workout is logged: marked done, or saved before sets were marked. */
-export const setsDone = (session: SessionRow) =>
-  (session.data.exercises ?? []).flatMap((exercise) => exercise.sets).filter((set) => set.done !== false && set.reps > 0).length;
 
 /**
  * A plan's workouts begun and never finished: the timer ran, or a set was
