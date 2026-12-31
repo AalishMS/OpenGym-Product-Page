@@ -24,7 +24,7 @@ export function History({ selected }: { selected: string | null }) {
   const planNames = useMemo(() => [...new Set(sessions.map((session) => session.plan_name))].sort((a, b) => a.localeCompare(b)), [sessions]);
   const recordCount = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const event of records) counts.set(event.session.id, (counts.get(event.session.id) ?? 0) + event.achievements.length);
+    for (const event of records) counts.set(event.session.id, (counts.get(event.session.id) ?? 0) + 1);
     return counts;
   }, [records]);
   const filtered = plan ? sessions.filter((session) => session.plan_name === plan) : sessions;
@@ -92,7 +92,7 @@ export function History({ selected }: { selected: string | null }) {
                     const stats = sessionStatistics(catalog, session);
                     const duration = durationOf(session);
                     const place = sessionPlace(data, session);
-                    const prs = recordCount.get(session.id) ?? 0;
+                    const recordsSet = recordCount.get(session.id) ?? 0;
                     const color = session.plan_id ? data.plans[session.plan_id]?.plan_color : null;
                     const current = session.id === open;
                     return (
@@ -116,10 +116,10 @@ export function History({ selected }: { selected: string | null }) {
                         </span>
                         <span className="og-ledger__figures">
                           <strong>{formatVolume(stats.volume, unit)}</strong>
-                          {prs > 0 ? (
+                          {recordsSet > 0 ? (
                             <span className="og-pr">
                               <Trophy size={12} aria-hidden="true" />
-                              {countOf(prs, 'record')}
+                              {countOf(recordsSet, 'record')}
                             </span>
                           ) : (
                             <span>{countOf(stats.sets, 'set')}</span>

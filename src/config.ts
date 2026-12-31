@@ -120,7 +120,7 @@ export const config = {
     ],
     weightStep: 2.5,
     maxReps: 30,
-    hint: 'Last week you did 70 kg for 8. Do 72.5 kg for 8 and it’s a PR.',
+    hint: 'Last week you did 70 kg for 8. Do 72.5 kg for 8, or 70 kg for 9, and it’s a PR.',
     setLabel: 'Set',
     previousLabel: 'Last time',
     repsLabel: 'reps',

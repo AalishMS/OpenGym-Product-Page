@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordAchievement } from '../data/stats';
-import { describePrevious, describeRecord, describeSet, formatMetric } from './describe';
+import { describeOtherBests, describePrevious, describeRecord, describeSet, formatMetric } from './describe';
 
 /** The same figures as the Android app's `test/statistics_analytics_test.dart`. */
 describe('a lifted weight', () => {
@@ -26,5 +26,13 @@ describe('a lifted weight', () => {
     expect(describeRecord(record('estimatedOneRepMax'), 'kg')).toBe('43.8 kg');
     expect(describePrevious(record('estimatedOneRepMax'), 'kg')).toBe('41.3 kg');
     expect(formatMetric(43.75, 'estimatedOneRepMax', 'none', 'kg')).toBe('43.8 kg');
+  });
+});
+
+describe('the other bests of a record', () => {
+  it('read as one line, each with its own figure', () => {
+    const best = (type: RecordAchievement['type'], value: number, reps: number | null = null) => ({ type, value, reps }) as RecordAchievement;
+    expect(describeOtherBests([best('estimatedOneRepMax', 99.17), best('repBest', 85, 5)], 'kg')).toBe('Also estimated 1RM 99.2 kg, 5-rep best 85 kg');
+    expect(describeOtherBests([best('repBest', -10, 8)], 'kg')).toBe('Also 8-rep best 10 kg assist');
   });
 });

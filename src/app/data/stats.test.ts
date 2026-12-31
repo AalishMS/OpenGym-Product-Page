@@ -92,7 +92,8 @@ describe('record events', () => {
     // The first of two equal best sets broke the record.
     expect(heaviest.setIndex).toBe(1);
     // Each record is broken at most once per workout.
-    expect([...types(events)].sort()).toEqual(['estimatedOneRepMax', 'heaviestWeight', 'repBest', 'setVolume']);
+    // The first is what the record is known by.
+    expect(types(events)).toEqual(['heaviestWeight', 'estimatedOneRepMax', 'repBest']);
   });
 
   it('a rep best must beat every set of as many reps or more before it', () => {
@@ -109,12 +110,47 @@ describe('record events', () => {
     expect(repBests(set(60, 10))).toEqual([]);
   });
 
+  it('a set matched in the same workout is not a rep best', () => {
+    const events = recordEvents(catalog, [
+      session('base', local(2026, 8, 1), [set(70, 8)]),
+      session('next', local(2026, 8, 8), [set(75, 5), set(75, 8)]),
+    ]);
+    const repBests = events[0].achievements.filter((item) => item.type === 'repBest');
+    expect(repBests.map((item) => [item.reps, item.setIndex])).toEqual([[8, 1]]);
+  });
+
   it('a heavy set with no reps is never a record', () => {
     const events = recordEvents(catalog, [
       session('first', local(2026, 8, 1), [set(80, 5)]),
-      session('second', local(2026, 8, 8), [set(200, 0)]),
+      session('second', local(2026, 8, 8), [set(200, 0), set(80, 5)]),
     ]);
     expect(events).toEqual([]);
+    // Nor does a workout of only unperformed sets become the baseline.
+    expect(
+      recordEvents(catalog, [session('skipped', local(2026, 7, 1), [set(200, 0)]), session('first', local(2026, 8, 1), [set(80, 5)])]),
+    ).toEqual([]);
+  });
+
+  it('a lift logged twice in one workout is one record', () => {
+    const next = session('next', local(2026, 8, 8), []);
+    next.data.exercises = [
+      { name: 'Bench Press', exerciseId: bench, sets: [set(80, 5)], note: null },
+      { name: 'Squat', exerciseId: 'builtin:squat', sets: [set(100, 5)], note: null },
+      { name: ' bench press', exerciseId: null, sets: [set(90, 3)], note: null },
+    ];
+    const events = recordEvents(catalog, [session('base', local(2026, 8, 1), [set(80, 5)]), next]);
+    expect(events).toHaveLength(1);
+    expect(events[0].exerciseName).toBe('Bench Press');
+    expect(events[0].achievements[0]).toMatchObject({ type: 'heaviestWeight', exerciseIndex: 2, setIndex: 0 });
+  });
+
+  it('an estimated 1RM needs an earlier one to beat', () => {
+    const events = recordEvents(catalog, [
+      session('high-reps', local(2026, 8, 1), [set(40, 15)]),
+      session('first-estimate', local(2026, 8, 8), [set(45, 10)]),
+    ]);
+    expect(events).toHaveLength(1);
+    expect(types(events)).not.toContain('estimatedOneRepMax');
   });
 
   it('lists the newest workout first', () => {
@@ -124,6 +160,40 @@ describe('record events', () => {
       session('third', local(2026, 8, 15), [set(90, 8)]),
     ]);
     expect(events.map((event) => event.session.id)).toEqual(['third', 'second']);
+  });
+});
+
+describe('the best a record is known by', () => {
+  const plank = 'builtin:plank';
+  const pullUps = 'builtin:pull-ups';
+  /** The first best of what `next` earns after `before`, as [type, exercise, set]. */
+  const known = (exerciseId: string, before: LoggedSet[], next: LoggedSet[]) => {
+    const rows = [before, next].map((sets, index) => {
+      const row = session(`w${index}`, local(2026, 8, index + 1), []);
+      row.data.exercises = [{ name: exerciseId, exerciseId, sets, note: null }];
+      return row;
+    });
+    const events = recordEvents(catalog, rows);
+    expect(events.length).toBeLessThanOrEqual(1);
+    return events.map(({ achievements: [first] }) => [first.type, first.exerciseIndex, first.setIndex]);
+  };
+
+  it('is on one set per lift, whatever was beaten', () => {
+    expect(known(bench, [set(100, 5)], [set(90, 5), set(110, 5)])).toEqual([['heaviestWeight', 0, 1]]);
+    // One more rep at the same weight, and a longer hold.
+    expect(known(bench, [set(100, 5)], [set(100, 5), set(100, 6)])).toEqual([['estimatedOneRepMax', 0, 1]]);
+    expect(known(plank, [set(0, 45)], [set(0, 40), set(0, 60)])).toEqual([['longestHold', 0, 1]]);
+    // The heaviest set carries the lift's mark once there is one.
+    expect(known(bench, [set(100, 5)], [set(100, 6), set(105, 3)])).toEqual([['heaviestWeight', 0, 1]]);
+  });
+
+  it('is the added load before the reps without it', () => {
+    expect(known(pullUps, [set(0, 10)], [set(0, 12), set(10, 6)])).toEqual([['heaviestWeight', 0, 1]]);
+    expect(known(pullUps, [set(0, 10)], [set(0, 12)])).toEqual([['mostReps', 0, 0]]);
+  });
+
+  it('is the most reps before going without help', () => {
+    expect(known(pullUps, [set(0, 5), set(-20, 8)], [set(0, 8)])).toEqual([['mostReps', 0, 0]]);
   });
 });
 
@@ -144,6 +214,12 @@ describe('no record without a real gain', () => {
     expect(typed).not.toBe(suggested);
     expect(after([set(typed, 5), set(suggested, 5)])).toEqual([]);
     expect(after([set(suggested, 5), set(typed, 5)])).toEqual([]);
+  });
+
+  it('more weight × reps without a best', () => {
+    expect(after([set(100, 5), set(70, 8)])).toEqual([]);
+    // One more rep at the same weight raises the estimated max.
+    expect(after([set(100, 5), set(100, 6)]).map((record) => record.type)).toEqual(['estimatedOneRepMax']);
   });
 
   it('two sets with the same estimated max', () => {

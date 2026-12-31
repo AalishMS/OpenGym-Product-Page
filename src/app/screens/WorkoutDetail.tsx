@@ -25,7 +25,7 @@ import { NEWER_VERSION, saveAsking } from '../ui/conflict';
 import { confirm, toast } from '../ui/feedback';
 import { Button, EmptyState, Field, IconButton, NumberField, PageHeader, TextInput } from '../ui/kit';
 import { Link } from '../ui/Link';
-import { describePrevious, durationOf, formatHold, formatVolume } from './describe';
+import { describeOtherBests, describePrevious, durationOf, formatHold, formatVolume } from './describe';
 import { ExercisePicker } from './ExercisePicker';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -52,14 +52,11 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
 
+  /** Each record of this workout, on the set of the best it is known by. */
   const marks = useMemo(() => {
     const bySet = new Map<string, RecordAchievement[]>();
-    for (const event of records) {
-      if (event.session.id !== sessionId) continue;
-      for (const record of event.achievements) {
-        const key = `${record.exerciseIndex}-${record.setIndex}`;
-        bySet.set(key, [...(bySet.get(key) ?? []), record]);
-      }
+    for (const { session: earned, achievements } of records) {
+      if (earned.id === sessionId) bySet.set(`${achievements[0].exerciseIndex}-${achievements[0].setIndex}`, achievements);
     }
     return bySet;
   }, [records, sessionId]);
@@ -98,7 +95,6 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
   const place = sessionPlace(data, session);
   const duration = durationOf(session);
   const stats = sessionStatistics(catalog, session);
-  const recordTotal = [...marks.values()].reduce((total, list) => total + list.length, 0);
   const inProgress = session.data.isCompleted === false;
   const color = planColor(session.plan_id ? data.plans[session.plan_id]?.plan_color : null, dark);
 
@@ -284,7 +280,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
           </div>
           <div className="og-card og-tile">
             <span className="og-tile__label">Records</span>
-            <span className="og-tile__value">{recordTotal}</span>
+            <span className="og-tile__value">{marks.size}</span>
           </div>
         </section>
       )}
@@ -396,7 +392,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                   </thead>
                   <tbody>
                     {exercise.sets.map((set, at) => {
-                      const earned = marks.get(`${index}-${at}`) ?? [];
+                      const [best, ...others] = marks.get(`${index}-${at}`) ?? [];
                       const skipped = set.reps <= 0;
                       return (
                         <tr key={at} className={skipped ? 'is-skipped' : undefined}>
@@ -414,12 +410,13 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                             )}
                           </td>
                           <td className="og-log__wide">
-                            {earned.map((record) => (
-                              <span className="og-pr" key={record.type + (record.reps ?? '')} title={`Was ${describePrevious(record, unit)}`}>
+                            {best && (
+                              <span className="og-pr" title={`Was ${describePrevious(best, unit)}`}>
                                 <Trophy size={14} aria-hidden="true" />
-                                {recordTitle(record.type, record.reps)}
+                                {recordTitle(best.type, best.reps)}
                               </span>
-                            ))}
+                            )}
+                            {others.length > 0 && <div className="og-log__note">{describeOtherBests(others, unit)}</div>}
                             {set.note && <span className="og-log__note">{set.note}</span>}
                           </td>
                         </tr>

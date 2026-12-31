@@ -44,7 +44,7 @@ export const METRICS = [
 ] as const;
 export type Metric = (typeof METRICS)[number]['id'];
 
-export type RecordType = 'estimatedOneRepMax' | 'heaviestWeight' | 'repBest' | 'setVolume' | 'mostReps' | 'longestHold';
+export type RecordType = 'heaviestWeight' | 'mostReps' | 'longestHold' | 'estimatedOneRepMax' | 'repBest';
 
 export function recordTitle(type: RecordType, reps?: number | null): string {
   switch (type) {
@@ -54,8 +54,6 @@ export function recordTitle(type: RecordType, reps?: number | null): string {
       return 'Heaviest weight';
     case 'repBest':
       return reps == null ? 'Rep-count best' : `${reps}-rep best`;
-    case 'setVolume':
-      return 'Best set volume';
     case 'mostReps':
       return 'Most reps';
     case 'longestHold':
@@ -170,6 +168,7 @@ export function weeklyTraining(
 
 // ─── Records ───
 
+/** One best a set beat. */
 export interface RecordAchievement {
   type: RecordType;
   value: number;
@@ -182,10 +181,19 @@ export interface RecordAchievement {
   setIndex: number;
 }
 
+/**
+ * One record: a lift that beat an earlier best in one workout, however many of
+ * its bests that was. Every count of records counts these.
+ */
 export interface RecordEvent {
   exerciseName: string;
   exerciseId: string;
   session: SessionRow;
+  /**
+   * Every best the lift beat: heaviest weight, most reps, longest hold,
+   * estimated 1RM, then its rep bests. The record is known by the first, whose
+   * set carries the trophy.
+   */
   achievements: RecordAchievement[];
 }
 
@@ -201,7 +209,6 @@ interface PerformedLift {
   sets: PerformedSet[];
 }
 
-const volumeOf = (set: PerformedSet) => set.weight * set.reps;
 const top = (sets: PerformedSet[], measure: (set: PerformedSet) => number) =>
   sets.reduce((a, b) => (measure(b) > measure(a) ? b : a));
 const achievement = (
@@ -231,7 +238,6 @@ const beats = (value: number, previous: number) => value > previous + kSmallestG
 
 class RecordState {
   heaviestWeight: number | null = null;
-  bestSetVolume: number | null = null;
   estimatedOneRepMax: number | null = null;
   repBests = new Map<number, number>();
   /**
@@ -267,6 +273,7 @@ class RecordState {
     return result.sort((a, b) => a.reps - b.reps);
   }
 
+  /** What a lift beat, in the order [RecordEvent.achievements] promises. */
   achievements(lift: PerformedLift): RecordAchievement[] {
     if (lift.timed) {
       const held = top(lift.sets, (set) => set.reps);
@@ -282,16 +289,20 @@ class RecordState {
       if (this.heaviestWeight !== null && beats(heaviest.weight, this.heaviestWeight)) {
         result.push(achievement(heaviest, 'heaviestWeight', heaviest.weight, this.heaviestWeight));
       }
+    }
+    if (bodyweight.length > 0) {
+      const most = top(bodyweight, (set) => set.reps);
+      if (this.mostReps !== null && most.reps > this.mostReps) {
+        result.push(achievement(most, 'mostReps', most.reps, this.mostReps));
+      }
+    }
+    if (weighted.length > 0) {
       const strongest = top(weighted, recordOneRepMax);
       if (this.estimatedOneRepMax !== null && beats(recordOneRepMax(strongest), this.estimatedOneRepMax)) {
         result.push(achievement(strongest, 'estimatedOneRepMax', recordOneRepMax(strongest), this.estimatedOneRepMax));
       }
       for (const set of RecordState.repBestSets(weighted, this.repBests)) {
         result.push(achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.repBests, set.reps)!, set.reps));
-      }
-      const biggest = top(weighted, volumeOf);
-      if (this.bestSetVolume !== null && beats(volumeOf(biggest), this.bestSetVolume)) {
-        result.push(achievement(biggest, 'setVolume', volumeOf(biggest), this.bestSetVolume));
       }
     }
     // Less help for the same reps is a rep best; no help at all beats any help.
@@ -300,12 +311,6 @@ class RecordState {
       result.push(
         achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.assistedRepBests, set.reps)!, set.reps),
       );
-    }
-    if (bodyweight.length > 0) {
-      const most = top(bodyweight, (set) => set.reps);
-      if (this.mostReps !== null && most.reps > this.mostReps) {
-        result.push(achievement(most, 'mostReps', most.reps, this.mostReps));
-      }
     }
     return result;
   }
@@ -317,7 +322,6 @@ class RecordState {
     }
     for (const set of lift.sets.filter((entry) => entry.weight > 0)) {
       if (set.weight > (this.heaviestWeight ?? 0)) this.heaviestWeight = set.weight;
-      if (volumeOf(set) > (this.bestSetVolume ?? 0)) this.bestSetVolume = volumeOf(set);
       const e1rm = recordOneRepMax(set);
       if (e1rm > 0 && e1rm > (this.estimatedOneRepMax ?? 0)) this.estimatedOneRepMax = e1rm;
       if (set.weight > (this.repBests.get(set.reps) ?? -Infinity)) this.repBests.set(set.reps, set.weight);
@@ -340,9 +344,10 @@ class RecordState {
 }
 
 /**
- * Every personal record, newest workout first. A lift's first workout sets
- * its baselines and earns nothing; after that each workout is compared with
- * the workouts before it, never with its own sets.
+ * Every record, newest workout first. A lift's first workout sets its
+ * baselines and earns nothing; after that each workout is compared with the
+ * workouts before it, never with its own sets. More weight × reps than before
+ * is not a best by itself: 70 kg × 8 after 100 kg × 5 is the easier set.
  */
 export function recordEvents(catalog: Catalog, sessions: readonly SessionRow[]): RecordEvent[] {
   const states = new Map<string, RecordState>();

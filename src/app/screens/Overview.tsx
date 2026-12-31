@@ -79,8 +79,7 @@ export function Overview() {
       volume: sum(inWeek, 'volume'),
       lastVolume: sum(lastWeek, 'volume'),
       streak: weekStreak(sessions, settings.weekStart, now),
-      recentRecords: records.filter((event) => sessionDate(event.session) >= monthAgo).reduce((total, event) => total + event.achievements.length, 0),
-      allRecords: records.reduce((total, event) => total + event.achievements.length, 0),
+      recentRecords: records.filter((event) => sessionDate(event.session) >= monthAgo).length,
       weeks,
       months,
       lastByPlan,
@@ -137,7 +136,7 @@ export function Overview() {
         <div className="og-tile">
           <span className="og-tile__label">Records, last 4 weeks</span>
           <span className="og-tile__value">{view.recentRecords}</span>
-          <span className="og-tile__detail">{view.allRecords === 0 ? 'None yet' : `${view.allRecords} in all`}</span>
+          <span className="og-tile__detail">{records.length === 0 ? 'None yet' : `${records.length} in all`}</span>
         </div>
       </section>
 
@@ -235,18 +234,22 @@ export function Overview() {
           </h2>
           <div className="og-card og-list">
             {records.length === 0 && <EmptyState title="No records yet" body="A lift's first workout sets its baseline. Beat it and the record shows here." />}
-            {records.slice(0, 8).map((event) => (
-              <Link className="og-row" key={`${event.session.id}-${event.exerciseId}`} to={`/stats/${encodeURIComponent(event.exerciseId)}`}>
-                <Trophy size={16} className="og-row__icon" aria-hidden="true" />
-                <span className="og-row__main">
-                  <span className="og-row__title">{event.exerciseName}</span>
-                  <span className="og-row__detail">
-                    {event.achievements.map((record) => `${recordTitle(record.type, record.reps)} ${describeRecord(record, unit)}`).join(', ')}
+            {records.slice(0, 8).map((event) => {
+              const [first, ...others] = event.achievements;
+              return (
+                <Link className="og-row" key={`${event.session.id}-${event.exerciseId}`} to={`/stats/${encodeURIComponent(event.exerciseId)}`}>
+                  <Trophy size={16} className="og-row__icon" aria-hidden="true" />
+                  <span className="og-row__main">
+                    <span className="og-row__title">{event.exerciseName}</span>
+                    <span className="og-row__detail">
+                      {recordTitle(first.type, first.reps)} {describeRecord(first, unit)}
+                      {others.length > 0 && `, ${countOf(others.length, 'more best')}`}
+                    </span>
                   </span>
-                </span>
-                <span className="og-row__figures">{formatDay(sessionDate(event.session), view.now)}</span>
-              </Link>
-            ))}
+                  <span className="og-row__figures">{formatDay(sessionDate(event.session), view.now)}</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </div>

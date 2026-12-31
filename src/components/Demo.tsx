@@ -162,7 +162,7 @@ export function Demo() {
         </dl>
         <p className="demo-note">{demo.note}</p>
         <p className="sr-only" aria-live="polite">
-          {done.length > 0 && `${done.length} of ${sets.length} sets complete. ${demo.volumeLabel} ${volume} kg.${record >= 0 ? ` ${demo.prLabel}, ${formatKg(done[record].weight)} kg.` : ''}${finished ? ` ${demo.finishedLabel}` : ''}`}
+          {done.length > 0 && `${done.length} of ${sets.length} sets complete. ${demo.volumeLabel} ${volume} kg.${record >= 0 ? ` ${demo.prLabel}, ${formatKg(done[record].weight)} kg for ${done[record].reps}.` : ''}${finished ? ` ${demo.finishedLabel}` : ''}`}
         </p>
       </div>
       <span className="demo-ghost figure" ref={flying} aria-hidden="true" />

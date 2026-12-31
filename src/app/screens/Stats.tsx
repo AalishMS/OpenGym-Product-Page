@@ -20,7 +20,7 @@ import { navigate } from '../lib/router';
 import { ColumnChart, Sparkline, TrendChart } from '../ui/charts';
 import { EmptyState, IconButton, PageHeader, Segmented, Select } from '../ui/kit';
 import { Link } from '../ui/Link';
-import { describePrevious, describeRecord, describeSet, durationOf, fallbackLabel, formatMetric, formatVolume } from './describe';
+import { describeOtherBests, describePrevious, describeRecord, describeSet, durationOf, fallbackLabel, formatMetric, formatVolume } from './describe';
 
 const periodOptions = PERIODS.map((period) => ({ value: period.id, label: period.short }));
 const MEASURES = [
@@ -54,7 +54,7 @@ export function Stats() {
     }
     const ids = new Set(inPeriod.map((session) => session.id));
     const periodRecords = records.filter((event) => ids.has(event.session.id));
-    return { sets, volume, seconds, periodRecords, recordCount: periodRecords.reduce((total, event) => total + event.achievements.length, 0) };
+    return { sets, volume, seconds, periodRecords };
   }, [inPeriod, catalog, records]);
   const weekly = useMemo(() => weeklyTraining(catalog, sessions, settings.weekStart, { weeks }), [catalog, sessions, settings.weekStart, weeks]);
   const lifts = useMemo(() => liftSummaries(catalog, inPeriod, metric), [catalog, inPeriod, metric]);
@@ -153,7 +153,7 @@ export function Stats() {
         </div>
         <div className="og-tile">
           <span className="og-tile__label">Records</span>
-          <span className="og-tile__value">{totals.recordCount}</span>
+          <span className="og-tile__value">{totals.periodRecords.length}</span>
         </div>
       </section>
 
@@ -437,22 +437,24 @@ export function LiftDetail({ exerciseId }: { exerciseId: string }) {
               <h2 className="og-section-title">Records</h2>
               <div className="og-card og-list">
                 {own.length === 0 && <EmptyState title="No records yet" body="The first workout of a lift sets its baseline." />}
-                {own.slice(0, 20).flatMap((event) =>
-                  event.achievements.map((record) => (
-                    <Link className="og-row" key={`${event.session.id}-${record.type}-${record.reps ?? ''}`} to={`/history/${event.session.id}`}>
+                {own.slice(0, 20).map((event) => {
+                  const [first, ...others] = event.achievements;
+                  return (
+                    <Link className="og-row" key={event.session.id} to={`/history/${event.session.id}`}>
                       <Trophy size={16} className="og-pr" aria-hidden="true" />
                       <span className="og-row__main">
                         <span className="og-row__title">
-                          {recordTitle(record.type, record.reps)}: {describeRecord(record, unit)}
+                          {recordTitle(first.type, first.reps)}: {describeRecord(first, unit)}
                         </span>
                         <span className="og-row__detail">
-                          {describeSet({ weight: record.setWeight, reps: record.setReps }, unit, timed)}, was {describePrevious(record, unit)}
+                          {describeSet({ weight: first.setWeight, reps: first.setReps }, unit, timed)}, was {describePrevious(first, unit)}
                         </span>
+                        {others.length > 0 && <span className="og-row__detail og-row__detail--whole">{describeOtherBests(others, unit)}</span>}
                       </span>
                       <span className="og-row__figures">{formatDay(sessionDate(event.session), now)}</span>
                     </Link>
-                  )),
-                )}
+                  );
+                })}
               </div>
             </section>
           </div>

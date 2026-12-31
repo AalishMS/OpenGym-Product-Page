@@ -27,7 +27,7 @@ export function useTraining() {
   }, [data, settings, splitId]);
 }
 
-/** The active split's personal records, newest first. Worked out once per change of the data. */
+/** The active split's records, newest first. Worked out once per change of the data. */
 export function useRecords() {
   const { catalog, sessions } = useTraining();
   return useMemo(() => recordEvents(catalog, sessions), [catalog, sessions]);
