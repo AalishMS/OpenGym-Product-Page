@@ -7,7 +7,6 @@ import {
   formatEstimate,
   formatLoad,
   formatNumber,
-  formatWeightIn,
   formatWeightWithUnit,
   kilogramsToUnit,
   type WeightUnit,
@@ -97,7 +96,7 @@ export function formatMetric(
 ): string {
   if (fallback === 'bestReps') return `${Math.round(value)} reps`;
   if (fallback === 'bestTime') return formatHold(Math.round(value));
-  if (fallback === 'assistance') return `${formatWeightIn(value, unit)} ${unit} assist`;
+  if (fallback === 'assistance') return `${formatWeightWithUnit(value, unit)} assist`;
   switch (metric) {
     case 'estimatedOneRepMax':
       return `${formatEstimate(value, unit)} ${unit}`;
