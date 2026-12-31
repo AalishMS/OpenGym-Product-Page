@@ -88,6 +88,9 @@ phone has.
   progression, rep ranges, and whatever a newer app adds), and the server
   replaces their exercise lists whole, so an edit copies each exercise and set
   with everything in it (`planDraft.ts`).
+  A set added to a logged workout has no weight until one is typed, if the
+  exercise is lifted with weight. That is only so in the draft: the app cannot
+  read a stored weight that is null, so Save asks for it (`sessionDraft.ts`).
   An editor's save names the version it was opened from (`updateOpened` in
   `mutations.ts`). When another device changed or deleted that plan, workout,
   exercise, split or block since, nothing is saved until the person chooses
@@ -124,10 +127,14 @@ scripts/local-supabase.sh stop                # removes .env.local again
 Without `.env.local` the dev server talks to the real project, and the account
 tests (`src/app/data/account.test.ts`) are skipped: they create accounts, so
 they only ever run against `127.0.0.1`. The rules the web app shares with the
-phone (IDs, the exercise library, the starting week of a plan, block lengths,
-sets left for next time, load types, records and estimated 1RM) are ports of
-the app's Dart code; when one changes in the app, change it in `src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
-product page shows it. A test keeps the page's 1RM estimate equal to the web app's.
+phone (IDs, the exercise library and its search, the starting week of a plan,
+block lengths, sets left for next time, sets with no weight yet, when a workout
+counts as begun, load types, the order of lifts, records and estimated 1RM) are
+ports of the app's Dart code; when one changes in the app, change it in
+`src/app/data/` too, and in `src/records.ts` or `src/stage/plates.ts` if the
+product page shows it. How weights read and what a region starts on are in
+`src/app/lib/`. Names in `exerciseSearchNames.ts` only find an exercise: never
+add one to the aliases in `library.ts`, which decide which exercise a name is. A test keeps the page's 1RM estimate equal to the web app's.
 
 ## Tech Stack
 
