@@ -136,7 +136,8 @@
 .replica-set-number.is-done i { opacity: 0; }
 .replica-set-number.is-done .replica-icon { scale: 1; }
 .replica-set-number.is-next { color: var(--replica-ink); font-weight: 700; }
-.replica-set-number > em { margin-top: 1px; padding: 2px 4px; border-radius: 6px; background: var(--replica-fill); color: var(--replica-onFill); font: 700 11px/1 'Manrope', sans-serif; animation: replica-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+.replica-set-number > em { margin-top: 1px; padding: 2px 4px; border-radius: 6px; background: var(--replica-fill); animation: replica-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+.replica-set-number > em .replica-icon { display: block; width: 11px; height: 11px; color: var(--replica-onFill); scale: 1; }
 @keyframes replica-pop { from { opacity: 0; transform: scale(0.2); } }
 .replica-set-actions { display: flex; align-items: center; justify-content: space-between; height: 48px; margin-top: 2px; font-size: 14px; font-weight: 600; }
 .replica-add-set { display: flex; align-items: center; gap: 8px; padding-left: 10px; color: var(--replica-ink); }

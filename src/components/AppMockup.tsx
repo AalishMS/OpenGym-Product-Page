@@ -141,7 +141,7 @@ function SetTable({ sets, done, current, editing }: { sets: readonly SetEntry[];
         <div className="replica-set-line" key={set.set}>
           <span className={`replica-set-number ${i < done ? 'is-done' : current && i === done ? 'is-next' : ''}`}>
             <span><i>{set.set}</i><MockIcon name="check" /></span>
-            {i === editing?.index && editing.record && <em>{copy.record}</em>}
+            {i === editing?.index && editing.record && <em><MockIcon name="trophy" /></em>}
           </span>
           <span className="replica-prev">{set.previous}</span>
           <b className={i === editing?.index ? 'editing' : ''}>{i === editing?.index ? editing.value : set.weight}</b><b>{set.reps}</b>
@@ -299,7 +299,7 @@ function Statistics({ play, dark }: { play: Play; dark: boolean }) {
           <div className="replica-weekly-training">
             <p className="replica-week-range">{stats.selectedLabel} / {stats.selectedRange}</p>
             <WeekTotal play={play} />
-            <p className="replica-week-compare">{stats.weightTitle}<b>{stats.comparison}</b></p>
+            <p className="replica-week-compare">{stats.volumeTitle}<b>{stats.comparison}</b></p>
             <p className="replica-volume-unit"><span>{stats.chartLabel}</span><span>{stats.chartMax}</span></p>
             <div className="replica-volume-chart">
               <div className="replica-volume-axis">
