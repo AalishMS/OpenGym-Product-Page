@@ -96,7 +96,10 @@ phone has.
   finish one, so the choice here is to discard it or cancel (`deletePlan.ts`).
   A request ends after 30 seconds without an answer (`patientFetch.ts`), and a
   save over the server's size limits says which one; what was typed stays.
-  Display settings (unit, week start, theme, accent) stay in the browser.
+  Display settings (unit, week start, theme, accent) stay in the browser. A new
+  account starts on the unit and first weekday of the browser's region
+  (`region.ts`). Anyone who may have used the site before keeps kilograms and
+  Monday (`settleSettings` in `settings.ts`).
 - **Where it lives:** `app/index.html` is its own entry (`src/app/main.tsx`),
   not indexed by search engines and not prerendered. `vercel.json` sends every
   `/app/*` path to it; the dev and preview servers do the same.

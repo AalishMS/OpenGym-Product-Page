@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { config } from '../../config';
 import type { WeightUnit } from './format';
+import { regionDefaults, regionOf } from './region';
 
 /**
  * Preferences of this browser. The app keeps the same ones on each device
@@ -16,6 +17,13 @@ export interface Settings {
 }
 
 const KEY = 'opengym-web-settings';
+/**
+ * An account made before this day may have been used here while everyone
+ * started on kilograms and Monday. Signing out leaves no trace of that in the
+ * browser, so the account's age decides. It must not be earlier than the day
+ * this went live.
+ */
+export const REGION_DEFAULTS_SINCE = Date.parse('2027-01-15T00:00:00Z');
 const defaults: Settings = { unit: 'kg', weekStart: 1, theme: 'system', accent: 'Teal' };
 
 function read(): Settings {
@@ -30,6 +38,26 @@ function read(): Settings {
   } catch {
     return defaults;
   }
+}
+
+let settled = false;
+
+/**
+ * Settles the unit and the first weekday the first time someone is seen here,
+ * and stores them, so a later change of language or place changes nothing:
+ * a new person's from their browser's region, and for anyone who may have used
+ * the site before ([returning]) the kilograms and Monday they have always seen.
+ */
+export function settleSettings(returning: boolean) {
+  if (settled) return;
+  settled = true;
+  try {
+    if (window.localStorage.getItem(KEY) !== null) return;
+  } catch {
+    // Storage refused: this holds for the visit, as a choice does.
+  }
+  const { unit, weekStart } = returning ? defaults : regionDefaults(regionOf(navigator.languages));
+  setSettings({ unit, weekStart });
 }
 
 let current: Settings | null = null;

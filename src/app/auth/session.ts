@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { closeAccount, getState, openAccount } from '../data/store';
 import { navigate } from '../lib/router';
-import { supabase } from '../lib/supabase';
+import { REGION_DEFAULTS_SINCE, settleSettings } from '../lib/settings';
+import { AUTH_STORAGE_KEY, supabase } from '../lib/supabase';
 import { ACCOUNT_CHANGED, LINK_FAILED, linkMessage, readLink, type EmailLink } from './link';
 
 /**
@@ -49,6 +50,15 @@ const recovering = {
   },
 };
 
+/** Whether this browser was left signed in: read before the page signs anyone in itself. */
+function wasSignedIn(): boolean {
+  try {
+    return window.localStorage.getItem(AUTH_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Trades the link's code for a session. An account that is already signed in stays when the link is no good. */
 async function openLink(link: EmailLink) {
   if (link === 'failed') {
@@ -82,6 +92,7 @@ function follow() {
     const recovery = recovering.get() === userId || (state.recovery && state.userId === userId);
     if (state.recovery && !recovery) set({ linkError: ACCOUNT_CHANGED });
     if (!recovery) recovering.set(null);
+    settleSettings(!(Date.parse(session.user.created_at) >= REGION_DEFAULTS_SINCE));
     const opened = getState();
     set({ status: 'signed-in', userId, email, recovery });
     if (opened.userId !== userId || opened.phase === 'idle') window.setTimeout(() => void openAccount(userId, email), 0);
@@ -92,6 +103,7 @@ let started = false;
 export function startAuth() {
   if (started) return;
   started = true;
+  if (wasSignedIn()) settleSettings(true);
   const link = readLink(window.location.href);
   if (!link) {
     follow();
