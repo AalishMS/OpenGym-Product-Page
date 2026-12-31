@@ -41,7 +41,7 @@ import {
   weeksOf,
 } from './selectors';
 import { durationOf } from '../screens/describe';
-import { savedDuration, shownMinutes, withAddedSet } from './sessionDraft';
+import { firstMissingWeight, loggedExercises, needsWeight, savedDuration, shownMinutes, withAddedSet, type DraftExercise } from './sessionDraft';
 import { getState, openAccount, refresh, type AccountData } from './store';
 import type { BlockRow, ExerciseDefinitionRow, PlanRow, SessionRow, SplitRow, TableName } from './types';
 
@@ -370,7 +370,7 @@ describe.skipIf(!reachable)('an account on a real server', () => {
 
     // A set added later is the one left for next time, which must not stay stored as well.
     await updateSession(id, {
-      exercises: [withAddedSet(saved.data.exercises[0], 8)],
+      exercises: loggedExercises([withAddedSet(saved.data.exercises[0], 8, false)]),
       date: new Date(2026, 11, 2, 7, 15, 0),
       durationSeconds: 3000,
     });
@@ -420,6 +420,45 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     });
     const { data: saved } = await supabase.from('workout_sessions').select('data').eq('user_id', userId).eq('id', id).single();
     expect(saved!.data).toMatchObject({ date: '2026-12-02T07:15:00.000', startedAt: null, durationSeconds: null });
+    await deleteSession(id);
+  });
+
+  it('saves an exercise added to a workout with a number for every weight', async () => {
+    const splitId = activeSplitId(data())!;
+    const id = crypto.randomUUID();
+    const row = {
+      id, user_id: userId, split_id: splitId, plan_id: null, training_week_id: null, plan_name: 'Push A', week_number: 1,
+      date: '2026-12-01T17:30:00.000Z',
+      data: {
+        trainingSchemaVersion: 1, trainingWeekId: null, completionTransition: null, id, date: '2026-12-01T18:30:00.000', planName: 'Push A',
+        planId: null, weekNumber: 1,
+        exercises: [{ name: 'Bench Press', exerciseId: 'builtin:bench-press', sets: [{ reps: 5, weight: 70, rpe: null, note: null }], note: null }],
+        updatedAt: null, deletedAt: null, splitId, isCompleted: true, startedAt: null, timerStartedAt: null, durationSeconds: null, planExerciseIds: null,
+      },
+      updated_at: '2026-12-01T18:30:00.000Z', deleted_at: null,
+    };
+    expect((await supabase.from('workout_sessions').insert(row)).error).toBeNull();
+    await refresh();
+
+    const opened = data().sessions[id];
+    const catalog = catalogOf(data());
+    const asks = (exercise: DraftExercise) => needsWeight(catalog, exercise, []);
+    const add = (name: string, exerciseId: string) => {
+      const added: DraftExercise = { name, exerciseId, note: null, sets: [] };
+      return withAddedSet(added, 8, asks(added));
+    };
+    const squat = add('Squat', 'builtin:squat');
+    const pullUps = add('Pull-ups', 'builtin:pull-ups');
+    const draft = [...opened.data.exercises, squat, pullUps];
+    expect(squat.sets[0].weight).toBeNull();
+    expect(firstMissingWeight(draft, asks)).toEqual({ exercise: 1, set: 0 });
+    squat.sets = [{ ...squat.sets[0], weight: 62.5 }, { ...squat.sets[0], reps: 0 }];
+    expect(firstMissingWeight(draft, asks)).toBeNull();
+    await updateSession(id, { exercises: loggedExercises(draft), date: new Date(2026, 11, 1, 18, 30), durationSeconds: null });
+
+    const { data: saved } = await supabase.from('workout_sessions').select('data').eq('user_id', userId).eq('id', id).single();
+    const weights = (saved!.data as SessionRow['data']).exercises.map((exercise) => exercise.sets.map((set) => set.weight));
+    expect(weights).toEqual([[70], [62.5, 0], [0]]);
     await deleteSession(id);
   });
 

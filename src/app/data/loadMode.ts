@@ -20,16 +20,19 @@ interface Movement {
   loadMode?: unknown;
 }
 
+/** A set with no weight yet (null) says nothing about its exercise. */
+const isHelp = (weight: number | null) => weight !== null && weight < 0;
+
 /**
  * The type chosen for the exercise, else assisted when its sets already carry
  * help or its name says so, added for a bodyweight movement, else plain weight.
  */
-export function loadModeOf(catalog: Catalog, exercise: Movement, sets: readonly { weight: number }[]): LoadMode {
+export function loadModeOf(catalog: Catalog, exercise: Movement, sets: readonly { weight: number | null }[]): LoadMode {
   if (typeof exercise.loadMode === 'string') {
     return exercise.loadMode === 'added' || exercise.loadMode === 'assisted' ? exercise.loadMode : 'weight';
   }
   const label = catalog.label(exercise.name, exercise.exerciseId).toLowerCase();
-  if (sets.some((set) => set.weight < 0) || label.includes('assisted')) return 'assisted';
+  if (sets.some((set) => isHelp(set.weight)) || label.includes('assisted')) return 'assisted';
   return catalog.kindOf(exercise.name, exercise.exerciseId) === 'bodyweight' ? 'added' : 'weight';
 }
 
@@ -38,9 +41,9 @@ export function loadModeOf(catalog: Catalog, exercise: Movement, sets: readonly 
  * single column of help, or of load, would misread some of its sets: those are
  * entered with their sign, as added weight is, and a minus means help.
  */
-export function entryModeOf(catalog: Catalog, exercise: Movement, sets: readonly { weight: number }[]): LoadMode {
+export function entryModeOf(catalog: Catalog, exercise: Movement, sets: readonly { weight: number | null }[]): LoadMode {
   const mode = loadModeOf(catalog, exercise, sets);
-  const misread = mode === 'assisted' ? sets.some((set) => set.weight > 0) : sets.some((set) => set.weight < 0);
+  const misread = mode === 'assisted' ? sets.some((set) => (set.weight ?? 0) > 0) : sets.some((set) => isHelp(set.weight));
   return misread ? 'added' : mode;
 }
 
@@ -48,9 +51,9 @@ export function entryModeOf(catalog: Catalog, exercise: Movement, sets: readonly
 export const shownEntry = (mode: LoadMode, kilograms: number, unit: WeightUnit) =>
   Number(formatEntryWeight(mode === 'assisted' ? Math.abs(kilograms) : kilograms, unit));
 
-/** The kilograms to store for what was typed over [original]. */
-export function storedEntry(mode: LoadMode, entered: number, unit: WeightUnit, original: number): number {
-  if (mode !== 'assisted') return kilogramsFromEntry(entered, unit, original);
-  const help = Math.abs(kilogramsFromEntry(entered, unit, Math.abs(original)));
+/** The kilograms to store for what was typed over [original], null for a set with no weight yet. */
+export function storedEntry(mode: LoadMode, entered: number, unit: WeightUnit, original: number | null): number {
+  if (mode !== 'assisted') return kilogramsFromEntry(entered, unit, original ?? undefined);
+  const help = Math.abs(kilogramsFromEntry(entered, unit, original === null ? undefined : Math.abs(original)));
   return help === 0 ? 0 : -help;
 }

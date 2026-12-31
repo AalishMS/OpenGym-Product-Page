@@ -5,9 +5,19 @@ import { ChangedElsewhere, deleteSession, editedSession, messageOf, updateSessio
 import { entryModeOf, shownEntry, storedEntry } from '../data/loadMode';
 import { canonical } from '../data/planDraft';
 import { sessionDate, sessionPlace } from '../data/selectors';
-import { savedDuration, shownMinutes, withAddedSet } from '../data/sessionDraft';
+import {
+  firstMissingWeight,
+  loggedExercises,
+  needsWeight,
+  previousSets,
+  savedDuration,
+  shownMinutes,
+  withAddedSet,
+  type DraftExercise,
+  type DraftSet,
+} from '../data/sessionDraft';
 import { recordTitle, sessionStatistics, type RecordAchievement } from '../data/stats';
-import type { LoggedExercise, LoggedSet, SessionRow } from '../data/types';
+import type { SessionRow } from '../data/types';
 import { countOf, formatFullDay, formatLoad, formatMinutes, formatTime } from '../lib/format';
 import { navigate, setLeaveGuard } from '../lib/router';
 import { planColor, rpeColor, useDark } from '../lib/theme';
@@ -24,11 +34,13 @@ const dateValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() +
 interface Draft {
   /** The workout as it was when Edit was pressed: what the corrections were made to. */
   opened: SessionRow;
-  exercises: LoggedExercise[];
+  exercises: DraftExercise[];
   date: string;
   time: string;
   minutes: number | null;
 }
+
+const weightFieldId = (exercise: number, set: number) => `og-weight-${exercise}-${set}`;
 
 /** One logged workout: what was done, the records it set, and a way to correct it. */
 export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: string; embedded?: boolean }) {
@@ -102,9 +114,13 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
     });
   };
 
-  const patchExercise = (index: number, change: (exercise: LoggedExercise) => LoggedExercise) =>
+  /** Whether a set of [exercise] with no weight is asked for one, rather than saved at 0. */
+  const asksWeight = (exercise: DraftExercise) =>
+    needsWeight(catalog, exercise, previousSets(catalog, Object.values(data.sessions), draft?.opened ?? session, exercise));
+
+  const patchExercise = (index: number, change: (exercise: DraftExercise) => DraftExercise) =>
     setDraft((current) => current && { ...current, exercises: current.exercises.map((exercise, at) => (at === index ? change(exercise) : exercise)) });
-  const patchSet = (index: number, setIndex: number, patch: Partial<LoggedSet>) =>
+  const patchSet = (index: number, setIndex: number, patch: Partial<DraftSet>) =>
     patchExercise(index, (exercise) => ({ ...exercise, sets: exercise.sets.map((set, at) => (at === setIndex ? { ...set, ...patch } : set)) }));
 
   const save = async () => {
@@ -119,11 +135,18 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
       toast('A workout needs at least one exercise. Delete the workout instead.', 'error');
       return;
     }
+    const missing = firstMissingWeight(draft.exercises, asksWeight);
+    if (missing) {
+      const { name, exerciseId } = draft.exercises[missing.exercise];
+      toast(`Enter a weight for ${catalog.label(name, exerciseId)} first. It can be 0.`, 'error');
+      document.getElementById(weightFieldId(missing.exercise, missing.set))?.focus();
+      return;
+    }
     // Untouched fields keep their exact stored values, seconds included.
     const openedDate = sessionDate(draft.opened);
     const sameMoment = draft.date === dateValue(openedDate) && draft.time === formatTime(openedDate);
     const edit = {
-      exercises: draft.exercises,
+      exercises: loggedExercises(draft.exercises),
       date: sameMoment ? openedDate : new Date(year, month - 1, day, hour, minute, 0),
       durationSeconds: savedDuration(draft.minutes, durationOf(draft.opened)),
     };
@@ -166,7 +189,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
     }
   };
 
-  const exercises = draft?.exercises ?? session.data.exercises ?? [];
+  const exercises: DraftExercise[] = draft?.exercises ?? session.data.exercises ?? [];
   const taken = new Set(exercises.map((exercise) => catalog.identity(exercise.name, exercise.exerciseId)));
 
   return (
@@ -271,6 +294,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
         const mode = entryModeOf(catalog, exercise, exercise.sets);
         const label = catalog.label(exercise.name, exercise.exerciseId);
         const id = catalog.identity(exercise.name, exercise.exerciseId);
+        const unweighed = exercise.sets.some((set) => set.weight === null) && asksWeight(exercise) ? null : 0;
         return (
           <section className="og-card og-exercise" key={`${index}-${id}`}>
             <header className="og-exercise__header">
@@ -306,8 +330,9 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                         label={`Set ${at + 1} ${mode === 'assisted' ? 'assistance' : 'weight'} in ${unit}`}
                         decimals
                         negative={mode === 'added'}
-                        value={shownEntry(mode, set.weight, unit)}
-                        placeholder="0"
+                        value={set.weight === null ? unweighed : shownEntry(mode, set.weight, unit)}
+                        placeholder="–"
+                        inputProps={{ id: weightFieldId(index, at) }}
                         onCommit={(value) => patchSet(index, at, { weight: storedEntry(mode, value ?? 0, unit, set.weight) })}
                       />
                       <NumberField
@@ -339,7 +364,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                   <Button
                     size="sm"
                     icon={<Plus size={16} />}
-                    onClick={() => patchExercise(index, (entry) => withAddedSet(entry, timed ? 30 : 8))}
+                    onClick={() => patchExercise(index, (entry) => withAddedSet(entry, timed ? 30 : 8, asksWeight(entry)))}
                   >
                     Add set
                   </Button>
@@ -376,7 +401,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
                       return (
                         <tr key={at} className={skipped ? 'is-skipped' : undefined}>
                           <td>{at + 1}</td>
-                          <td>{formatLoad(set.weight, unit)}</td>
+                          <td>{formatLoad(set.weight ?? 0, unit)}</td>
                           <td>{skipped ? 'Skipped' : timed ? formatHold(set.reps) : set.reps}</td>
                           <td>
                             {set.rpe == null ? (
@@ -425,11 +450,9 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
           taken={taken}
           title="Add an exercise"
           onPick={(picked) => {
+            const added: DraftExercise = { name: picked.name, exerciseId: picked.id, note: null, sets: [] };
             const reps = catalog.isTimed(picked.name, picked.id) ? 30 : 8;
-            setDraft({
-              ...draft,
-              exercises: [...draft.exercises, { name: picked.name, exerciseId: picked.id, note: null, sets: [{ reps, weight: 0, rpe: null, note: null }] }],
-            });
+            setDraft({ ...draft, exercises: [...draft.exercises, withAddedSet(added, reps, asksWeight(added))] });
             setPicking(false);
           }}
         />
