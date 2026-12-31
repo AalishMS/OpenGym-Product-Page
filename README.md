@@ -14,17 +14,20 @@ Built with React 19, TypeScript, and Vite.
 | :---: | :---: | :---: | :---: |
 | <img src="./public/screenshots/history.png" width="200" alt="Workout journal listing each workout with its block, week, duration, and record count" /> | <img src="./public/screenshots/statistics_2.png" width="200" alt="Training blocks compared with one bar each" /> | <img src="./public/screenshots/statistics_3.png" width="200" alt="Estimated one-rep max trend for a lift" /> | <img src="./public/screenshots/statistics_records.png" width="200" alt="Records" /> |
 
-The current gallery and app previews reflect **v1.0.30+31**, checked against
-OpenGym commit `5f83205` on December 22, 2026. The previews use the app's sample
-data and follow its captures: a quieter Home with a row of day circles, and a
-workout that ticks off sets in place of their numbers. As in the app, a workout
-wears its plan's color, so the Workout and Keypad previews do not follow the
-accent picked on the page. A record's trophy and the name *volume* follow
-OpenGym `c91cb2d`, which is newer. The page copy covers block programs, supersets, and
-progression suggestions from v1.0.30, and still follows v1.0.28 on accounts:
-OpenGym works without signing in, updates install only from GitHub after a
-checksum and signature check, and the Coach runs on the user's own Google AI
-Studio key.
+The gallery shows **v1.0.35+36** (OpenGym commit `a61f373`, December 31, 2026),
+with the app's own sample data. It is copied from the app's README, whose
+`refresh-screenshots` skill says how to take it again.
+
+The app previews on the page were last checked against **v1.0.30+31** (OpenGym
+commit `5f83205`, December 22, 2026). They use the same sample data: a quieter
+Home with a row of day circles, and a workout that ticks off sets in place of
+their numbers. In them a workout wears its plan's color, so the Workout and
+Keypad previews do not follow the accent picked on the page. A record's trophy
+and the name *volume* follow OpenGym `c91cb2d`, which is newer. The page copy
+covers block programs, supersets, and progression suggestions from v1.0.30, and
+still follows v1.0.28 on accounts: OpenGym works without signing in, updates
+install only from GitHub after a checksum and signature check, and the Coach
+runs on the user's own Google AI Studio key.
 
 The History timeline uses two captures of the UI changed at each milestone,
 with individual captions and alt text configured in `src/history.ts`. Historical
