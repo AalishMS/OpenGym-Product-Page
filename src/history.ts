@@ -4,7 +4,7 @@
 // highlights the UI changed at that milestone. captureCommit identifies a later
 // capture when the original screenshots had not caught up with the shipped UI.
 // linesOfCode = lines of Dart under lib/ at that commit. It is not shown: the day counter is as heavy.
-// Last checked: 2026-12-22 (OpenGym@5f83205).
+// Last checked: 2026-12-31 (OpenGym@a61f373).
 export interface HistoryScreen {
   src: string;
   label: string;
@@ -23,7 +23,7 @@ export interface HistoryMilestone {
 }
 
 export const historyStart = '2026-03-29';
-export const historyEnd = '2026-12-22';
+export const historyEnd = '2026-12-31';
 
 export const historyMilestones: HistoryMilestone[] = [
   {
@@ -254,6 +254,32 @@ export const historyMilestones: HistoryMilestone[] = [
     screens: [
       { src: '/history/2026-12b-workout.webp', label: 'Sets ticked off', alt: 'A workout in its plan’s rose color, with two Bench Press sets ticked, the third set’s number highlighted, and a Set 3 done button' },
       { src: '/history/2026-12b-block-menu.webp', label: 'Block programs', alt: 'The training block menu open over the workout, with Program weeks, Review block, and Repeat block below the Hypertrophy and Strength blocks' },
+    ],
+  },
+  {
+    date: '2026-12-29',
+    version: 'v1.0.34',
+    commit: 'c25c13c',
+    title: 'A Coach that reads your log',
+    summary:
+      'Ask how a lift is going, and the optional AI Coach looks it up in your training log and answers with a chart. It can also copy a program from a photo.',
+    linesOfCode: 90109,
+    screens: [
+      { src: '/history/2026-12c-coach-answer.webp', label: 'Answers with charts', alt: 'The Coach answering “How is my squat going?”: the estimated max is 116.7 kg, up from 90.4 kg in August, above a rising Squat chart' },
+      { src: '/history/2026-12c-coach-welcome.webp', label: 'Starts from your log', alt: 'The Coach’s “What should we work on?” with three findings from the log, such as Bench Press has stalled, above questions to ask' },
+    ],
+  },
+  {
+    date: '2026-12-31',
+    version: 'v1.0.35',
+    commit: 'a61f373',
+    title: 'One rule for records',
+    summary:
+      'More weight, more reps, a higher estimated 1RM or a longer hold: beat any of them and the set gets a trophy, on every screen. The workout screen is simpler, with the clock at the top.',
+    linesOfCode: 90785,
+    screens: [
+      { src: '/history/2026-12d-workout.webp', label: 'A trophy on the set', alt: 'A workout led by its clock, with the plan’s name only on its tab, and a trophy under the tick of a 77.5 kg Bench Press set that beat last week’s 75 kg' },
+      { src: '/history/2026-12d-records.webp', label: 'Records by workout', alt: 'The Records list grouped under the Lower B and Upper B workouts, each lift with its set and the weight it went up from' },
     ],
   },
 ];

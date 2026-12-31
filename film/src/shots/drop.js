@@ -38,7 +38,7 @@ export function drop(set) {
   const size = Math.min((wide * (set.wide ? 0.62 : 0.86)) / figure.width, high * deep * 0.98);
 
   const stamp = new THREE.Group();
-  const label = new Line('New PR', { align: 'middle', color: TEAL, load: 1 });
+  const label = new Line('New record', { align: 'middle', color: TEAL, load: 1 });
   const tag = (w, h, r) => {
     const s = new THREE.Shape();
     s.moveTo(-w / 2 + r, -h / 2).lineTo(w / 2 - r, -h / 2);
@@ -48,7 +48,8 @@ export function drop(set) {
     s.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5);
     return new THREE.Mesh(new THREE.ShapeGeometry(s, 16), new THREE.MeshBasicMaterial({ color: INK }));
   };
-  const plaque = tag(label.width + 0.62, 1.28, 0.26);
+  const across = label.width + 0.62;
+  const plaque = tag(across, 1.28, 0.26);
   plaque.position.set(0, CAP / 2, -0.01);
   stamp.add(plaque, label);
   // In front of everything, like a stamp on the picture itself.
@@ -96,10 +97,11 @@ export function drop(set) {
       if (!set.wide) unit.position.set((figure.width * s) / 2 - unit.width * size * 0.24, figure.position.y - size * 0.26, 0);
       const press = ramp(now, STAMP - 0.22, STAMP, ease.in3);
       stamp.visible = now > STAMP - 0.22;
-      const big = high * (set.wide ? 0.17 : 0.075);
+      // As large as it can be with both ends inside the picture.
+      const big = Math.min(high * (set.wide ? 0.17 : 0.075), (wide * (set.wide ? 0.58 : 0.88)) / across);
       stamp.scale.setScalar(big * mix(3.6, 1, press) * (1 - 0.05 * ring(now, STAMP, 2, 5)));
       stamp.rotation.z = mix(0.2, -0.122, press) * -1 * -1;
-      stamp.position.set(set.wide ? 0.2 * wide : 0.06 * wide, set.wide ? 0.3 * high : 0.33 * high, 0.05);
+      stamp.position.set(set.wide ? 0.16 * wide : 0.02 * wide, set.wide ? 0.3 * high : 0.33 * high, 0.05);
       return { scene, camera, look: { samples: 44, shutter: 0.6, bloom: 0.03 } };
     },
   };

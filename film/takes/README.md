@@ -1,7 +1,7 @@
 # The takes
 
 What is on the phone in the film is the OpenGym app itself, not a recording and
-not a redrawing. `take.sh` copies the app at commit `b9fe3d7`, applies
+not a redrawing. `take.sh` copies the app at commit `a61f373`, applies
 `app.patch`, and runs it in a Flutter test that taps through a workout and keeps
 one picture for every sixtieth of a second of the app's own clock, at three
 times the size of the screen. What the camera comes close to is kept at seven
@@ -23,7 +23,7 @@ film/takes/take.sh ../OpenGym     # about ten minutes; 210 MB in ~/.cache/opengy
 | :--- | :--- |
 | `start` | Home, a tap on Start workout, the workout opening |
 | `set1` `set2` `set3` | A tap on Set 1, 2 and 3 done |
-| `keypad` `plus` `record` | Set 4: its weight, +2.5, and the PR badge |
+| `keypad` `plus` `record` | Set 4: its weight, +2.5, and the record trophy |
 | `finish` | Log all 17, and the summary counting up |
 | `lifts` | Twelve weeks of the deadlift |
 | `home` | Home in each of the eight accents, light and dark |

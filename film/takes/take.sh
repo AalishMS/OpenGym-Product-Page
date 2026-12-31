@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$(cd "${1:-$here/../../../OpenGym}" && pwd)"
-commit="${COMMIT:-b9fe3d7}"
+commit="${COMMIT:-a61f373}"
 takes="${TAKES:-$HOME/.cache/opengym-film/takes}"
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/opengym-film.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
