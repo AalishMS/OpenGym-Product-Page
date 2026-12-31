@@ -13,7 +13,7 @@ const points: readonly number[] = copy.points;
 const last = points.length - 1;
 const least = Math.min(...points);
 const most = Math.max(...points);
-// A personal record is any week that beats every week before it.
+// A record is any week that beats every week before it.
 const records = points.map((value, i) => i > 0 && value > Math.max(...points.slice(0, i)));
 
 /** All in percent of the chart: how high the lightest and the heaviest week stand. */

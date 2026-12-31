@@ -144,7 +144,7 @@ export function Demo() {
                 {set.done ? (
                   <b style={{ fontVariationSettings: typeAxes(set.weight) }}>{formatKg(set.weight)} × {set.reps}</b>
                 ) : <i aria-hidden="true">–</i>}
-                {i === record && <strong className="stamp">{demo.prLabel}</strong>}
+                {i === record && <strong className="stamp">{demo.recordLabel}</strong>}
               </span>
               <span className="demo-slot-previous">{demo.previousLabel} {demo.previous[i].weight} × {demo.previous[i].reps}</span>
             </li>
@@ -162,7 +162,7 @@ export function Demo() {
         </dl>
         <p className="demo-note">{demo.note}</p>
         <p className="sr-only" aria-live="polite">
-          {done.length > 0 && `${done.length} of ${sets.length} sets complete. ${demo.volumeLabel} ${volume} kg.${record >= 0 ? ` ${demo.prLabel}, ${formatKg(done[record].weight)} kg.` : ''}${finished ? ` ${demo.finishedLabel}` : ''}`}
+          {done.length > 0 && `${done.length} of ${sets.length} sets complete. ${demo.volumeLabel} ${volume} kg.${record >= 0 ? ` ${demo.recordLabel}, ${formatKg(done[record].weight)} kg for ${done[record].reps}.` : ''}${finished ? ` ${demo.finishedLabel}` : ''}`}
         </p>
       </div>
       <span className="demo-ghost figure" ref={flying} aria-hidden="true" />

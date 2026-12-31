@@ -13,7 +13,7 @@ interface Visit {
   /** Whether they touched the bar at all. */
   loaded: boolean;
   sets: readonly LoggedSet[];
-  /** The set that got the PR mark, if one did. */
+  /** The set that got the record's mark, if one did. */
   record: LoggedSet | null;
 }
 

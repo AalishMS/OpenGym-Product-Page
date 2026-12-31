@@ -1,7 +1,72 @@
 // Summarized from published GitHub releases and their linked commit comparisons.
 // Saved fallback when the public GitHub API is unavailable. Newest first.
-export const releasesCheckedAt = '2026-12-22';
+export const releasesCheckedAt = '2026-12-31';
 export const releases = [
+  {
+    version: 'v1.0.35+36',
+    date: '2026-12-31',
+    title: 'One rule for records.',
+    changes: [
+      'Count records by one rule on every screen: more weight, more reps, a higher estimated 1RM, or a longer hold. Sets of more than 12 reps count too, so your record counts may change.',
+      'Finish a workout without starting its timer, and be asked for a missing weight instead of logging 0 kg.',
+      'Replace, rename, move, or delete an exercise from Edit exercise, in a shorter menu.',
+      'Step the weight on the keypad by what suits each exercise, and use its RPE keys.',
+      'Find exercises by everyday names like OHP, with the closest match suggested for a typo.',
+      'See an open workout once on Home, with its clock, and every plan you trained this week ticked.',
+      'See records grouped by workout, and weights exactly as you logged them.',
+      'Open Stats on your last workout’s first exercise, with a training calendar that starts at your first workout.',
+      'Start a new install with your region’s units and first day of the week.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.35%2B36',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.34+35...v1.0.35+36',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.35%2B36/OpenGym-v1.0.35-36.apk',
+  },
+  {
+    version: 'v1.0.34+35',
+    date: '2026-12-29',
+    title: 'A Coach that reads your log.',
+    changes: [
+      'Let the Coach read your training log, answer with charts, copy programs from photos, and help mid-workout.',
+      'Keep one accent color in every workout instead of each plan’s color, with a new setting.',
+      'Keep a workout open when the Coach adds a new split during it.',
+      'Keep the Coach in pounds after a restart, and keep what it knows about you when you sign in.',
+      'Stop the Coach from calling a new heaviest lift a stall, and let it see workouts without a timer.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.34%2B35',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.33+34...v1.0.34+35',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.34%2B35/OpenGym-v1.0.34-35.apk',
+  },
+  {
+    version: 'v1.0.33+34',
+    date: '2026-12-25',
+    title: 'Safer workouts and sign-in.',
+    changes: [
+      'Keep a set you are still typing when you leave the app, and edit a plan without undoing changes from another device.',
+      'See your account’s email before you sign in, and choose whether to add this device’s workouts to it.',
+      'Finish a workout without waiting for a slow sync, and save sets quickly however many workouts you have logged.',
+      'Get more accurate totals, records, and block programs for planks, light weights, and small gains.',
+      'Keep the weights you logged right when you swap an exercise or change its load type.',
+      'Choose whether to finish or discard an open workout when you delete its plan.',
+      'Restore a backup with more than five splits, and be told when no backup was saved.',
+      'See everything the Coach sends, and agree to it once more.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.33%2B34',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.31+32...v1.0.33+34',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.33%2B34/OpenGym-v1.0.33-34.apk',
+  },
+  {
+    version: 'v1.0.31+32',
+    date: '2026-12-23',
+    title: 'A far smaller download.',
+    changes: [
+      'Download a far smaller app that shows your theme from the first frame.',
+      'Start and sync faster, however many workouts you have logged.',
+      'Search History and open Stats several times faster with a long history.',
+    ],
+    url: 'https://github.com/AalishMS/OpenGym/releases/tag/v1.0.31%2B32',
+    compare: 'https://github.com/AalishMS/OpenGym/compare/v1.0.30+31...v1.0.31+32',
+    apkUrl: 'https://github.com/AalishMS/OpenGym/releases/download/v1.0.31%2B32/OpenGym-v1.0.31-32.apk',
+  },
   {
     version: 'v1.0.30+31',
     date: '2026-12-22',

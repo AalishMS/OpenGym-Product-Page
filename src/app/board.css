@@ -462,6 +462,11 @@ button.og-row:hover {
   white-space: nowrap;
 }
 
+/* Wraps where cutting it short would lose figures shown nowhere else. */
+.og-row__detail--whole {
+  white-space: normal;
+}
+
 .og-row__figures {
   display: flex;
   gap: 18px;
