@@ -33,13 +33,15 @@ import {
   catalogOf,
   completedSessions,
   liveSplits,
+  openDrafts,
   plansOf,
   progressOf,
   setsDone,
   unfinishedWorkouts,
   weeksOf,
 } from './selectors';
-import { withAddedSet } from './sessionDraft';
+import { durationOf } from '../screens/describe';
+import { savedDuration, shownMinutes, withAddedSet } from './sessionDraft';
 import { getState, openAccount, refresh, type AccountData } from './store';
 import type { BlockRow, ExerciseDefinitionRow, PlanRow, SessionRow, SplitRow, TableName } from './types';
 
@@ -381,6 +383,44 @@ describe.skipIf(!reachable)('an account on a real server', () => {
     await deleteSession(id);
     expect(completedSessions(data(), splitId)).toEqual([]);
     expect(data().sessions[id].deleted_at).not.toBeNull();
+  });
+
+  it('corrects a workout finished without its timer, which still has no start and no duration', async () => {
+    const splitId = activeSplitId(data())!;
+    const [push] = plansOf(data(), splitId);
+    const weekId = progressOf(data(), push.id)!.active_week_id;
+    const id = crypto.randomUUID();
+    const row = (isCompleted: boolean, done: boolean) => ({
+      id, user_id: userId, split_id: splitId, plan_id: push.id, training_week_id: weekId, plan_name: push.name, week_number: 1,
+      date: '2026-12-01T17:30:00.000Z',
+      data: {
+        trainingSchemaVersion: 1, trainingWeekId: weekId, completionTransition: null, id, date: '2026-12-01T18:30:00.000',
+        planName: push.name, planId: push.id, weekNumber: 1,
+        exercises: [{ name: 'Bench Press', exerciseId: 'builtin:bench-press', sets: [{ reps: 5, weight: 70, rpe: null, note: null, done }], note: null }],
+        updatedAt: null, deletedAt: null, splitId, isCompleted, startedAt: null, timerStartedAt: null, durationSeconds: null, planExerciseIds: null,
+      },
+      updated_at: new Date().toISOString(), deleted_at: null,
+    });
+    const sync = async (...state: [isCompleted: boolean, done: boolean]) => {
+      expect((await supabase.from('workout_sessions').upsert(row(...state))).error).toBeNull();
+      await refresh();
+    };
+    await sync(false, false);
+    expect(openDrafts(data(), splitId)).toEqual([]);
+    await sync(false, true);
+    expect(openDrafts(data(), splitId).map((session) => session.id)).toEqual([id]);
+    await sync(true, true);
+    expect(openDrafts(data(), splitId)).toEqual([]);
+
+    const opened = data().sessions[id];
+    await updateSession(id, {
+      exercises: opened.data.exercises,
+      date: new Date(2026, 11, 2, 7, 15, 0),
+      durationSeconds: savedDuration(shownMinutes(durationOf(opened)), durationOf(opened)),
+    });
+    const { data: saved } = await supabase.from('workout_sessions').select('data').eq('user_id', userId).eq('id', id).single();
+    expect(saved!.data).toMatchObject({ date: '2026-12-02T07:15:00.000', startedAt: null, durationSeconds: null });
+    await deleteSession(id);
   });
 
   it('keeps a newer edit from another device', async () => {

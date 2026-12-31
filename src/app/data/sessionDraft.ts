@@ -34,3 +34,15 @@ export function withAddedSet(exercise: LoggedExercise, fallbackReps: number): Lo
     ...(Object.keys(kept).length > 0 ? { adjustments: kept } : {}),
   } as LoggedExercise;
 }
+
+/**
+ * The seconds to save for a duration shown as [minutes]. An untouched one
+ * keeps its exact stored seconds. A workout finished without its timer has
+ * none, and stays that way: 0 minutes is no duration, never one of 0.
+ */
+export function savedDuration(minutes: number | null, openedSeconds: number | null): number | null {
+  if (minutes === shownMinutes(openedSeconds)) return openedSeconds;
+  return minutes ? minutes * 60 : null;
+}
+
+export const shownMinutes = (seconds: number | null) => (seconds === null ? null : Math.round(seconds / 60));

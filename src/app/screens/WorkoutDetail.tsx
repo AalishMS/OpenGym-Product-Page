@@ -5,7 +5,7 @@ import { ChangedElsewhere, deleteSession, editedSession, messageOf, updateSessio
 import { entryModeOf, shownEntry, storedEntry } from '../data/loadMode';
 import { canonical } from '../data/planDraft';
 import { sessionDate, sessionPlace } from '../data/selectors';
-import { withAddedSet } from '../data/sessionDraft';
+import { savedDuration, shownMinutes, withAddedSet } from '../data/sessionDraft';
 import { recordTitle, sessionStatistics, type RecordAchievement } from '../data/stats';
 import type { LoggedExercise, LoggedSet, SessionRow } from '../data/types';
 import { countOf, formatFullDay, formatLoad, formatMinutes, formatTime } from '../lib/format';
@@ -98,7 +98,7 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
       exercises: (session.data.exercises ?? []).map((exercise) => ({ ...exercise, sets: exercise.sets.map((set) => ({ ...set })) })),
       date: dateValue(date),
       time: formatTime(date),
-      minutes: duration === null ? null : Math.round(duration / 60),
+      minutes: shownMinutes(duration),
     });
   };
 
@@ -121,13 +121,11 @@ export function WorkoutDetail({ sessionId, embedded = false }: { sessionId: stri
     }
     // Untouched fields keep their exact stored values, seconds included.
     const openedDate = sessionDate(draft.opened);
-    const openedDuration = durationOf(draft.opened);
     const sameMoment = draft.date === dateValue(openedDate) && draft.time === formatTime(openedDate);
-    const sameLength = draft.minutes === (openedDuration === null ? null : Math.round(openedDuration / 60));
     const edit = {
       exercises: draft.exercises,
       date: sameMoment ? openedDate : new Date(year, month - 1, day, hour, minute, 0),
-      durationSeconds: sameLength ? openedDuration : draft.minutes === null ? null : draft.minutes * 60,
+      durationSeconds: savedDuration(draft.minutes, durationOf(draft.opened)),
     };
     setBusy(true);
     try {
