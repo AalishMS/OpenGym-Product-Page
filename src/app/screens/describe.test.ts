@@ -35,4 +35,14 @@ describe('the other bests of a record', () => {
     expect(describeOtherBests([best('estimatedOneRepMax', 99.17), best('repBest', 85, 5)], 'kg')).toBe('Also estimated 1RM 99.2 kg, 5-rep best 85 kg');
     expect(describeOtherBests([best('repBest', -10, 8)], 'kg')).toBe('Also 8-rep best 10 kg assist');
   });
+
+  it('name the set of most reps done with weight, and only the reps otherwise', () => {
+    const mostReps = (setWeight: number) =>
+      ({ type: 'mostReps', value: 13, previousValue: 12, reps: null, setWeight, setReps: 13 }) as RecordAchievement;
+    const estimate = { type: 'estimatedOneRepMax', value: 98, reps: null } as RecordAchievement;
+    expect(describeOtherBests([estimate, mostReps(70)], 'kg')).toBe('Also estimated 1RM 98 kg, most reps 70 kg × 13');
+    expect(describeRecord(mostReps(0), 'kg')).toBe('13 reps');
+    expect(describeRecord(mostReps(-20), 'kg')).toBe('13 reps');
+    expect(describePrevious(mostReps(70), 'kg')).toBe('12 reps');
+  });
 });

@@ -61,7 +61,7 @@ export function recordTitle(type: RecordType, reps?: number | null): string {
   }
 }
 
-/** Epley is trusted to 12 reps; 13–20 read as 12; longer sets give no estimate. */
+/** Epley is trusted to 12 reps; longer sets read as 12, and give a trend no estimate past 20. */
 const kEpleyMaxReps = 12;
 const kEstimateMaxReps = 20;
 
@@ -69,11 +69,17 @@ type SetLike = Pick<LoggedSet, 'reps' | 'weight'>;
 
 /** The estimated 1RM a set gives a trend. Needs added load. */
 export function estimatedOneRepMax(set: SetLike): number {
-  if (set.weight <= 0 || set.reps < 1 || set.reps > kEstimateMaxReps) return 0;
+  return set.reps > kEstimateMaxReps ? 0 : recordOneRepMax(set);
+}
+/**
+ * The estimated 1RM a set gives a record: a longer set counts as its first 12
+ * reps, at any length, so one more rep never loses a record. It leaves that
+ * same bar for later workouts, or repeating it would be a record every time.
+ */
+export function recordOneRepMax(set: SetLike): number {
+  if (set.weight <= 0 || set.reps < 1) return 0;
   return set.weight * (1 + Math.min(set.reps, kEpleyMaxReps) / 30);
 }
-/** The estimated 1RM a set gives a record: 1–12 reps only. */
-const recordOneRepMax = (set: SetLike) => (set.reps > kEpleyMaxReps ? 0 : estimatedOneRepMax(set));
 /** Assistance is not load: it adds nothing to volume, like bodyweight. */
 export const loadOf = (set: SetLike) => (set.weight > 0 ? set.weight : 0);
 export const assistanceOf = (set: SetLike) => (set.weight < 0 ? -set.weight : 0);
@@ -190,9 +196,9 @@ export interface RecordEvent {
   exerciseId: string;
   session: SessionRow;
   /**
-   * Every best the lift beat: heaviest weight, most reps, longest hold,
-   * estimated 1RM, then its rep bests. The record is known by the first, whose
-   * set carries the trophy.
+   * Every best the lift beat: heaviest weight, most reps at bodyweight,
+   * longest hold, estimated 1RM, most reps with weight or assistance, then its
+   * rep bests. The record is known by the first, whose set carries the trophy.
    */
   achievements: RecordAchievement[];
 }
@@ -209,8 +215,12 @@ interface PerformedLift {
   sets: PerformedSet[];
 }
 
+/** On a tie the set with more reps did more: 70 kg × 13 beside 70 kg × 12 for one. Then the first wins. */
 const top = (sets: PerformedSet[], measure: (set: PerformedSet) => number) =>
-  sets.reduce((a, b) => (measure(b) > measure(a) ? b : a));
+  sets.reduce((a, b) => {
+    const gain = measure(b) - measure(a);
+    return gain > 0 || (gain === 0 && b.reps > a.reps) ? b : a;
+  });
 const achievement = (
   set: PerformedSet,
   type: RecordType,
@@ -273,6 +283,21 @@ class RecordState {
     return result.sort((a, b) => a.reps - b.reps);
   }
 
+  /**
+   * The longest set with more reps than any before it, at no less than the
+   * weight of the longest there was: 70 kg × 13 after 70 kg × 12, but not
+   * 40 kg × 14 after that. Shorter sets that qualify count, so a longer,
+   * lighter set can't hide one. On equal reps the heavier set wins.
+   */
+  private static mostRepsOf(sets: PerformedSet[], bests: Map<number, number>): RecordAchievement[] {
+    if (bests.size === 0) return [];
+    const longest = Math.max(...bests.keys());
+    const longer = sets.filter((set) => set.reps > longest && !beats(bests.get(longest)!, set.weight));
+    if (longer.length === 0) return [];
+    const most = longer.reduce((a, b) => (b.reps > a.reps || (b.reps === a.reps && b.weight > a.weight) ? b : a));
+    return [achievement(most, 'mostReps', most.reps, longest)];
+  }
+
   /** What a lift beat, in the order [RecordEvent.achievements] promises. */
   achievements(lift: PerformedLift): RecordAchievement[] {
     if (lift.timed) {
@@ -290,10 +315,12 @@ class RecordState {
         result.push(achievement(heaviest, 'heaviestWeight', heaviest.weight, this.heaviestWeight));
       }
     }
+    let mostAtBodyweight = false;
     if (bodyweight.length > 0) {
       const most = top(bodyweight, (set) => set.reps);
       if (this.mostReps !== null && most.reps > this.mostReps) {
         result.push(achievement(most, 'mostReps', most.reps, this.mostReps));
+        mostAtBodyweight = true;
       }
     }
     if (weighted.length > 0) {
@@ -301,12 +328,15 @@ class RecordState {
       if (this.estimatedOneRepMax !== null && beats(recordOneRepMax(strongest), this.estimatedOneRepMax)) {
         result.push(achievement(strongest, 'estimatedOneRepMax', recordOneRepMax(strongest), this.estimatedOneRepMax));
       }
-      for (const set of RecordState.repBestSets(weighted, this.repBests)) {
-        result.push(achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.repBests, set.reps)!, set.reps));
-      }
+    }
+    // No help is the least help, so bodyweight sets join the assisted ones once there is assisted history to beat.
+    const assistedSets = [...assisted, ...(this.assistedRepBests.size > 0 ? bodyweight : [])];
+    result.push(...RecordState.mostRepsOf(weighted, this.repBests));
+    if (!mostAtBodyweight) result.push(...RecordState.mostRepsOf(assistedSets, this.assistedRepBests));
+    for (const set of RecordState.repBestSets(weighted, this.repBests)) {
+      result.push(achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.repBests, set.reps)!, set.reps));
     }
     // Less help for the same reps is a rep best; no help at all beats any help.
-    const assistedSets = [...assisted, ...(this.assistedRepBests.size > 0 ? bodyweight : [])];
     for (const set of RecordState.repBestSets(assistedSets, this.assistedRepBests)) {
       result.push(
         achievement(set, 'repBest', set.weight, RecordState.bestForAtLeast(this.assistedRepBests, set.reps)!, set.reps),

@@ -38,7 +38,7 @@ export function describeSet(set: Pick<LoggedSet, 'reps' | 'weight'>, unit: Weigh
   return `${formatLoad(set.weight, unit)} × ${set.reps}`;
 }
 
-/** A best as a value to read beside its title. */
+/** A best as a value to read beside its title. Most reps with weight names its set, since reps alone don't say the load. */
 export function describeRecord(record: RecordAchievement, unit: WeightUnit): string {
   switch (record.type) {
     case 'estimatedOneRepMax':
@@ -48,7 +48,7 @@ export function describeRecord(record: RecordAchievement, unit: WeightUnit): str
     case 'repBest':
       return formatLoad(record.value, unit);
     case 'mostReps':
-      return `${record.value} reps`;
+      return record.setWeight > 0 ? describeSet({ weight: record.setWeight, reps: record.setReps }, unit, false) : `${record.value} reps`;
     case 'longestHold':
       return formatHold(record.value);
   }
@@ -72,8 +72,11 @@ export function describePrevious(record: RecordAchievement, unit: WeightUnit): s
 
 /** The bests a record holds besides the one it is known by: `Also estimated 1RM 99.2 kg, 5-rep best 85 kg`. */
 export function describeOtherBests(others: readonly RecordAchievement[], unit: WeightUnit): string {
-  const bests = others.map((best) => `${recordTitle(best.type, best.reps)} ${describeRecord(best, unit)}`).join(', ');
-  return `Also ${bests.charAt(0).toLowerCase()}${bests.slice(1)}`;
+  const bests = others.map((best) => {
+    const title = recordTitle(best.type, best.reps);
+    return `${title.charAt(0).toLowerCase()}${title.slice(1)} ${describeRecord(best, unit)}`;
+  });
+  return `Also ${bests.join(', ')}`;
 }
 
 /** The movements of a workout or plan as one line: `Bench Press, Row, Curl +2`. */
