@@ -6,6 +6,7 @@ import {
   blockStatistics,
   estimatedOneRepMax,
   exerciseProgress,
+  liftSummaries,
   recordEvents,
   sessionStatistics,
   weeklyTraining,
@@ -204,6 +205,33 @@ describe('exercise progress', () => {
   it('omits estimated 1RM points when no set is valid for estimation', () => {
     const progress = exerciseProgress(catalog, [session('invalid', local(2026, 8, 1), [set(100, 25), set(0, 5)])], bench, 'estimatedOneRepMax');
     expect(progress.points).toEqual([]);
+  });
+});
+
+describe('lift summaries', () => {
+  const workout = (id: string, date: Date, lifts: [name: string, exerciseId: string][]) => {
+    const row = session(id, date, []);
+    row.data.exercises = lifts.map(([name, exerciseId]) => ({ name, exerciseId, sets: [set(60, 5)], note: null }));
+    return row;
+  };
+  const squat: [string, string] = ['Squat', 'builtin:squat'];
+  const calves: [string, string] = ['Calf Raise', 'builtin:calf-raise'];
+  const press: [string, string] = ['Bench Press', bench];
+  const curl: [string, string] = ['Bicep Curl', 'builtin:bicep-curl'];
+  const names = (sessions: SessionRow[]) => liftSummaries(catalog, sessions, 'bestWeight').map((lift) => lift.exerciseName);
+
+  it('list the last workout first, in the order it was done', () => {
+    const legs = workout('legs', local(2026, 8, 5), [squat, calves]);
+    const push = workout('push', local(2026, 8, 8), [press, curl]);
+    expect(names([legs, push])).toEqual(['Bench Press', 'Bicep Curl', 'Squat', 'Calf Raise']);
+    // A lift in both is placed by the later one.
+    expect(names([legs, workout('push', local(2026, 8, 8), [press, calves])])).toEqual(['Bench Press', 'Calf Raise', 'Squat']);
+  });
+
+  it('keep two workouts of one day apart', () => {
+    const morning = workout('a', new Date(2026, 7, 8, 7), [squat, calves]);
+    const evening = workout('b', new Date(2026, 7, 8, 19), [press, curl]);
+    expect(names([evening, morning])).toEqual(['Bench Press', 'Bicep Curl', 'Squat', 'Calf Raise']);
   });
 });
 
