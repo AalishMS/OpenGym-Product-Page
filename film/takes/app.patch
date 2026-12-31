@@ -15,6 +15,23 @@ diff -ruN a/lib/models/workout_session.dart b/lib/models/workout_session.dart
      return accumulated + (delta < 0 ? 0 : delta);
    }
  
+diff -ruN a/lib/providers/coach_provider.dart b/lib/providers/coach_provider.dart
+--- a/lib/providers/coach_provider.dart
++++ b/lib/providers/coach_provider.dart
+@@ -1,3 +1,4 @@
++import 'package:gymapp/utils/film_clock.dart';
+ import 'dart:async';
+ import 'dart:convert';
+ 
+@@ -419,7 +420,7 @@
+       id: id ?? (_chatId ??= _uuid.v4()),
+       splitId: split,
+       title: CoachProfile.clean(question.text, 80) ?? 'Chat',
+-      updatedAt: DateTime.now(),
++      updatedAt: filmNow(),
+       entries: [
+         for (final entry in lines.skip(
+           lines.length > maxSavedEntries ? lines.length - maxSavedEntries : 0,
 diff -ruN a/lib/providers/update_provider.dart b/lib/providers/update_provider.dart
 --- a/lib/providers/update_provider.dart
 +++ b/lib/providers/update_provider.dart
@@ -49,7 +66,7 @@ diff -ruN a/lib/providers/workout_controller.dart b/lib/providers/workout_contro
    Timer? _ticker;
  
    /// True when replaying training progress on entry failed.
-@@ -473,7 +474,7 @@
+@@ -501,7 +502,7 @@
    void _syncTicker(WorkoutSession session) {
      if (session.isTimerRunning) {
        _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
@@ -58,6 +75,15 @@ diff -ruN a/lib/providers/workout_controller.dart b/lib/providers/workout_contro
        });
      } else {
        _ticker?.cancel();
+@@ -1151,7 +1152,7 @@
+     WorkoutSession edited,
+   ) =>
+       !WorkoutToday.isBegun(before) && WorkoutToday.isBegun(edited)
+-          ? edited.copyWith(date: DateTime.now())
++          ? edited.copyWith(date: filmNow())
+           : edited;
+ 
+   /// Applies [edit] to the workout and saves; returns the workout as it was,
 diff -ruN a/lib/providers/workout_controller_timer.dart b/lib/providers/workout_controller_timer.dart
 --- a/lib/providers/workout_controller_timer.dart
 +++ b/lib/providers/workout_controller_timer.dart
@@ -76,9 +102,9 @@ diff -ruN a/lib/screens/dashboard_screen.dart b/lib/screens/dashboard_screen.dar
 @@ -1,3 +1,4 @@
 +import 'package:gymapp/utils/film_clock.dart';
  import 'package:flutter/material.dart';
+ import 'package:lucide_icons_flutter/lucide_icons.dart';
  import 'package:provider/provider.dart';
- 
-@@ -127,7 +128,7 @@
+@@ -140,7 +141,7 @@
                          sessions,
                          splitId,
                          firstDayOfWeek,
@@ -95,7 +121,7 @@ diff -ruN a/lib/screens/home_screen.dart b/lib/screens/home_screen.dart
  import 'dart:async';
  
  import 'package:flutter/material.dart';
-@@ -387,7 +388,7 @@
+@@ -325,7 +326,7 @@
      ], () => PlanStat.compute(plans, sessions));
      final statsByIndex = {for (final stat in stats) stat.planIndex: stat};
      final nextIndex = PlanStat.nextInRotation(stats, plans.length);
@@ -103,7 +129,7 @@ diff -ruN a/lib/screens/home_screen.dart b/lib/screens/home_screen.dart
 +    final today = filmNow();
      final firstDayOfWeek = SettingsProvider.weekStartOf(context);
      final weekStart = startOfWeek(today, firstDay: firstDayOfWeek);
-     final trainedDays = {
+     final trainedPlans = {
 diff -ruN a/lib/screens/stats_screen.dart b/lib/screens/stats_screen.dart
 --- a/lib/screens/stats_screen.dart
 +++ b/lib/screens/stats_screen.dart
@@ -112,7 +138,7 @@ diff -ruN a/lib/screens/stats_screen.dart b/lib/screens/stats_screen.dart
  import 'dart:math' as math;
  
  import 'package:flutter/foundation.dart';
-@@ -331,7 +332,7 @@
+@@ -345,7 +346,7 @@
      // the user's chosen day.
      final firstDayOfWeek = SettingsProvider.weekStartOf(context);
      final thisWeek = StatisticsAnalyticsService.startOfWeek(
@@ -153,18 +179,18 @@ diff -ruN a/lib/services/coach/coach_context_builder.dart b/lib/services/coach/c
 @@ -1,3 +1,4 @@
 +import 'package:gymapp/utils/film_clock.dart';
  import '../../data/exercise_library.dart';
+ import '../../models/coach_profile.dart';
  import '../../models/coach_proposal.dart';
- import '../../models/set.dart' as gym;
-@@ -110,7 +111,7 @@
-     int maxSplits = 5,
-     DateTime? now,
+@@ -212,7 +213,7 @@
+     Map<String, CoachBlockPlace> blocks = const {},
+     WorkoutSession? liveWorkout,
    }) {
 -    final today = now ?? DateTime.now();
 +    final today = now ?? filmNow();
+     final unit = normalizeWeightUnit(weightUnit);
      final splitPlans = [
        for (final plan in plans)
-         if (plan.deletedAt == null && plan.splitId == split.id) plan,
-@@ -174,7 +175,7 @@
+@@ -312,7 +313,7 @@
      Iterable<WorkoutSession> sessions, {
      DateTime? now,
    }) {
@@ -190,7 +216,7 @@ diff -ruN a/lib/services/hive_service.dart b/lib/services/hive_service.dart
  
        // Safety backup (recovery net) BEFORE we clear/re-key anything.
        final plansBackup = _plansBox.values.map((p) => p.toJson()).toList();
-@@ -1379,7 +1380,7 @@
+@@ -1365,7 +1366,7 @@
      String? splitId, {
      int firstDayOfWeek = DateTime.monday,
    }) {
@@ -207,7 +233,7 @@ diff -ruN a/lib/services/live_session_index.dart b/lib/services/live_session_ind
  import 'dart:async';
  
  import 'package:flutter/foundation.dart';
-@@ -42,7 +43,7 @@
+@@ -43,7 +44,7 @@
    }) {
      final running = LiveSessions.running(sessions);
      if (running != null) return running;
@@ -216,15 +242,15 @@ diff -ruN a/lib/services/live_session_index.dart b/lib/services/live_session_ind
      WorkoutSession? latest;
      for (final session in sessions) {
        final startedAt = session.startedAt;
-@@ -76,7 +77,7 @@
- /// cares which workout it is rather than its timer.
+@@ -77,7 +78,7 @@
+ /// reader that cares which workout it is rather than its timer.
  class LiveSessionIndex extends ChangeNotifier {
    /// `now` is the clock, replaceable so a test can move past the pause window.
 -  LiveSessionIndex(this._box, {this._now = DateTime.now, this._isStranded}) {
 +  LiveSessionIndex(this._box, {this._now = filmNow, this._isStranded}) {
      _scan();
      _subscription = _box.watch().listen(_onEvent);
-     ref = ValueNotifier<LiveRef?>(_refOf(live));
+     ref = ValueNotifier<LiveRef?>(_refOf(underway));
 diff -ruN a/lib/services/recovery_ledger.dart b/lib/services/recovery_ledger.dart
 --- a/lib/services/recovery_ledger.dart
 +++ b/lib/services/recovery_ledger.dart
@@ -341,7 +367,7 @@ diff -ruN a/lib/services/statistics_analytics_service.dart b/lib/services/statis
        firstDay: firstDayOfWeek,
      );
      final end = DateTime(current.year, current.month, current.day + 7);
-@@ -193,7 +194,7 @@
+@@ -192,7 +193,7 @@
      final weeks = period.weekCount;
      if (weeks == null) return eligible;
      final currentWeek = startOfWeek(
@@ -427,15 +453,15 @@ diff -ruN a/lib/services/workout_completion_service.dart b/lib/services/workout_
  import '../models/statistics.dart';
  import '../models/workout_session.dart';
  import 'hive_service.dart';
-@@ -49,7 +50,7 @@
-       throw StateError('Start the timer before logging this workout.');
+@@ -38,7 +39,7 @@
+       throw StateError('Mark a set done before logging this workout.');
      }
  
 -    final stoppedAt = now ?? DateTime.now();
 +    final stoppedAt = now ?? filmNow();
-     final finalDuration = draft.elapsedSeconds(stoppedAt);
-     final baseline = List<WorkoutSession>.unmodifiable(
-       (history ?? HiveService.getCompletedSessions(splitId: draft.splitId))
+     // Without the timer nobody measured it, so the log says nothing.
+     final finalDuration =
+         draft.hasStarted ? draft.elapsedSeconds(stoppedAt) : null;
 diff -ruN a/lib/services/workout_progression_service.dart b/lib/services/workout_progression_service.dart
 --- a/lib/services/workout_progression_service.dart
 +++ b/lib/services/workout_progression_service.dart
@@ -499,10 +525,10 @@ diff -ruN a/lib/utils/format.dart b/lib/utils/format.dart
 +++ b/lib/utils/format.dart
 @@ -1,3 +1,4 @@
 +import 'package:gymapp/utils/film_clock.dart';
- /// Small display formatters shared across screens.
- ///
- /// Weights are stored as `double` but are almost always whole numbers — showing
-@@ -22,7 +23,7 @@
+ /// Stopwatch-style elapsed time, expanding to hours only when needed.
+ String formatDuration(int totalSeconds) {
+   final safe = totalSeconds < 0 ? 0 : totalSeconds;
+@@ -12,7 +13,7 @@
  /// Sentence-case recency for interface copy: `Today`, `Yesterday`,
  /// `3 days ago`, `2 weeks ago`, `4 months ago`.
  String formatDaysAgo(DateTime date, {DateTime? now}) {
@@ -536,7 +562,7 @@ diff -ruN a/lib/widgets/home/training_snapshot.dart b/lib/widgets/home/training_
  import 'package:flutter/material.dart';
  import 'package:lucide_icons_flutter/lucide_icons.dart';
  
-@@ -40,7 +41,7 @@
+@@ -44,7 +45,7 @@
  
    @override
    Widget build(BuildContext context) {
@@ -553,15 +579,15 @@ diff -ruN a/lib/widgets/statistics/workout_heatmap.dart b/lib/widgets/statistics
  import 'dart:math' as math;
  
  import 'package:flutter/material.dart';
-@@ -107,7 +108,7 @@
+@@ -114,7 +115,7 @@
      final cell = math.min(step, column) - 4;
      final headerHeight = step + 4;
  
 -    final end = _calendarDate(now ?? DateTime.now());
 +    final end = _calendarDate(now ?? filmNow());
-     final start = end.subtract(
-       Duration(days: (weeks - 1) * 7 + (end.weekday - firstDayOfWeek) % 7),
-     );
+     final thisWeek = _weekStart(end);
+     final trained = <DateTime>[];
+     var firstWeek = thisWeek;
 diff -ruN a/lib/widgets/workout/workout_time_dialog.dart b/lib/widgets/workout/workout_time_dialog.dart
 --- a/lib/widgets/workout/workout_time_dialog.dart
 +++ b/lib/widgets/workout/workout_time_dialog.dart
@@ -582,7 +608,7 @@ diff -ruN a/lib/widgets/workout/workout_time_dialog.dart b/lib/widgets/workout/w
 diff -ruN a/test/film_test.dart b/test/film_test.dart
 --- a/test/film_test.dart
 +++ b/test/film_test.dart
-@@ -0,0 +1,307 @@
+@@ -0,0 +1,309 @@
 +import 'dart:convert';
 +import 'dart:io';
 +import 'dart:ui' as ui;
@@ -684,7 +710,7 @@ diff -ruN a/test/film_test.dart b/test/film_test.dart
 +  await g.up();
 +}
 +
-+Future<void> done() async => File('$out/$take.json').writeAsString(const JsonEncoder.withIndent(' ').convert(events));
++Future<void> done() async => File('$out/$take.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(events));
 +
 +class Phone extends StatelessWidget {
 +  const Phone({required this.child, super.key});
@@ -755,7 +781,7 @@ diff -ruN a/test/film_test.dart b/test/film_test.dart
 +    for (final name in ['com.aalishms.opengym/workout_timer_notification', 'dev.fluttercommunity.plus/package_info']) {
 +      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
 +        MethodChannel(name),
-+        (call) async => call.method == 'requestPermission' ? true : call.method == 'getAll' ? {'appName': 'OpenGym', 'packageName': 'com.aalishms.opengym', 'version': '1.0.33', 'buildNumber': '34'} : null,
++        (call) async => call.method == 'requestPermission' ? true : call.method == 'getAll' ? {'appName': 'OpenGym', 'packageName': 'com.aalishms.opengym', 'version': '1.0.35', 'buildNumber': '36'} : null,
 +      );
 +    }
 +    // Never reached: every request fails, as it does with no signal.
@@ -786,6 +812,8 @@ diff -ruN a/test/film_test.dart b/test/film_test.dart
 +        'theme_mode': mode == 'dark' ? 2 : 1,
 +        'accent_color': seed,
 +        'plan_colors_in_workouts': false,
++        'weight_unit': 'kg',
++        'week_starts_on': DateTime.monday,
 +        'intro_pending_v1': false,
 +        'guided_tour_pending_v1': false,
 +        'workout_gestures_hint_v1': false,
@@ -838,8 +866,8 @@ diff -ruN a/test/film_test.dart b/test/film_test.dart
 +    if (take == 'log' || take == 'look') {
 +      await film('start', find.text('Start workout'), 'Start workout', 60);
 +      await wait(t);
-+      await t.tap(find.text('Start'));
-+      await wait(t);
++      // Home's Start workout starts the clock as well.
++      expect(find.text('Start'), findsNothing);
 +      filmTime = filmTime.add(const Duration(minutes: 3, seconds: 41));
 +      await wait(t);
 +      const crops = {'table': table};
