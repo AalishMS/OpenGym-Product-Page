@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
 import { useMotionValueEvent, useSpring } from 'framer-motion';
 import { config } from '../config';
-import { CLOSE, ease, useFollowed } from '../follow';
+import { CLOSE, clamp, ease, useFollowed } from '../follow';
 import { typeAxes } from '../stage/plates';
 import { useMedia } from '../useMedia';
 import { AppMockup } from './AppMockup';
@@ -24,6 +24,21 @@ const chapterAt = (middle: number) => {
   return i + (middle - MIDDLES[i]) / (MIDDLES[i + 1] - MIDDLES[i]);
 };
 
+/** How far past halfway the page has to go, in chapters, before the phone turns. */
+const SLACK = 0.03;
+
+/**
+ * Which chapter the phone shows, going by the one it showed before. It changes
+ * a little past halfway between two texts, so a page left near the halfway
+ * point cannot flicker between them.
+ */
+const shownAt = (at: number, was: number) => {
+  let now = was;
+  while (now < last && at > now + 0.5 + SLACK) now++;
+  while (now > 0 && at < now - 0.5 - SLACK) now--;
+  return now;
+};
+
 /** How the phone stands while each chapter is read, and which side it stands on. */
 const POSES = [
   { side: 1, rx: 9, ry: -29, rz: 2.5 },
@@ -34,14 +49,24 @@ const POSES = [
 /** The first chapter is where the hero's dive comes out, so the phone comes up to meet it. */
 const ARRIVES = [-0.17, 0.02] as const;
 
-/** `dives` is whether the hero has a bar to dive into. Without one the phone simply stands there. */
-function poseAt(at: number, dives: boolean): Pose & { side: number; turned: number } {
-  // It goes round once between chapters, while one text leaves and the next comes in.
-  const turned = ease(0.3, 0.72, at) + ease(1.3, 1.72, at);
+/** Turns the phone in about three quarters of a second and never swings past the next chapter. */
+const TURN = { stiffness: 80, damping: 18, mass: 1, restDelta: 0.0005, restSpeed: 0.005 } as const;
+
+/**
+ * `at` is where the page is and `turn` is how far the phone has turned, both in
+ * chapters. `dives` is whether the hero has a bar to dive into. Without one the
+ * phone simply stands there.
+ */
+function poseAt(at: number, turn: number, dives: boolean): Pose & { side: number; turned: number } {
+  // It goes round once from each chapter to the next.
+  const turned = clamp(turn, 0, last);
   const i = Math.min(last - 1, Math.floor(turned));
   const between = (key: 'side' | 'rx' | 'ry' | 'rz') => POSES[i][key] + (POSES[i + 1][key] - POSES[i][key]) * (turned - i);
   const away = dives ? 1 - ease(...ARRIVES, at) : 0;
-  const near = at - Math.round(at);
+  // Measured from where the phone is, not from the nearest text: that changes at once halfway, and the phone would jump.
+  const near = clamp(at - turned, -0.6, 0.6);
+  const shown = Math.round(turned);
+  const settled = Math.abs(turned - shown) < 0.02;
   return {
     // It comes up in the middle of the opening and steps aside for the text.
     side: between('side') * (1 - 0.9 * away),
@@ -50,12 +75,16 @@ function poseAt(at: number, dives: boolean): Pose & { side: number; turned: numb
     ry: between('ry') + turned * 360 + near * 9 - away * 46,
     rz: between('rz'),
     z: -350 * Math.sin(Math.PI * (turned % 1)) - away * 1500,
-    // Apart while a chapter is read, closed again before the phone turns.
-    apart: at > last || (near > (at < 0.5 ? -0.005 : -0.18) && near < 0.2),
+    // Apart while a chapter is read, and closed for as long as the phone turns.
+    apart: settled && (at > last || (near > (shown === 0 ? -0.005 : -0.18) && near < 0.2)),
   };
 }
 
-/** One phone for all three chapters: it crosses the page and turns to its next screen on the way. */
+/**
+ * One phone for all three chapters: it crosses the page and turns to its next
+ * screen on the way. Scrolling only chooses the chapter. The turn is timed, so
+ * it always finishes, wherever the page stops.
+ */
 function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
   const [chapter, setChapter] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -64,10 +93,14 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
   const device = useRef<DeviceHandle>(null);
   const read = useFollowed(track, ({ top, view }) => chapterAt((view / 2 - top) / view));
   const at = useSpring(read, CLOSE);
+  const turn = useSpring(0, TURN);
+  /** The chapter the phone is turning to or stands at, once the page has been read. */
+  const chosen = useRef<number | null>(null);
 
-  const stand = (value: number) => {
+  const stand = () => {
+    const value = at.get();
     const hero = track.current!.closest('.story')!.previousElementSibling as HTMLElement;
-    const { side, turned, ...pose } = poseAt(value, !('still' in hero.dataset));
+    const { side, turned, ...pose } = poseAt(value, turn.get(), !('still' in hero.dataset));
     device.current?.pose(pose);
     const across = `translate3d(${(side * 23).toFixed(2)}vw, 0, 0)`;
     holder.current!.style.transform = across;
@@ -78,9 +111,18 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
     const now = Math.min(last, Math.round(turned));
     setChapter(now);
     // The first has to arrive first; the others start as their turn ends, so nobody meets an empty chart.
-    setPlaying(value - now > (now ? -0.27 : -0.16));
+    // One that plays goes on playing while the phone turns on to the next.
+    setPlaying(turned - now > -0.06 && (now > 0 || value > -0.16));
   };
   useMotionValueEvent(at, 'change', stand);
+  useMotionValueEvent(turn, 'change', stand);
+  useMotionValueEvent(read, 'change', (value) => {
+    const was = chosen.current;
+    chosen.current = was === null ? clamp(Math.round(value), 0, last) : shownAt(value, was);
+    // Someone who arrives further down the page finds the phone already turned.
+    if (was === null) turn.jump(chosen.current);
+    else if (chosen.current !== was) turn.set(chosen.current);
+  });
 
   return (
     <>
@@ -90,7 +132,7 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
       */}
       <i className="story-shadow" ref={shadow} />
       <div className="story-phone" ref={holder}>
-        <Device pose={poseAt(0, false)} ref={device}>
+        <Device pose={poseAt(0, 0, false)} ref={device}>
           <AppMockup screen={chapters[chapter].screen} play={playing} />
         </Device>
       </div>
