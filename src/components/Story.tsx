@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSS
 import { useMotionValueEvent, useSpring, type MotionValue } from 'framer-motion';
 import { config } from '../config';
 import { CLOSE, clamp, ease, useFollow, useFollowed, type Place } from '../follow';
+import { holdAt, holdPage, isHeld, isPassing, onRelease } from '../hold';
 import { typeAxes } from '../stage/plates';
 import { OPENS } from '../stage/shots';
 import { useMedia } from '../useMedia';
@@ -23,6 +24,9 @@ const FIRST = 1.25;
 
 /** Which chapter the page is at, with the halves between them where one changes to the next. */
 const chapterAt = ({ top, height, view }: Place) => (-top * STEPS) / Math.max(1, height - view) + 0.5 - FIRST;
+
+/** The middle of a chapter's stretch of the track, in steps from its top. */
+const homeOf = (chapter: number) => (chapter ? FIRST + chapter - 0.5 : FIRST / 2);
 
 /** How far past halfway the page has to go, in chapters, before the phone turns. */
 const SLACK = 0.03;
@@ -48,6 +52,12 @@ const POSES = [
 
 /** Turns the phone in about three quarters of a second and never swings past the next chapter. */
 const TURN = { stiffness: 80, damping: 18, mass: 1, restDelta: 0.0005, restSpeed: 0.005 } as const;
+
+/** How near its chapter the phone has to be, in chapters, for its turn to look done. What is left takes half as long again, and should not swallow a click. */
+const DONE = 0.01;
+
+/** How far into the hero's dive the page goes to its first chapter: the hero's words are gone by then, and the phone is not there yet. */
+const UNSEEN = 0.4;
 
 /** From how far into the hero's dive the first text slides in: with the last of it, once the cap has the screen. */
 const SLIDES = 0.88;
@@ -84,9 +94,11 @@ function poseAt(at: number, turn: number, dive: number, settled: boolean): Pose 
 /**
  * One phone for all three chapters: it crosses the page and turns to its next
  * screen on the way. Scrolling only chooses the chapter. The turn is timed, so
- * it always finishes, wherever the page stops. The texts are pinned with it, and
- * each comes and goes with the turn. The first of them, and the phone itself,
- * arrive with the hero's `dive`. `onArrive` hears which text has come.
+ * it always finishes, wherever the page stops. The page is held meanwhile, at the
+ * middle of the chapter it turns to, so every chapter is as far from the next and
+ * none is skipped. The texts are pinned with the phone, and each comes and goes
+ * with the turn. The first of them, and the phone itself, arrive with the hero's
+ * `dive`. `onArrive` hears which text has come.
  */
 function TurningPhone({ track, texts, dive, onArrive }: {
   track: RefObject<HTMLElement | null>;
@@ -104,6 +116,10 @@ function TurningPhone({ track, texts, dive, onArrive }: {
   const turn = useSpring(0, TURN);
   /** The chapter the phone is turning to or stands at, once the page has been read. */
   const chosen = useRef<number | null>(null);
+  /** Lets the page scroll again, while it is held for a turn. */
+  const letGo = useRef<(() => void) | null>(null);
+  /** How far the dive had come before. */
+  const dived = useRef(dive.get());
   /** What each text was last given. */
   const shown = useRef<string[]>([]);
   /** The chapter that was last on the screen, and whether it played. */
@@ -156,13 +172,56 @@ function TurningPhone({ track, texts, dive, onArrive }: {
   useMotionValueEvent(at, 'change', stand);
   useMotionValueEvent(turn, 'change', stand);
   useMotionValueEvent(dive, 'change', stand);
-  useMotionValueEvent(read, 'change', (value) => {
+  /** Where the page is at the middle of a chapter, or null while it is outside the story, where not everything is pinned. */
+  const placeOf = (to: number) => {
+    const { top, height } = track.current!.getBoundingClientRect();
+    const length = height - document.documentElement.clientHeight;
+    return top > 0 || -top > length ? null : window.scrollY + top + (homeOf(to) * length) / STEPS;
+  };
+
+  /** Turns to the chapter the page is at. One turn at a time: until the page is let go, it stays with the last. */
+  const choose = () => {
     const was = chosen.current;
-    chosen.current = was === null ? clamp(Math.round(value), 0, last) : shownAt(value, was);
-    // Someone who arrives further down the page finds the phone already turned.
-    if (was === null) turn.jump(chosen.current);
-    else if (chosen.current !== was) turn.set(chosen.current);
+    if (was === null) {
+      // Someone who arrives further down the page finds the phone already turned.
+      chosen.current = clamp(Math.round(read.get()), 0, last);
+      turn.jump(chosen.current);
+      return;
+    }
+    if (isHeld() && !isPassing()) return;
+    const now = shownAt(read.get(), was);
+    if (now === was) return;
+    chosen.current = now;
+    // A jump goes on to where it was sent. Outside the story, or with the phone there already, there is nothing to wait for.
+    const home = isPassing() || turn.get() === now ? null : placeOf(now);
+    if (home !== null) {
+      letGo.current = holdPage();
+      // At once, and not when the phone is there: it leans with the page, and this way that is part of its turn.
+      if (dive.get() === 1) holdAt(home);
+    }
+    turn.set(now);
+    if (home === null) letGo.current?.();
+  };
+  useMotionValueEvent(read, 'change', choose);
+  useMotionValueEvent(turn, 'change', (turned) => {
+    if (Math.abs(turned - chosen.current!) < DONE) letGo.current?.();
   });
+  useMotionValueEvent(dive, 'change', (through) => {
+    const leaves = dived.current < UNSEEN && through >= UNSEEN;
+    dived.current = through;
+    if (!leaves || !isHeld() || isPassing()) return;
+    const home = placeOf(chosen.current ?? 0);
+    if (home !== null) holdAt(home);
+  });
+  useEffect(() => {
+    // Where the page is decides: something may have sent it elsewhere while it was held.
+    const forget = onRelease(choose);
+    return () => {
+      forget();
+      letGo.current?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `choose` only uses refs and motion values
+  }, []);
   useEffect(() => {
     // Nothing has moved yet, so the texts go by where the page is, or the wrong one would show for a frame.
     const { top, height } = track.current!.getBoundingClientRect();

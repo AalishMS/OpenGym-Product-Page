@@ -31,7 +31,7 @@ Use two-space indentation, single-quoted imports and strings, semicolons, and tr
 - The server renders each section finished. A section that animates starts over after hydration, behind `useMedia('(prefers-reduced-motion: no-preference)')`, so reduced motion and no-script visitors never see an unfinished state.
 - A figure or headline that names a load is as heavy as that load: use `typeAxes` from `src/stage/plates.ts`.
 - Per-frame values go on the element that uses them. A custom property set higher up restyles everything below it on every frame.
-- Read the scroll position through `src/follow.ts` instead of adding scroll listeners or measuring on every frame, and never take over the scrolling itself.
+- Read the scroll position through `src/follow.ts` instead of adding scroll listeners or measuring on every frame. The page scrolls by itself and no script moves it, except `src/hold.ts`: while the dive or a turn plays it keeps the page in place, at the middle of the chapter it turns to, and only while everything on the screen is pinned, so nothing is seen to move. Home, End and links within the page pass.
 - Animate with `transform` and `opacity`, or run a transition once: tying a font's weight or a layout property to the scroll makes phones skip frames.
 - Easing the weight of type is a new cut of the typeface, a layout and a redraw on every step. Keep it to titles (`Title.tsx`), once each and in the twelve steps of `--cuts`; the largest figures change at once. A line that gets heavier gets wider too, so it reserves its loaded width and never pushes at its neighbours.
 - Work that only someone who has stopped can see (the history playing, its pictures loading) waits for `whenCalm` in `src/follow.ts`.

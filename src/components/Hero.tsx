@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { animate, useMotionValueEvent, type MotionValue } from 'framer-motion';
 import { ease, useFollow, type Place } from '../follow';
+import { holdAt, holdPage, watchJumps } from '../hold';
 import { useReducedMotion } from '../useReducedMotion';
 import { useReleaseData } from '../releaseContext';
 import { LOAD_STEP, BAR_KG, MAX_LOAD, clampLoad, formatKg, platesPerSide } from '../stage/plates';
@@ -47,9 +48,11 @@ const FURTHEST = 48;
 /**
  * The first screen, and the walk round the bar into its end cap. Scrolling only
  * chooses between the two ends of that walk, and a timer plays it, so it takes
- * one scroll and cannot be left half way. The cap is a way through: the next
- * section, `beyond`, lies over this one and shows only inside the cap, until it
- * fills the screen. `dive` is how far along the camera is, from 0 to 1.
+ * one scroll and cannot be left half way. The page is held meanwhile, or someone
+ * who scrolls on would be past the next section before it opens. The cap is a way
+ * through: the next section, `beyond`, lies over this one and shows only inside
+ * the cap, until it fills the screen. `dive` is how far along the camera is, from
+ * 0 to 1.
  */
 export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | null>; dive: MotionValue<number> }) {
   const { config } = useReleaseData();
@@ -77,6 +80,8 @@ export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | n
   /** Whether the page has left the first screen, which is where the camera is or is going. */
   const through = useRef(false);
   const playing = useRef<{ stop: () => void } | null>(null);
+  /** Lets the page scroll again, while it is held for the dive. */
+  const letGo = useRef<(() => void) | null>(null);
   /** Whether the next place the page is found in is where someone arrives, and not where they scrolled to. */
   const arriving = useRef(true);
   const wasLive = useRef(false);
@@ -175,10 +180,18 @@ export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | n
     element.style.setProperty('--words-wait', `${inwards ? 0 : Math.max(0, seconds - WORDS).toFixed(2)}s`);
     if (inwards) element.dataset.through = '';
     else delete element.dataset.through;
+    const before = letGo.current;
     if (!cut) {
-      playing.current = animate(dive, Number(inwards), { duration: seconds, ease: 'easeInOut' });
+      // The new hold comes first, so that turning round half way does not let the page go in between.
+      const release = holdPage();
+      letGo.current = release;
+      before?.();
+      // The way back begins just short of the top, and nothing else would take the page there.
+      if (!inwards) holdAt(0);
+      playing.current = animate(dive, Number(inwards), { duration: seconds, ease: 'easeInOut', onComplete: release });
       return;
     }
+    before?.();
     dive.jump(Number(inwards));
     aim(true);
     reveal();
@@ -227,9 +240,11 @@ export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | n
       through.current = false;
       delete element.dataset.through;
       if (!gone.current.still) dive.jump(0);
+      letGo.current?.();
     };
   }, [dive, reduced]);
 
+  useEffect(watchJumps, []);
   useEffect(() => watchWheel(() => !through.current && -place.current.top <= reach()), []);
 
   useEffect(() => {
@@ -286,6 +301,7 @@ export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | n
     setFailed(!ready);
     setLive(Boolean(ready));
     setStill(closes);
+    if (!ready) letGo.current?.();
     if (closes) {
       playing.current?.stop();
       // Nothing opens onto the next section, so it is simply there.

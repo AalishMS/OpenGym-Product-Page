@@ -16,6 +16,7 @@ import { Installation } from './components/Installation';
 import { Finale } from './components/Finale';
 import { Footer } from './components/Footer';
 import { flood } from './flood';
+import { letPass } from './hold';
 import { isReleasesPath } from './seo';
 
 /**
@@ -35,6 +36,7 @@ function jump(event: MouseEvent) {
   const across = end > window.innerHeight * 1.5 && top > end - 1;
   if (!across && Math.abs(top) < window.innerHeight * 2.5) {
     const root = document.documentElement;
+    letPass();
     root.style.scrollBehavior = 'smooth';
     window.setTimeout(() => (root.style.scrollBehavior = ''), 100);
     return;
