@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
-import { useMotionValueEvent, useSpring } from 'framer-motion';
+import { useMotionValueEvent, useSpring, type MotionValue } from 'framer-motion';
 import { config } from '../config';
 import { CLOSE, clamp, ease, useFollowed } from '../follow';
 import { typeAxes } from '../stage/plates';
@@ -49,20 +49,24 @@ const POSES = [
 /** The first chapter is where the hero's dive comes out, so the phone comes up to meet it. */
 const ARRIVES = [-0.17, 0.02] as const;
 
+/** Brings the phone up in about a second, at the pace of the camera, when the dive finishes by itself. */
+const CARRY = { stiffness: 36, damping: 12, mass: 1, restDelta: 0.0005, restSpeed: 0.005 } as const;
+
 /** Turns the phone in about three quarters of a second and never swings past the next chapter. */
 const TURN = { stiffness: 80, damping: 18, mass: 1, restDelta: 0.0005, restSpeed: 0.005 } as const;
 
 /**
  * `at` is where the page is and `turn` is how far the phone has turned, both in
  * chapters. `dives` is whether the hero has a bar to dive into. Without one the
- * phone simply stands there.
+ * phone simply stands there. `carried` is how far a dive that finishes by itself
+ * has brought the phone up, from 0 to 1, whatever the page says.
  */
-function poseAt(at: number, turn: number, dives: boolean): Pose & { side: number; turned: number } {
+function poseAt(at: number, turn: number, dives: boolean, carried = 0): Pose & { side: number; turned: number } {
   // It goes round once from each chapter to the next.
   const turned = clamp(turn, 0, last);
   const i = Math.min(last - 1, Math.floor(turned));
   const between = (key: 'side' | 'rx' | 'ry' | 'rz') => POSES[i][key] + (POSES[i + 1][key] - POSES[i][key]) * (turned - i);
-  const away = dives ? 1 - ease(...ARRIVES, at) : 0;
+  const away = dives ? (1 - ease(...ARRIVES, at)) * (1 - carried) : 0;
   // Measured from where the phone is, not from the nearest text: that changes at once halfway, and the phone would jump.
   const near = clamp(at - turned, -0.6, 0.6);
   const shown = Math.round(turned);
@@ -85,9 +89,14 @@ function poseAt(at: number, turn: number, dives: boolean): Pose & { side: number
  * screen on the way. Scrolling only chooses the chapter. The turn is timed, so
  * it always finishes, wherever the page stops. Each chapter's text comes and
  * goes with it: near halfway one of the texts is on the side where the phone
- * stands, and would lie across it.
+ * stands, and would lie across it. The phone comes up with the page, or with the
+ * dive when that is held open.
  */
-function TurningPhone({ track, texts }: { track: RefObject<HTMLElement | null>; texts: RefObject<(HTMLElement | null)[]> }) {
+function TurningPhone({ track, texts, heldOpen }: {
+  track: RefObject<HTMLElement | null>;
+  texts: RefObject<(HTMLElement | null)[]>;
+  heldOpen: MotionValue<number>;
+}) {
   const [chapter, setChapter] = useState(0);
   const [playing, setPlaying] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -96,6 +105,7 @@ function TurningPhone({ track, texts }: { track: RefObject<HTMLElement | null>; 
   const read = useFollowed(track, ({ top, view }) => chapterAt((view / 2 - top) / view));
   const at = useSpring(read, CLOSE);
   const turn = useSpring(0, TURN);
+  const carried = useSpring(heldOpen, CARRY);
   /** The chapter the phone is turning to or stands at, once the page has been read. */
   const chosen = useRef<number | null>(null);
   /** The opacity each text was last given. */
@@ -116,7 +126,7 @@ function TurningPhone({ track, texts }: { track: RefObject<HTMLElement | null>; 
   const stand = () => {
     const value = at.get();
     const hero = track.current!.closest('.story')!.previousElementSibling as HTMLElement;
-    const { side, turned, ...pose } = poseAt(value, turn.get(), !('still' in hero.dataset));
+    const { side, turned, ...pose } = poseAt(value, turn.get(), !('still' in hero.dataset), carried.get());
     device.current?.pose(pose);
     showTexts(turned);
     const across = `translate3d(${(side * 23).toFixed(2)}vw, 0, 0)`;
@@ -131,12 +141,13 @@ function TurningPhone({ track, texts }: { track: RefObject<HTMLElement | null>; 
     // One that plays goes on until the phone has turned its back, so nobody sees its figures drop to nothing.
     const arrived = Math.abs(turned - now) < 0.06;
     const keeps = played.current.playing && played.current.chapter === now;
-    const plays = (arrived || keeps) && (now > 0 || value > -0.16);
+    const plays = (arrived || keeps) && (now > 0 || value > -0.16 || carried.get() > 0.5);
     played.current = { chapter: now, playing: plays };
     setPlaying(plays);
   };
   useMotionValueEvent(at, 'change', stand);
   useMotionValueEvent(turn, 'change', stand);
+  useMotionValueEvent(carried, 'change', stand);
   useMotionValueEvent(read, 'change', (value) => {
     const was = chosen.current;
     chosen.current = was === null ? clamp(Math.round(value), 0, last) : shownAt(value, was);
@@ -217,8 +228,8 @@ function ChapterPhone({ index }: { index: number }) {
   );
 }
 
-/** `ref` is the section itself, which the hero opens onto. */
-export function Story({ ref }: { ref?: Ref<HTMLElement> }) {
+/** `ref` is the section itself, which the hero opens onto, and `heldOpen` is 1 while the hero holds it open. */
+export function Story({ ref, heldOpen }: { ref?: Ref<HTMLElement>; heldOpen: MotionValue<number> }) {
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const texts = useRef<(HTMLElement | null)[]>([]);
@@ -231,7 +242,7 @@ export function Story({ ref }: { ref?: Ref<HTMLElement> }) {
       <i id="features" className="story-door" />
       <div className="story-track" ref={track}>
         <div className="story-rail" aria-hidden="true">
-          <div className="story-stage">{pinned && <TurningPhone track={track} texts={texts} />}</div>
+          <div className="story-stage">{pinned && <TurningPhone track={track} texts={texts} heldOpen={heldOpen} />}</div>
         </div>
         {chapters.map((chapter, i) => (
           <article key={chapter.id} className="story-chapter wrap" style={{ '--screens': SCREENS[i] } as CSSProperties}>

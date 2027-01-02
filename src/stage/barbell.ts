@@ -1,6 +1,7 @@
 import { BAR_KG, PLATES, PLATE_COAT, PLATE_SIZE, formatKg, platesPerSide, type Plate } from './plates';
-import { CAP_RADIUS, SEAT, SHAFT_HALF, SLEEVE_END, capMesh, plateMesh, shaftMesh, sleeveMesh, type Mesh } from './mesh';
+import { SEAT, SHAFT_HALF, SLEEVE_END, capMesh, plateMesh, shaftMesh, sleeveMesh, type Mesh } from './mesh';
 import { Smooth, compile, uniforms, upload, type Part } from './gl';
+import { capOpen, capRadius } from './shots';
 import {
   MAX_SHADOWS, chalkFragment, chalkVertex, floorFragment, floorVertex, partFragment, partVertex,
 } from './shaders';
@@ -585,13 +586,13 @@ export class Barbell {
     const at = (row: number) => view[row] * x + view[4 + row] * (y + this.height) + view[12 + row];
     const depth = at(3);
     const aspect = this.canvas.width / this.canvas.height;
-    const radius = depth > 0 ? CAP_RADIUS / Math.tan((camera.fov * DEG) / 2) / depth / 2 : 0;
+    const radius = depth > 0 ? capRadius(camera.fov, depth) : 0;
     return {
       x: ((at(0) / depth + camera.left + 1) / 2) * aspect,
       y: (1 - at(1) / depth - camera.up) / 2,
       radius,
       /** How far its mark has made way for what lies behind it, from 0 to 1. */
-      open: Math.min(1, Math.max(0, (radius - 0.16) / 0.2)),
+      open: capOpen(radius),
     };
   }
 

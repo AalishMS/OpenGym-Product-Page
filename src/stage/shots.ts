@@ -71,6 +71,12 @@ export function tallShots(width: number, from: number, to: number): readonly Sho
   return [{ ...shot, distance: shot.distance / size, up: 1 - 2 * (middle + below) }, ...rest];
 }
 
+/** How large the bar's end is drawn from `distance` metres straight in front of it: its radius, in shares of the screen's height. */
+export const capRadius = (fov: number, distance: number) => CAP_RADIUS / Math.tan((fov * Math.PI) / 360) / distance / 2;
+
+/** How far the mark on the cap has made way for what lies behind it, from 0 to 1, once the cap is drawn this large. */
+export const capOpen = (radius: number) => Math.min(1, Math.max(0, (radius - 0.16) / 0.2));
+
 const KEYS = ['yaw', 'pitch', 'distance', 'x', 'y', 'fov', 'left', 'up'] as const;
 
 /**

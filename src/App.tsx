@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { MotionConfig } from 'framer-motion';
+import { MotionConfig, useMotionValue } from 'framer-motion';
 import { Releases } from './components/Releases';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -47,6 +47,8 @@ function App({ path }: { path: string }) {
   const isReleases = isReleasesPath(path);
   /** The section the hero's bar opens onto. */
   const beyondRef = useRef<HTMLElement>(null);
+  /** 1 while the hero holds its dive open, and 0 while the dive follows the page. The story's phone goes by it too. */
+  const heldOpen = useMotionValue(0);
   useEffect(() => {
     const navigate = () => {
       // Preserve bookmarks to the old hash-based release page.
@@ -86,8 +88,8 @@ function App({ path }: { path: string }) {
           <Releases />
         ) : (
           <>
-            <Hero beyondRef={beyondRef} />
-            <Story ref={beyondRef} />
+            <Hero beyondRef={beyondRef} heldOpen={heldOpen} />
+            <Story ref={beyondRef} heldOpen={heldOpen} />
             <Film />
             <Demo />
             <Progress />
