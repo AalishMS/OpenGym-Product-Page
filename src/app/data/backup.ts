@@ -97,7 +97,7 @@ export function exportBackup(data: AccountData, userId: string, settings: Settin
     },
   };
   return {
-    fileName: `gymapp_backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`,
+    fileName: `opengym_backup_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`,
     json: JSON.stringify(body, null, 2),
   };
 }
