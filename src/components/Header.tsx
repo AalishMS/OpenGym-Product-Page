@@ -40,7 +40,7 @@ function useUnder(): Under {
       for (const [section, [top, bottom]] of spans) {
         if (top > line || bottom <= line) continue;
         const ground = (section.dataset.under ?? section.dataset.ground) as Ground;
-        // The opening still lies under the section it opens onto, and says so.
+        // The opening lies under the section it opens onto and comes first here, so the header goes by it until it is through.
         const next = { ground, away, clear, first: section === opening && ground === section.dataset.ground };
         setUnder((current) => (
           (Object.keys(next) as (keyof Under)[]).every((key) => current[key] === next[key]) ? current : next
@@ -57,7 +57,7 @@ function useUnder(): Under {
       .filter((section) => section.dataset.nested === undefined)
       .map((section) => {
         spans.set(section, [0, 0]);
-        scenes.observe(section, { attributeFilter: ['data-scene'] });
+        scenes.observe(section, { attributeFilter: ['data-scene', 'data-under'] });
         return follow(section, ({ top, height }) => {
           spans.set(section, [top, top + height]);
           look();

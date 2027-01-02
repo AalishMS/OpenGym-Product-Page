@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import type { MotionValue } from 'framer-motion';
-import { clamp, useFollow, type Place } from '../follow';
+import { animate, useMotionValueEvent, type MotionValue } from 'framer-motion';
+import { ease, useFollow, type Place } from '../follow';
 import { useReducedMotion } from '../useReducedMotion';
 import { useReleaseData } from '../releaseContext';
 import { LOAD_STEP, BAR_KG, MAX_LOAD, clampLoad, formatKg, platesPerSide } from '../stage/plates';
 import type { Barbell, Impact } from '../stage/barbell';
-import { HERO, cameraAt, capOpen, capRadius, frame, tallShots } from '../stage/shots';
+import { HERO, OPENS, cameraAt, frame, tallShots } from '../stage/shots';
 import { OPENING_LOAD, getVisit, updateVisit, useVisit } from '../visit';
+import { watchWheel } from '../wheel';
 import { BarStage } from './BarStage';
 import { BarStill } from './BarStill';
 import { DownloadIcon } from './DownloadIcon';
@@ -21,33 +22,42 @@ const OPENING: readonly [delay: number, kg: number][] = [[420, 70], [820, 110], 
 /** How far below the bar's middle the floor lies, in metres. */
 const FLOOR = -0.42;
 
-/** How many screens of the hero lie underneath the next section. Hero.css says why. */
-const UNDER = 1;
-
-/** Where in the hero's scroll the dive has the screen to itself: from just outside the cap until it is as good as through. */
+/** Where in the dive it has the screen to itself: from just outside the cap until it is as good as through. */
 const DIVE = { from: 0.72, to: 0.97 } as const;
 
-/** How long the page has to stand still, in milliseconds, before the dive finishes by itself. */
-const REST = 400;
+/** How long the dive takes in, and back out, in seconds. With no bar to follow the next section only fades in. */
+const IN = 2;
+const OUT = 1.2;
+const PLAIN = 0.5;
 
-/** How far someone has to scroll back, in progress, to take the dive into their own hands again. */
-const SLACK = 0.02;
-
-/** How long the camera takes its time to catch up with the page after that, in milliseconds. */
-const CATCH_UP = 500;
+/** How long the words take to go and to come back, in seconds. Hero.css fades them. */
+const WORDS = 0.3;
 
 /**
- * The first screen, and the walk round the bar into its end cap. The cap is a
- * way through: the next section, `beyond`, lies over the end of this one and
- * shows only inside it, until it fills the screen. `heldOpen` tells that
- * section when the dive has finished by itself, ahead of the page.
+ * How far the page has to be scrolled before the hero dives, in screens, and how
+ * near the top it has to be before the hero comes back. The two lie apart, so a
+ * hand resting on a trackpad cannot send it back and forth.
  */
-export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement | null>; heldOpen: MotionValue<number> }) {
+const LEAVES = 0.04;
+const RETURNS = 0.01;
+
+/** And never further than this, in pixels: on a very tall screen one click of a wheel still has to be enough. */
+const FURTHEST = 48;
+
+/**
+ * The first screen, and the walk round the bar into its end cap. Scrolling only
+ * chooses between the two ends of that walk, and a timer plays it, so it takes
+ * one scroll and cannot be left half way. The cap is a way through: the next
+ * section, `beyond`, lies over this one and shows only inside the cap, until it
+ * fills the screen. `dive` is how far along the camera is, from 0 to 1.
+ */
+export function Hero({ beyondRef, dive }: { beyondRef: RefObject<HTMLElement | null>; dive: MotionValue<number> }) {
   const { config } = useReleaseData();
   const copy = config.hero;
   const reduced = useReducedMotion();
   const { load } = useVisit();
   const section = useRef<HTMLElement>(null);
+  const words = useRef<HTMLDivElement>(null);
   const pitch = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLDivElement>(null);
   const headline = useRef<HeavyTextHandle>(null);
@@ -62,27 +72,22 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
   const shown = useRef({ path: '', seen: '' });
   /** Where the tall layout leaves room for the bar, from under the words to above the control. */
   const gap = useRef({ from: 0, to: 1 });
-  /** The timer that waits for the page to stop. */
-  const rest = useRef(0);
-  /** Which way the dive was finished, and the furthest the page has come that way since. Null while the dive follows the page. */
-  const hold = useRef<{ inwards: boolean; furthest: number } | null>(null);
-  /** When someone last scrolled back out of a hold. */
-  const freed = useRef(-Infinity);
+  /** How much of the first screen is below the bottom of a low window, in pixels. */
+  const hidden = useRef(0);
+  /** Whether the page has left the first screen, which is where the camera is or is going. */
+  const through = useRef(false);
+  const playing = useRef<{ stop: () => void } | null>(null);
+  /** Whether the next place the page is found in is where someone arrives, and not where they scrolled to. */
+  const arriving = useRef(true);
   const wasLive = useRef(false);
   const [failed, setFailed] = useState(false);
-  // Without a live bar there is nothing to scroll around, so the hero closes up.
+  // Without a live bar there is nothing to dive into, so the next section simply comes after the first screen.
   const [still, setStill] = useState(false);
+  /** The same two, for what runs between renders. */
+  const gone = useRef({ failed: false, still: false });
   const [live, setLive] = useState(false);
 
-  /** From 0 at the top of the page to 1 where the next section takes over. */
-  const progress = useCallback(() => {
-    const { top, height, view } = place.current;
-    // With motion reduced the bar holds its first pose, and the facts are simply what comes after it.
-    const travel = reduced ? 0 : height - view * (1 + UNDER);
-    return travel > 40 ? clamp(-top / travel) : 0;
-  }, [reduced]);
-
-  /** The camera for a point in the hero's scroll, on this screen. */
+  /** The camera for a point in the dive, on this screen. */
   const shotAt = useCallback((at: number, live: Barbell) => {
     const { innerWidth: width } = window;
     const height = place.current.view || window.innerHeight;
@@ -91,155 +96,158 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
     return cameraAt(shots, at, width / height, live.capHeight());
   }, []);
 
-  /**
-   * How far into the dive the cap is still just closed. Looked for again each
-   * time, because turning a phone on its side moves it.
-   */
-  const edgeOf = useCallback((live: Barbell) => {
-    let [shut, open]: [number, number] = [DIVE.from, 1];
-    for (let i = 0; i < 16; i++) {
-      const middle = (shut + open) / 2;
-      const { fov, distance } = shotAt(middle, live);
-      if (capOpen(capRadius(fov, distance)) === 0) shut = middle;
-      else open = middle;
-    }
-    return shut;
-  }, [shotAt]);
-
   const aim = useCallback((cut = false) => {
     const live = stage.current;
     const element = section.current;
-    if (!live || !element) return;
-    const held = hold.current;
-    // Held shut, it waits right where the cap closes, so that scrolling on moves the picture again as soon as it can.
-    const at = held ? (held.inwards ? 1 : edgeOf(live)) : progress();
+    if (!element) return;
+    // With motion reduced the bar holds its first pose, and the next section is simply what comes after it.
+    const at = reduced || gone.current.still ? 0 : dive.get();
+    // The dive has the screen to itself.
+    const [scene, under] = [at > DIVE.from && at < DIVE.to ? 'full' : 'open', at > 0.9 ? 'paper' : 'accent'];
+    if (element.dataset.scene !== scene) element.dataset.scene = scene;
+    if (element.dataset.under !== under) element.dataset.under = under;
+    if (!live) return;
     const shot = shotAt(at, live);
-    // A dive that finishes by itself takes about a second. Scrolled back out of, it must not snap to the page.
-    const gentle = held ? 6 : performance.now() - freed.current < CATCH_UP ? 12 : 0;
     const free = 1 - Math.min(1, at / 0.5);
     live.look({
       ...shot,
       yaw: shot.yaw + pointer.current.x * 5 * free,
       pitch: shot.pitch + pointer.current.y * 2.5 * free,
-    }, { cut, pace: gentle || (at > 0.01 ? 26 : 6) });
-    // The dive has the screen to itself.
-    const [scene, under] = [at > DIVE.from && at < DIVE.to ? 'full' : 'open', at > 0.9 ? 'paper' : 'accent'];
-    if (element.dataset.scene !== scene) element.dataset.scene = scene;
-    if (element.dataset.under !== under) element.dataset.under = under;
-  }, [edgeOf, progress, shotAt]);
+    }, { cut, pace: at > 0.01 ? 26 : 6 });
+  }, [dive, reduced, shotAt]);
 
-  /** The dive follows the page again, and nothing waits for the page to stop. */
-  const letGo = useCallback(() => {
-    window.clearTimeout(rest.current);
-    hold.current = null;
-    heldOpen.set(0);
-  }, [heldOpen]);
+  /** Whether the page is past everything that is pinned here. The bar has let go, and nothing is left to dive into. */
+  const isPast = () => {
+    const { top, height, view } = place.current;
+    return view > 0 && -top > height - view + 1;
+  };
 
   /**
-   * A page left inside the dive would show the next section through a hole that
-   * cuts across its text. So once the page has stopped there, the camera goes on
-   * the way it was going, in or back out, and stays there.
-   */
-  const awaitRest = useCallback((down: boolean) => {
-    window.clearTimeout(rest.current);
-    rest.current = window.setTimeout(() => {
-      const live = stage.current;
-      const at = progress();
-      if (hold.current || !live || reduced || at === 1) return;
-      // Before the cap opens this is only the end of the bar, which is fine to stop at.
-      if (at <= edgeOf(live)) return;
-      hold.current = { inwards: down, furthest: at };
-      if (down) heldOpen.set(1);
-      aim();
-    }, REST);
-  }, [aim, edgeOf, heldOpen, progress, reduced]);
-
-  /**
-   * Hears where the page has moved to. Scrolling on towards the held end changes
-   * nothing, since the camera is already there: it must never back away from
-   * someone who keeps going. Before the cap opens the next section does not fill
-   * the screen yet, so a page that comes back that far is never held open.
-   */
-  const moved = useCallback((at: number, down: boolean) => {
-    const [held, live] = [hold.current, stage.current];
-    if (held && live) {
-      const { inwards } = held;
-      held.furthest = inwards ? Math.max(held.furthest, at) : Math.min(held.furthest, at);
-      const shut = at <= edgeOf(live);
-      const back = Math.abs(at - held.furthest) > SLACK || (inwards && shut);
-      if (back) freed.current = performance.now();
-      if (back || (inwards ? at === 1 : shut)) letGo();
-    }
-    awaitRest(down);
-  }, [awaitRest, edgeOf, letGo]);
-
-  // Neither outlives the page, nor a change of mind about motion.
-  useEffect(() => letGo, [letGo, reduced]);
-
-  /**
-   * Opens the next section as far as the cap was just drawn, wherever scrolling
-   * says it should be. But a jump can pass the whole dive without drawing any of
-   * it, so a little way beyond, the section is open no matter what.
+   * Opens the next section as far as the cap was just drawn, wherever the timer
+   * says it should be. But a jump can pass all of it without a frame being
+   * drawn, so beyond the hero the section is open no matter what.
    */
   const reveal = useCallback(() => {
     const [live, next] = [stage.current, beyondRef.current];
-    const { top, height: length, view: height } = place.current;
-    const passed = -top - (length - height * (1 + UNDER)) > height * 0.3;
     if (!next) return;
-    if (reduced) {
+    if (reduced || gone.current.still) {
       // There is no dive to open it, and motion may have been switched off half way through one.
       next.style.clipPath = next.style.opacity = '';
       shown.current = { path: '', seen: '' };
       return;
     }
-    if (!live && !passed) return;
     const { innerWidth: width } = window;
-    const { x, y, radius, open } = live?.cap() ?? { x: 0, y: 0, radius: 0, open: 0 };
+    const height = place.current.view;
     let [path, seen] = ['circle(0)', ''];
-    if (passed || radius * height > Math.hypot(width, height) / 2 + height * 0.01) path = 'none';
-    else if (open > 0) {
-      path = `circle(${(radius * height).toFixed(1)}px at ${(x * height).toFixed(1)}px ${(y * height - behind.current).toFixed(1)}px)`;
-      seen = open < 1 ? open.toFixed(3) : '';
+    if (isPast()) path = 'none';
+    else if (live) {
+      const { x, y, radius, open } = live.cap();
+      if (radius * height > Math.hypot(width, height) / 2 + height * 0.01) path = 'none';
+      else if (open > 0) {
+        path = `circle(${(radius * height).toFixed(1)}px at ${(x * height).toFixed(1)}px ${(y * height - behind.current).toFixed(1)}px)`;
+        seen = open < 1 ? open.toFixed(3) : '';
+      }
+    } else if (dive.get() > OPENS) {
+      // No bar yet, or no longer: it fades in where the cap would have opened.
+      path = 'none';
+      seen = dive.get() < 1 ? ease(OPENS, 1, dive.get()).toFixed(3) : '';
     }
     if (shown.current.path !== path) next.style.clipPath = path;
     if (shown.current.seen !== seen) next.style.opacity = seen;
     shown.current = { path, seen };
-  }, [beyondRef, reduced]);
+  }, [beyondRef, dive, reduced]);
 
   useEffect(reveal, [reveal]);
 
-  useFollow(section, (now) => {
-    const was = progress();
-    const over = was === 1 && now.height === place.current.height && now.view === place.current.view;
-    place.current = now;
-    const at = progress();
-    // The page is measured again whenever anything changes size, which is not the same as moving.
-    if (at !== was) moved(at, at > was);
-    // Once the next section covers it, the bar has nowhere left to go.
-    if (!over || at < 1) aim();
+  useMotionValueEvent(dive, 'change', () => {
+    aim();
+    if (!stage.current) reveal();
   });
-  // The bar is only drawn when it moves, but the section behind it moves with the page.
+
+  /** Sends the camera in or back out, from wherever it is. `cut` puts it there at once. */
+  const go = useCallback((inwards: boolean, cut = false) => {
+    const element = section.current!;
+    through.current = inwards;
+    playing.current?.stop();
+    const left = Math.abs(Number(inwards) - dive.get());
+    const seconds = cut ? 0 : Math.max(0.3, left * (stage.current ? (inwards ? IN : OUT) : PLAIN));
+    // The words go at once. They come back as the camera does, or the bar would sweep across them.
+    element.style.setProperty('--words-wait', `${inwards ? 0 : Math.max(0, seconds - WORDS).toFixed(2)}s`);
+    if (inwards) element.dataset.through = '';
+    else delete element.dataset.through;
+    if (!cut) {
+      playing.current = animate(dive, Number(inwards), { duration: seconds, ease: 'easeInOut' });
+      return;
+    }
+    dive.jump(Number(inwards));
+    aim(true);
+    reveal();
+  }, [aim, dive, reveal]);
+
+  /** How far the page can scroll before the hero dives. A low window first gets to see the rest of the first screen. */
+  const reach = () => {
+    const { view } = place.current;
+    return Math.min(view * LEAVES, FURTHEST) + Math.min(hidden.current, view * 0.2);
+  };
+
+  /** Goes by where the page is. Before the bar can be drawn there is nothing to play, so that waits for it. */
+  const decide = useCallback(() => {
+    const { top, view } = place.current;
+    if (reduced || gone.current.still || !view) return;
+    const arrives = arriving.current;
+    // The browser puts a reloaded page back where it was at some point while that loads.
+    if (stage.current || document.readyState === 'complete') arriving.current = false;
+    const inwards = -top > (through.current ? view * RETURNS : reach());
+    if (isPast()) {
+      if (dive.get() < 1) go(true, true);
+    } else if (inwards !== through.current) {
+      if (arrives) go(inwards, true);
+      else if (stage.current || gone.current.failed) go(inwards);
+    }
+  }, [dive, go, reduced]);
+
+  useFollow(section, (now) => {
+    place.current = now;
+    decide();
+    // The screen may have changed shape. Once the next section covers it, the bar has nowhere left to go.
+    if (dive.get() < 1) aim();
+  });
+  // The bar is only drawn when it moves, but the section over it moves with the page.
   useFollow(beyondRef, ({ top }) => {
     behind.current = top;
     reveal();
-    // With no bar there is no dive to say when the header is over the next section.
-    if (!stage.current) section.current!.dataset.under = top < 36 ? 'paper' : 'accent';
   });
+
+  // A change of mind about motion is a new arrival: whatever was playing ends, and nothing plays to catch up.
+  useEffect(() => {
+    const element = section.current!;
+    arriving.current = true;
+    return () => {
+      playing.current?.stop();
+      through.current = false;
+      delete element.dataset.through;
+      if (!gone.current.still) dive.jump(0);
+    };
+  }, [dive, reduced]);
+
+  useEffect(() => watchWheel(() => !through.current && -place.current.top <= reach()), []);
 
   useEffect(() => {
     // The words take more or less room once their typeface arrives, or with larger text.
-    const words = new ResizeObserver(() => {
+    const room = new ResizeObserver(() => {
       const top = section.current!.getBoundingClientRect().top;
+      hidden.current = Math.max(0, words.current!.clientHeight - document.documentElement.clientHeight);
       gap.current = {
         from: pitch.current!.getBoundingClientRect().bottom - top + 8,
         to: control.current!.getBoundingClientRect().top - top - 6,
       };
       aim();
     });
-    words.observe(pitch.current!);
-    words.observe(control.current!);
-    words.observe(section.current!);
-    return () => words.disconnect();
+    room.observe(pitch.current!);
+    room.observe(control.current!);
+    room.observe(section.current!);
+    room.observe(words.current!);
+    return () => room.disconnect();
   }, [aim]);
   useEffect(() => () => opening.current.forEach((timer) => window.clearTimeout(timer)), []);
 
@@ -262,32 +270,34 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
   /** The bar is needed further down the page, so what lies behind its end simply stays open. */
   const onLeave = useCallback(() => {
     stage.current = null;
-    letGo();
     if (!beyondRef.current) return;
     beyondRef.current.style.clipPath = 'none';
     beyondRef.current.style.opacity = '';
     shown.current = { path: 'none', seen: '' };
-  }, [beyondRef, letGo]);
+  }, [beyondRef]);
 
   const onReady = useCallback((ready: Barbell | null, again: boolean) => {
     const lost = !ready && wasLive.current;
     if (ready) wasLive.current = true;
     stage.current = ready;
-    // Someone may have reloaded the page inside the dive. They were on their way in, for all anyone knows.
-    if (ready) awaitRest(true);
-    else letGo();
+    // Closing up under someone who has already scrolled in would throw them down the page.
+    const closes = !ready && !through.current && window.scrollY < window.innerHeight * 0.3;
+    gone.current = { failed: !ready, still: closes };
     setFailed(!ready);
     setLive(Boolean(ready));
-    // Closing up under someone who has already scrolled in would throw them down the page.
-    setStill(!ready && window.scrollY < window.innerHeight * 0.3);
-    if (lost) {
-      // Only the picture is gone: the load stays as it was, and what the dive had hidden comes back.
-      delete section.current?.dataset.scene;
-      delete section.current?.dataset.under;
-      beyondRef.current?.style.removeProperty('clip-path');
-      beyondRef.current?.style.removeProperty('opacity');
-      return;
+    setStill(closes);
+    if (closes) {
+      playing.current?.stop();
+      // Nothing opens onto the next section, so it is simply there.
+      dive.jump(1);
     }
+    if (!ready) {
+      aim();
+      reveal();
+      decide();
+    }
+    // Only the picture is gone: the load stays as it was.
+    if (lost) return;
     opening.current.forEach((timer) => window.clearTimeout(timer));
     opening.current = [];
     ready?.setLift(null);
@@ -295,6 +305,8 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
     if (again) {
       ready?.load(getVisit().load, { instant: true });
       aim(true);
+      // The page may have reached the top before the bar was back.
+      decide();
       return;
     }
     if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -305,12 +317,13 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
       return;
     }
     // Someone who arrives further down the page finds the bar already loaded.
-    if (window.scrollY > window.innerHeight * 0.5) {
+    if (through.current || window.scrollY > reach()) {
       ready?.load(OPENING_LOAD, { instant: true });
       put(OPENING_LOAD);
       // No plate lands to hand its weight to the headline.
       headline.current?.carry(OPENING_LOAD);
       aim(true);
+      decide();
       return;
     }
     headline.current?.carry(BAR_KG);
@@ -319,7 +332,7 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
     ready?.arrive(1.22);
     ready?.dropIn();
     opening.current = OPENING.map(([delay, kg]) => window.setTimeout(() => put(kg), delay));
-  }, [aim, awaitRest, beyondRef, letGo, put, reduced]);
+  }, [aim, decide, dive, put, reduced, reveal]);
 
   const change = (kg: number) => {
     opening.current.forEach((timer) => window.clearTimeout(timer));
@@ -363,7 +376,7 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
         {!failed && <BarStage onReady={onReady} onImpact={onImpact} onDraw={reveal} onLeave={onLeave} />}
       </div>
 
-      <div className="hero-first wrap">
+      <div className="hero-first wrap" ref={words}>
         {failed && <BarStill name="hero" />}
         <noscript><BarStill name="hero" /></noscript>
         <h1 className="hero-headline">
@@ -401,15 +414,6 @@ export function Hero({ beyondRef, heldOpen }: { beyondRef: RefObject<HTMLElement
           </div>
         </div>
       </div>
-
-      <ul className="hero-facts wrap">
-        {copy.facts.map((fact) => (
-          <li key={fact.title}>
-            <strong>{fact.title}</strong>
-            <span>{fact.text}</span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

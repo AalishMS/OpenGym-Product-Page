@@ -64,11 +64,6 @@ export const config = {
       empty: 'Just the bar',
       eachSide: 'on each side',
     },
-    facts: [
-      { title: 'No paywall.', text: 'No trial, no premium tier, no ads. The code is on GitHub.' },
-      { title: 'No account.', text: 'Your log is on your phone, and works without signal.' },
-      { title: 'No rest timer.', text: 'Nobody opens their phone 50 times in a workout.' },
-    ],
   },
 
   /** The film, in two cuts. film/README.md says how to make them again. */

@@ -29,7 +29,11 @@ function jump(event: MouseEvent) {
   if (!link?.hash || link.pathname !== window.location.pathname || link.origin !== window.location.origin) return;
   const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
   if (!target) return;
-  if (Math.abs(target.getBoundingClientRect().top) < window.innerHeight * 2.5) {
+  const { top } = target.getBoundingClientRect();
+  // From the first screen to beyond the story is never near: the page would race through the dive and every chapter.
+  const end = document.querySelector('.story')?.getBoundingClientRect().bottom ?? 0;
+  const across = end > window.innerHeight * 1.5 && top > end - 1;
+  if (!across && Math.abs(top) < window.innerHeight * 2.5) {
     const root = document.documentElement;
     root.style.scrollBehavior = 'smooth';
     window.setTimeout(() => (root.style.scrollBehavior = ''), 100);
@@ -47,8 +51,8 @@ function App({ path }: { path: string }) {
   const isReleases = isReleasesPath(path);
   /** The section the hero's bar opens onto. */
   const beyondRef = useRef<HTMLElement>(null);
-  /** 1 while the hero holds its dive open, and 0 while the dive follows the page. The story's phone goes by it too. */
-  const heldOpen = useMotionValue(0);
+  /** How far the hero's camera has dived into the bar, from 0 to 1. The story's first chapter arrives with it. */
+  const dive = useMotionValue(0);
   useEffect(() => {
     const navigate = () => {
       // Preserve bookmarks to the old hash-based release page.
@@ -88,8 +92,8 @@ function App({ path }: { path: string }) {
           <Releases />
         ) : (
           <>
-            <Hero beyondRef={beyondRef} heldOpen={heldOpen} />
-            <Story ref={beyondRef} heldOpen={heldOpen} />
+            <Hero beyondRef={beyondRef} dive={dive} />
+            <Story ref={beyondRef} dive={dive} />
             <Film />
             <Demo />
             <Progress />

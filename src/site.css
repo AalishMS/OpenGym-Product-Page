@@ -42,9 +42,23 @@
   --rhythm: clamp(4rem, 7.5vw, 7.5rem);
   --header: 72px;
 
+  /*
+   * How far to scroll for one chapter of the story: about one swipe. Under a
+   * wheel that moves in clicks it is two of them (wheel.ts). The first chapter
+   * stands for a quarter of a step longer, so that no click lands where one
+   * chapter changes to the next. Story.tsx knows these lengths as STEPS and FIRST.
+   */
+  --step: 50svh;
+  --first: calc(1.25 * var(--step));
+  --steps: calc(3.25 * var(--step));
+
   /* Heavy things leave fast and arrive hard; light things just settle. */
   --settle: cubic-bezier(0.2, 0.9, 0.25, 1);
   --shove: cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+:root[data-wheel='clicks'] {
+  --step: clamp(120px, 2 * var(--click), 50svh);
 }
 
 /* ─── Grounds ─── */

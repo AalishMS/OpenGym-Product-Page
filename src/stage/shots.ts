@@ -2,7 +2,7 @@ import type { Camera } from './barbell';
 import { CAP_RADIUS } from './mesh';
 
 export interface Shot extends Camera {
-  /** Where in the hero's scroll this shot is reached, from 0 to 1. */
+  /** Where in the hero's dive this shot is reached, from 0 to 1. */
   at: number;
   /** Looks at the middle of the bar's end, however far the load has pulled it down. */
   cap?: boolean;
@@ -42,7 +42,7 @@ export const HERO: Record<Frame, readonly Shot[]> = {
   ],
 };
 
-/** An upright screen at least this wide has room for the bar beside the facts, so they need not pass behind it. */
+/** On an upright screen at least this wide the bar goes by at the side. On a narrower one it goes up the screen. */
 const BESIDE = 660;
 const HERO_BESIDE: readonly Shot[] = [
   HERO.tall[0],
@@ -70,6 +70,9 @@ export function tallShots(width: number, from: number, to: number): readonly Sho
   const below = ((1 - shot.up) / 2 - usual) * size;
   return [{ ...shot, distance: shot.distance / size, up: 1 - 2 * (middle + below) }, ...rest];
 }
+
+/** About where in the hero's dive the cap begins to open. What comes up behind it starts here too. */
+export const OPENS = 0.85;
 
 /** How large the bar's end is drawn from `distance` metres straight in front of it: its radius, in shares of the screen's height. */
 export const capRadius = (fov: number, distance: number) => CAP_RADIUS / Math.tan((fov * Math.PI) / 360) / distance / 2;

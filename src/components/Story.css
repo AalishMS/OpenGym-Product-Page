@@ -5,9 +5,9 @@
 
 /*
  * The live hero's dive ends in the cap of its bar, and this section is what is
- * on the other side. It lies over the end of the hero, a little further than one
- * screen so that it is already pinned when the cap opens, and Hero.tsx cuts it
- * to the size of the cap until that fills the screen.
+ * on the other side. It lies over the hero from the top of the page, and Hero.tsx
+ * cuts it to the size of the cap until that fills the screen. What is cut away
+ * takes no clicks either, so until then they all reach the hero.
  */
 .story-door {
   position: absolute;
@@ -15,34 +15,31 @@
   scroll-margin-top: var(--header);
 }
 
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+@media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .hero:not([data-still]) + .story {
-    --rise: 20svh;
     z-index: 2;
-    /* The screen of the hero that is pinned here, and the one it keeps underneath. */
-    margin-top: calc(-200svh - var(--rise));
+    /* The height of the hero, in the opposite direction. Must match Hero.css. */
+    margin-top: calc(-100svh - var(--first) - 50svh);
     clip-path: circle(0);
-    /* Should the scripts never arrive, it opens by itself. */
-    animation: story-opens 1ms 8s forwards;
   }
 
-  .hero[data-live] + .story {
-    animation: none;
-  }
-
-  .hero[data-lost] + .story {
-    clip-path: none;
-  }
-
-  /* The dive is over exactly where a link to this section goes. */
+  /* Far enough for the hero to dive, and the first chapter stands still here. */
   .hero:not([data-still]) + .story .story-door {
-    top: var(--rise);
+    top: calc(var(--step) / 2);
     scroll-margin-top: 0;
+  }
+
+  /* Should the scripts never arrive, it goes back to where it would be without them, and opens. */
+  .hero:not([data-live], [data-lost]) + .story {
+    animation: story-gives-up 1ms 8s forwards;
   }
 }
 
-@keyframes story-opens {
-  to { clip-path: none; }
+@keyframes story-gives-up {
+  to {
+    margin-top: 0;
+    clip-path: none;
+  }
 }
 
 /* On paper there is nothing to scroll it open with, and no phone to turn to the other texts. */
@@ -54,10 +51,12 @@
 
   .story-text {
     opacity: 1 !important;
+    transform: none !important;
   }
 }
 
-.story-chapter {
+/* What a chapter shows. It stands still while the chapter around it goes by, where that is taller. */
+.story-pin {
   display: grid;
   /* A long title must not push the column wider than the page. */
   grid-template-columns: minmax(0, 1fr);
@@ -65,14 +64,26 @@
   padding-top: var(--rhythm);
 }
 
-.story-chapter:last-child {
+/* On the section, so that a chapter ends where its phone does. */
+.story {
   padding-bottom: var(--rhythm);
 }
 
-/* Under the header, and past the part that is already behind it when the cap opens. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .hero:not([data-still]) + .story .story-chapter:first-of-type {
-    padding-top: calc(var(--rise) + var(--header) + clamp(1rem, 4svh, 2.5rem));
+/*
+ * However far someone swiped to start the dive, the first chapter is at the top
+ * of the screen, under the header, when the cap opens.
+ */
+@media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  :where(.hero:not([data-still]) + .story) .story-chapter:first-of-type .story-pin {
+    position: sticky;
+    top: 0;
+    padding-top: calc(var(--header) + clamp(1rem, 4svh, 2.5rem));
+  }
+
+  :where(.hero:not([data-still]) + .story) .story-chapter:first-of-type::after {
+    content: '';
+    display: block;
+    height: var(--first);
   }
 }
 
@@ -99,14 +110,23 @@
   --screen-w: min(72vw, 330px);
 }
 
-/* ─── One phone, pinned, for all three chapters ─── */
+/* ─── One phone, pinned, for all three chapters, and each text in its turn beside it ─── */
 
-@media (min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .story-track {
-    position: relative;
+@media screen and (min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .story {
+    padding-bottom: 0;
   }
 
-  /* As long as the chapters, so the phone leaves with the last of them. */
+  .hero:not([data-still]) + .story {
+    margin-top: calc(-100svh - var(--steps));
+  }
+
+  /* The screen that is pinned, and how far the page scrolls meanwhile. */
+  .story-track {
+    position: relative;
+    height: calc(100svh + var(--steps));
+  }
+
   .story-rail {
     position: absolute;
     inset: 0;
@@ -157,15 +177,31 @@
     background: radial-gradient(50% 50% at 50% 50%, #000, rgb(0 0 0 / 0.5) 55%, transparent);
   }
 
-  .story .story-track > .story-chapter {
+  /* All three chapters are as long as the track and lie on top of each other, so their texts stand in the same place. */
+  .story-chapter {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .story .story-chapter .story-pin {
+    position: sticky;
+    top: 0;
     align-items: center;
-    height: calc(var(--screens) * 100svh);
+    height: 100svh;
     padding-block: 0;
   }
 
+  /* Story.tsx brings the text of the chapter the phone stands at. The others stay readable for screen readers. */
   .story-text {
-    position: relative;
     width: 46%;
+    opacity: 0;
+    user-select: none;
+  }
+
+  .story-text[data-shown] {
+    pointer-events: auto;
+    user-select: auto;
   }
 
   .story-chapter:nth-of-type(even) .story-text {
@@ -175,12 +211,37 @@
   .story-inline {
     display: none;
   }
+
+  /* No script to bring them: one after the other, a screen each. */
+  .hero:not([data-live], [data-lost]) + .story .story-track {
+    animation: track-gives-up 1ms 8s forwards;
+  }
+
+  .hero:not([data-live], [data-lost]) + .story .story-chapter {
+    animation: chapter-gives-up 1ms 8s forwards;
+  }
+
+  .hero:not([data-live], [data-lost]) + .story .story-text {
+    animation: text-gives-up 1ms 8s forwards;
+  }
+}
+
+@keyframes track-gives-up {
+  to { height: 300svh; }
+}
+
+@keyframes chapter-gives-up {
+  to { inset: calc(var(--i) * 100svh) 0 calc((2 - var(--i)) * 100svh); }
+}
+
+@keyframes text-gives-up {
+  to { opacity: 1; }
 }
 
 /* Wide, but standing still: text and phone side by side. */
 @media (min-width: 1000px) {
   @media (prefers-reduced-motion: reduce), (scripting: none) {
-    .story-chapter {
+    .story-pin {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: center;
     }
@@ -193,7 +254,7 @@
 
 /* A phone on its side: the text waits beside its phone while that goes by. */
 @media (min-width: 600px) and (max-height: 599px) {
-  .story-chapter {
+  .story-pin {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }

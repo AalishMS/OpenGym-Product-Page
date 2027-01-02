@@ -16,6 +16,13 @@
           for (var name in look.tones) document.documentElement.style.setProperty(name, look.tones[name]);
           document.documentElement.dataset.appearance = look.appearance;
         }
+        // And how far one click of the wheel goes. The story is as tall as that makes it, so without it
+        // a reload would come back to another chapter (see wheel.ts).
+        var click = sessionStorage.getItem('opengym-site-click');
+        if (click) {
+          document.documentElement.dataset.wheel = 'clicks';
+          document.documentElement.style.setProperty('--click', click);
+        }
       } catch (error) {}
     </script>
   </head>
