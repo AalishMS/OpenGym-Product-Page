@@ -45,10 +45,14 @@
   to { clip-path: none; }
 }
 
-/* On paper there is nothing to scroll it open with. */
+/* On paper there is nothing to scroll it open with, and no phone to turn to the other texts. */
 @media print {
   .story {
     clip-path: none !important;
+    opacity: 1 !important;
+  }
+
+  .story-text {
     opacity: 1 !important;
   }
 }

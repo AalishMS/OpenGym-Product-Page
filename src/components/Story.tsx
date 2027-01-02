@@ -83,9 +83,11 @@ function poseAt(at: number, turn: number, dives: boolean): Pose & { side: number
 /**
  * One phone for all three chapters: it crosses the page and turns to its next
  * screen on the way. Scrolling only chooses the chapter. The turn is timed, so
- * it always finishes, wherever the page stops.
+ * it always finishes, wherever the page stops. Each chapter's text comes and
+ * goes with it: near halfway one of the texts is on the side where the phone
+ * stands, and would lie across it.
  */
-function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
+function TurningPhone({ track, texts }: { track: RefObject<HTMLElement | null>; texts: RefObject<(HTMLElement | null)[]> }) {
   const [chapter, setChapter] = useState(0);
   const [playing, setPlaying] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -96,12 +98,27 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
   const turn = useSpring(0, TURN);
   /** The chapter the phone is turning to or stands at, once the page has been read. */
   const chosen = useRef<number | null>(null);
+  /** The opacity each text was last given. */
+  const shown = useRef<string[]>([]);
+  /** The chapter that was last on the screen, and whether it played. */
+  const played = useRef({ chapter: 0, playing: false });
+
+  /** A text is there while the phone stands at its chapter, and gone once the phone is halfway to another. */
+  const showTexts = (turned: number) => {
+    texts.current.forEach((text, i) => {
+      const opacity = 1 - ease(0, 0.5, Math.abs(turned - i));
+      const seen = opacity > 0.999 ? '' : opacity.toFixed(3);
+      if (text && shown.current[i] !== seen) text.style.opacity = seen;
+      shown.current[i] = seen;
+    });
+  };
 
   const stand = () => {
     const value = at.get();
     const hero = track.current!.closest('.story')!.previousElementSibling as HTMLElement;
     const { side, turned, ...pose } = poseAt(value, turn.get(), !('still' in hero.dataset));
     device.current?.pose(pose);
+    showTexts(turned);
     const across = `translate3d(${(side * 23).toFixed(2)}vw, 0, 0)`;
     holder.current!.style.transform = across;
     // Seen from above a turning phone is a line, so its shadow narrows as it comes edge on.
@@ -110,9 +127,13 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
     // The screen changes behind the phone's back.
     const now = Math.min(last, Math.round(turned));
     setChapter(now);
-    // The first has to arrive first; the others start as their turn ends, so nobody meets an empty chart.
-    // One that plays goes on playing while the phone turns on to the next.
-    setPlaying(turned - now > -0.06 && (now > 0 || value > -0.16));
+    // A screen starts as the turn to it ends, whichever way it came. The first also waits for the phone to come up.
+    // One that plays goes on until the phone has turned its back, so nobody sees its figures drop to nothing.
+    const arrived = Math.abs(turned - now) < 0.06;
+    const keeps = played.current.playing && played.current.chapter === now;
+    const plays = (arrived || keeps) && (now > 0 || value > -0.16);
+    played.current = { chapter: now, playing: plays };
+    setPlaying(plays);
   };
   useMotionValueEvent(at, 'change', stand);
   useMotionValueEvent(turn, 'change', stand);
@@ -123,6 +144,19 @@ function TurningPhone({ track }: { track: RefObject<HTMLElement | null> }) {
     if (was === null) turn.jump(chosen.current);
     else if (chosen.current !== was) turn.set(chosen.current);
   });
+  useEffect(() => {
+    // Nothing has moved yet, so the texts go by where the page is, or the wrong one would show for a frame.
+    const { top } = track.current!.getBoundingClientRect();
+    const view = document.documentElement.clientHeight;
+    showTexts(clamp(Math.round(chapterAt((view / 2 - top) / view)), 0, last));
+    const given = [...texts.current];
+    return () => {
+      // The other layouts have a phone for every text, and show them all.
+      for (const text of given) text?.style.removeProperty('opacity');
+      shown.current = [];
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `showTexts` only uses refs
+  }, [track, texts]);
 
   return (
     <>
@@ -187,6 +221,7 @@ function ChapterPhone({ index }: { index: number }) {
 export function Story({ ref }: { ref?: Ref<HTMLElement> }) {
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const texts = useRef<(HTMLElement | null)[]>([]);
   useImperativeHandle(ref, () => section.current!);
   // Must match the query in Story.css that lays this version out.
   const pinned = useMedia('(min-width: 1000px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
@@ -196,11 +231,11 @@ export function Story({ ref }: { ref?: Ref<HTMLElement> }) {
       <i id="features" className="story-door" />
       <div className="story-track" ref={track}>
         <div className="story-rail" aria-hidden="true">
-          <div className="story-stage">{pinned && <TurningPhone track={track} />}</div>
+          <div className="story-stage">{pinned && <TurningPhone track={track} texts={texts} />}</div>
         </div>
         {chapters.map((chapter, i) => (
           <article key={chapter.id} className="story-chapter wrap" style={{ '--screens': SCREENS[i] } as CSSProperties}>
-            <div className="story-text">
+            <div className="story-text" ref={(text) => { texts.current[i] = text; }}>
               <Title
                 as={i ? 'h3' : 'h2'}
                 id={i ? undefined : 'story-title'}
